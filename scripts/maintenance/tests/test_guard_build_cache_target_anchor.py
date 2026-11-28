@@ -6,6 +6,7 @@ import io
 import os
 import shutil
 import struct
+import subprocess
 from ctypes import wintypes
 import sys
 import tempfile
@@ -83,9 +84,14 @@ class TargetAnchorTests(unittest.TestCase):
             cargo, rustc = shutil.which("cargo"), shutil.which("rustc")
             self.assertIsNotNone(cargo)
             self.assertIsNotNone(rustc)
+            # PATHを消す前に実toolchainを固定し、選択wrapperの失敗とlsof不在を分離する。
+            rustup = shutil.which("rustup")
+            if rustup:
+                cargo = subprocess.check_output([rustup, "which", "cargo"], text=True).strip()
+                rustc = subprocess.check_output([rustup, "which", "rustc"], text=True).strip()
             with patch.dict(os.environ, {"PATH": "", "RUSTC": rustc}), contextlib.redirect_stderr(errors):
                 result = run_guard_main(clean_command(root, cargo=cargo))
-            self.assertEqual(3, result)
+            self.assertEqual(3, result, errors.getvalue())
             self.assertIn("install lsof on POSIX", errors.getvalue())
             self.assertTrue((target / "artifact").is_file())
             self.assertTrue((target / "CACHEDIR.TAG").is_file())

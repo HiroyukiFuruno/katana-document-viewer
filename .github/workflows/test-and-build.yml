@@ -75,7 +75,7 @@ jobs:
           cache-bin: false
 
       - name: Refresh V8 link artifact after cache restore
-        run: cargo clean -p v8
+        run: cargo clean -p katana-render-runtime
 
       - name: Install cargo-llvm-cov
         if: matrix.os == 'ubuntu-latest'

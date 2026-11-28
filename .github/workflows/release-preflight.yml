@@ -46,7 +46,7 @@ jobs:
           shared-key: release-preflight-ubuntu-stable-all-features
 
       - name: Refresh V8 link artifact after cache restore
-        run: cargo clean -p v8
+        run: cargo clean -p katana-render-runtime
 
       - name: Install just
         uses: taiki-e/install-action@just

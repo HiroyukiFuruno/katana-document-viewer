@@ -77,6 +77,8 @@ mod spreadsheet_worker_arguments;
 mod spreadsheet_worker_artifact;
 mod spreadsheet_worker_entrypoint;
 mod spreadsheet_worker_executable;
+#[cfg(target_os = "macos")]
+mod spreadsheet_worker_monitor;
 mod spreadsheet_worker_owner;
 mod spreadsheet_worker_parent;
 mod spreadsheet_worker_process;

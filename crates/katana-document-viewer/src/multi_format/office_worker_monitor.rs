@@ -10,18 +10,26 @@ pub(super) struct MacOsMemoryMonitor {
 
 #[cfg(target_os = "macos")]
 impl MacOsMemoryMonitor {
-    pub(super) fn start(process_id: u32, limit: usize) -> Self {
+    pub(super) fn start(process_id: u32, limit: usize) -> Result<Self, sysinfo::Error> {
         use std::sync::Arc;
         use std::sync::atomic::AtomicBool;
+        use sysinfo::System;
 
+        let system = System::new()?;
         let stop = Arc::new(AtomicBool::new(false));
         let exceeded = Arc::new(AtomicBool::new(false));
-        let worker = Self::spawn(process_id, limit, Arc::clone(&stop), Arc::clone(&exceeded));
-        Self {
+        let worker = Self::spawn(
+            process_id,
+            limit,
+            system,
+            Arc::clone(&stop),
+            Arc::clone(&exceeded),
+        );
+        Ok(Self {
             stop,
             exceeded,
             worker,
-        }
+        })
     }
 
     #[must_use]
@@ -44,23 +52,24 @@ impl MacOsMemoryMonitor {
     fn spawn(
         process_id: u32,
         limit: usize,
+        system: sysinfo::System,
         stop: std::sync::Arc<std::sync::atomic::AtomicBool>,
         exceeded: std::sync::Arc<std::sync::atomic::AtomicBool>,
     ) -> std::thread::JoinHandle<()> {
-        std::thread::spawn(move || Self::monitor(process_id, limit, &stop, &exceeded))
+        std::thread::spawn(move || Self::monitor(process_id, limit, system, &stop, &exceeded))
     }
 
     fn monitor(
         process_id: u32,
         limit: usize,
+        mut system: sysinfo::System,
         stop: &std::sync::atomic::AtomicBool,
         exceeded: &std::sync::atomic::AtomicBool,
     ) {
         use std::sync::atomic::Ordering;
-        use sysinfo::{Pid, ProcessesToUpdate, System};
+        use sysinfo::{Pid, ProcessesToUpdate};
 
         let process_id = Pid::from_u32(process_id);
-        let mut system = System::new();
         while !stop.load(Ordering::Acquire) {
             system.refresh_processes(ProcessesToUpdate::Some(&[process_id]), true);
             let Some(process) = system.process(process_id) else {

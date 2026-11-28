@@ -20,7 +20,7 @@ path = "src/kdv_spreadsheet_worker.rs"
 
 [dependencies]
 cap-std = "4.0.3"
-katana-ui-core = "=0.4.1"
+katana-ui-core = "=0.6.1"
 cosmic-text = { workspace = true }
 epaint_default_fonts = { workspace = true }
 flate2 = { workspace = true }
@@ -42,7 +42,6 @@ tiny-skia = { workspace = true }
 tracing = { workspace = true }
 skarn-sandbox = { workspace = true }
 tempfile = { workspace = true }
-v8 = { workspace = true }
 which = { workspace = true }
 xmltree = { workspace = true }
 zip = { workspace = true }

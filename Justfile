@@ -13,6 +13,7 @@ COVERAGE_MIN_LINES := "100"
 COVERAGE_MAX_UNCOVERED_LINES := "0"
 COVERAGE_TARGET_PACKAGES := "-p katana-document-viewer"
 COVERAGE_IGNORE_FILENAME_REGEX := "(^|/)(tests?|examples)(/|$)|(^|/)[^/]*(test|tests)[^/]*\\.rs$|/crates/kdv-linter/"
+VERIFICATION_STATE := "python3 scripts/coverage/verification_state.py --receipt tmp/verification-state.json"
 RELEASE_REPO := env_var_or_default("RELEASE_REPO", "HiroyukiFuruno/katana-document-viewer")
 KAL_VERSION := env_var_or_default("KAL_VERSION", "0.5.1")
 KAL_ROOT := env_var_or_default("KAL_ROOT", REPO_ROOT + "/target/kal")
@@ -58,19 +59,36 @@ workspace-test:
 unit-test: test
 
 # 復元済みV8 link artifactを残さないため、coverage専用targetだけを全体刷新する。
-coverage-v8-refresh:
+coverage-admission:
+    {{VERIFICATION_STATE}} admit --coverage-start
+
+coverage-v8-refresh: coverage-admission
     {{CARGO}} clean --target-dir target/llvm-cov-target
 
 # Run coverage as a required full-check gate
-coverage: coverage-v8-refresh
+coverage:
+    {{VERIFICATION_STATE}} run --stage coverage-preflight
+    {{VERIFICATION_STATE}} run --stage coverage
+
+coverage-preflight: fmt-check release-contract-source-check
+    python3 -m unittest discover -s scripts/coverage -p 'test_*.py'
+
+_coverage: coverage-v8-refresh
     DEBUG=true {{CARGO}} llvm-cov {{COVERAGE_TARGET_PACKAGES}} --all-targets --all-features --locked --ignore-filename-regex '{{COVERAGE_IGNORE_FILENAME_REGEX}}' --summary-only --show-missing-lines --fail-under-functions 100 --fail-under-lines {{COVERAGE_MIN_LINES}} --fail-uncovered-functions 0 --fail-uncovered-lines {{COVERAGE_MAX_UNCOVERED_LINES}}
 
 # Show missing coverage lines without relaxing the coverage gate
-coverage-missing: coverage-v8-refresh
-    DEBUG=true {{CARGO}} llvm-cov {{COVERAGE_TARGET_PACKAGES}} --all-targets --all-features --locked --ignore-filename-regex '{{COVERAGE_IGNORE_FILENAME_REGEX}}' --show-missing-lines --fail-under-functions 100 --fail-under-lines {{COVERAGE_MIN_LINES}} --fail-uncovered-functions 0 --fail-uncovered-lines {{COVERAGE_MAX_UNCOVERED_LINES}}
+coverage-missing: coverage
+
+# Diagnose a production file with matching tests; this is not the full gate.
+coverage-focus source test_filter:
+    {{VERIFICATION_STATE}} run --stage coverage-preflight
+    {{VERIFICATION_STATE}} focus -- --package katana-document-viewer --lib --source {{quote(source)}} --test-filter {{quote(test_filter)}}
 
 # Run the local quality gate
-check: release-contract-source-check fmt-check build-cache-script-test lint ast-lint storybook-entrypoint-check document-surface-boundary-check test release-target-script-test multi-format-scorecard-script-test multi-format-scorecard-check data-descriptor-fixture-check office-profiling-stage-check office-performance-harness-check office-fidelity-harness-check office2pdf-upstream-monitor-check v8-runtime-check check-subagent-harness current-preview-crop-verifier-test
+check:
+    {{VERIFICATION_STATE}} run --stage check
+
+_check: release-contract-source-check fmt-check build-cache-script-test lint ast-lint storybook-entrypoint-check document-surface-boundary-check test release-target-script-test multi-format-scorecard-script-test multi-format-scorecard-check data-descriptor-fixture-check office-profiling-stage-check office-performance-harness-check office-fidelity-harness-check office2pdf-upstream-monitor-check v8-runtime-check check-subagent-harness current-preview-crop-verifier-test
     @echo "checks passed"
 
 build-cache-script-test:
@@ -613,6 +631,7 @@ semver-check:
 release-verify: release-contract-check semver-check check
     {{CARGO}} clean
     {{RTK_CMD}}just coverage
+    {{VERIFICATION_STATE}} admit --require check --require coverage
     {{CARGO}} clean --target-dir target/llvm-cov-target
     bash scripts/release/verify-version.sh "{{VERSION}}"
     {{CARGO}} package -p katana-document-viewer --locked --allow-dirty

@@ -1,7 +1,7 @@
 use super::super::pdf_surface::PdfSurfaceDecoder;
 use super::{PdfPageRenderRequest, PdfRenderedPage, PdfViewerError, PdfViewerSession};
 use hayro::hayro_interpret::InterpreterSettings;
-use hayro::{RenderCache, RenderSettings, render};
+use hayro::{PixmapSettings, RenderCache, RenderSettings, render};
 
 macro_rules! traced {
     ($stage:literal, $expression:expr) => {{
@@ -34,7 +34,8 @@ impl PdfViewerSession {
                 page,
                 &RenderCache::new(),
                 &InterpreterSettings::default(),
-                &render_settings(request.scale),
+                &RenderSettings::default(),
+                &pixmap_settings(request.scale),
             )
         );
         let png = traced!(
@@ -51,10 +52,10 @@ impl PdfViewerSession {
     }
 }
 
-fn render_settings(scale: f32) -> RenderSettings {
-    RenderSettings {
+fn pixmap_settings(scale: f32) -> PixmapSettings {
+    PixmapSettings {
         x_scale: scale,
         y_scale: scale,
-        ..RenderSettings::default()
+        ..PixmapSettings::default()
     }
 }

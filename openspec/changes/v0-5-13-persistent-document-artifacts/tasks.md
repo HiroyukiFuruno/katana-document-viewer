@@ -114,3 +114,28 @@
 - [x] first-frame計測を初回render直後とcycle全体に分離し、既存再描画/close resource0検査を維持する。実child順序/時間関係のRED→strict GREENと、公開入力の通常/診断24process成功・全SHA一致を確認した。DOCX cold2.427–2.506秒は目安未達、debug profile/OS cache未resetの範囲を明記した。証跡: file: `tmp/kdv-first-frame-clock-strict-green.log`、file: `tmp/kdv-true-first-frame-paired-measurement/receipt.json`。delegation-exception: `直列のクリティカルパス`。
 
 - [x] fb3のWindows CIでnested fixtureのTOMLにWindows区切りが未escapeで入る失敗を、fixture相対pathを`as_posix`で記録して修正した。安全検査を維持し、ローカル84回帰（POSIX対象外の期待skip 6件）とWindows native CIの84件suite成功（期待skip10件）、全3 OS CI/preflightを回収した。証跡: file: `tmp/kdv-fb3-ci-40830260792-failures.log`、file: `tmp/kdv-windows-config-fixture-regression.log`、file: `tmp/kdv-dc8782d0-ci-parent-verified.json`、file: `tmp/kdv-dc8782d0-preflight-parent-verified.json`。これはdc8782d0時点の実績で、文書反映後のHEAD結果はPR68と最新の物理receiptへ別途記録する。未回収の結果は成功と扱わない。delegation-exception: `直列のクリティカルパス`。
+
+## 2026-11-28 KRR公開後の最終取り込み
+
+- [x] 検査工程をsource束縛の自動証跡で管理し、未完・失敗・古い証跡で重い検査を停止する。全量coverage失敗時は対象ごとの局所成功を要求し、対象不明の失敗は安全側で停止する。実入口の局所coverageは実child回帰3件・対象40行/関数未到達0。独立レビューで中断後の再開・並行ロック・子孫process回収の不備を修正し、39回帰が成功した。既存全体100%とclean releaseを維持し、最終graphの検査はKUC採用後に取得する。証跡: file: `tmp/kdv-coverage-focus-integrated.log`、file: `tmp/kdv-coverage-admission-missing.log`、file: `tmp/kdv-harness-review-regression.log`。delegation: `/root/coverage_focus`、`/root/gate_harness`、`/root/review_harness`。統合・自己レビューはmainが実施。
+
+- [x] ユーザー指示で日次automation `kdv`を削除した。 delegation-exception: `直列のクリティカルパス`。
+- [ ] 公開KRR0.4.24とoffice2pdf0.11.1をmanifest/lock/release契約/consumer期待版へ反映し、公式修正包含と依存graphを検証する。delegation: `/root/krr_publication_audit`。 delegation-exception: `直列のクリティカルパス`。
+- [ ] 同source/graphの既存全ゲート・関数/行100%・semver・package/dry-run・3OS・current HEADレビューを回収する。 delegation-exception: `直列のクリティカルパス`。
+- [ ] Draft指摘対応/reply/resolve→Ready→required checks→merge→Actions公開→fresh exact consumer→Issue65/66/67/69の根拠付きClose→branch-hygieneを完了する。 delegation-exception: `直列のクリティカルパス`。
+
+- [ ] 最新追加指示: 全依存の固定版・major候補も最新化し、target全削除後にbuild/全品質を再取得する。KUC0.6.1移行を限定委譲。証跡: file: `tmp/kdv-kuc061-migration.md`。delegation-exception: `直列のクリティカルパス`。
+- [x] KDV内のtarget 7か所を既存guard clean後に削除し、全実パスの不在を確認した。証跡: file: `tmp/kdv-clean-rebuild-target-inventory.json`。 delegation-exception: `直列のクリティカルパス`。
+
+- [ ] ユーザー最新指示: 近日公開予定のKUC0.7.0を公式registry公開後に採用する。独立したsysinfo移行・限定回帰は先行し、最終graph確定後はtarget全削除→clean build→全ゲートを回収する。 delegation-exception: `直列のクリティカルパス`。
+
+- [ ] 最新の明示指示「待ちましょう」によりKUC0.7.0公開待ち。sysinfo移行後の全target型検査/fmt/diffは成功、worker限定testの再buildは待機指示に従い終了130で中断し成功扱いしない。採用後の最終graphでtarget全削除から再検証する。証跡: file: `tmp/kdv-sysinfo040-validation.json`。delegation-exception: `直列のクリティカルパス`。
+
+- [x] KUC0.6.1暫定graphでworker131件、Storybook646件、AST、V8実リンク、semver196 pass/58 skip、package/publish dry-runを先行確認した。全体通常検査は最初harness記載・その後一時的asset timeoutに失敗し、当該harnessとStorybook全体の再検査は各成功。timeout原因は未特定で最終graphで再確認する。証跡: file: `tmp/kdv-storybook-recheck.log`、file: `tmp/kdv-kuc061-semver.log`、file: `tmp/kdv-kuc061-publish-dry-run.log`。delegation-exception: `直列のクリティカルパス`。
+
+- [x] 暫定coverage5はexit 1、関数1・行3未到達。monitorテストを専用ファイルへ分離し、実childの単独回帰を確認した。証跡: file: `tmp/kdv-kuc061-coverage5.log`。delegation-exception: `直列のクリティカルパス`。
+
+- [x] 暫定coverage6はexit 1、監視開始失敗時の実child終了経路が未到達。単独回帰成功後のcoverage7はexit 0、関数3851・行31683とも100%。KUC更新後の最終graphでは再取得する。証跡: file: `tmp/kdv-monitor-failure-minimal.log`、file: `tmp/kdv-kuc061-coverage6.log`、file: `tmp/kdv-kuc061-coverage7.log`。delegation-exception: `直列のクリティカルパス`。
+
+- [x] KRR同梱V8への移行に伴いCI/preflight/releaseのcache refresh対象を存在しないv8 crateからKRRへ修正。旧指定はexit 101、新指定はexit 0を空targetで確認し、release contractの回帰を追加した。証跡: file: `tmp/kdv-ci-krr-cache-clean-regression.log`。
+- [ ] hayro 0.9のscale 2.0実PDF描画回帰を追加したが、実行は所有タグのない51GiBの既存targetをguardが安全に拒否してexit 2。所有対象を確認し安全な方法が確立するまで拒否を迂回しない。証跡: file: `tmp/kdv-hayro-scale-regression.log`。

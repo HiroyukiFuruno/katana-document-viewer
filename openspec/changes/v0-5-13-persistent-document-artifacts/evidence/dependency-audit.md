@@ -58,3 +58,11 @@ KRRはGitHub Release/registryとも0.4.23で、新版待ちは維持する。全
 CI待機中に追加されたCargo.lock差分（globset0.4.21、ignore0.4.34、unicode-width0.2.3、ZIP9.1.3）を保存し、そのまま今回の依存更新へ取り込む。各版の公式registry checksum/非yankを確認した。上流Office0.10.0/派生0.2.0は維持し、ZIPは9.1.3一版のみ。既存差分を元へ戻していない。
 
 最新graphのstrict Clippy/AST49621 EXIT0、関連実worker19回帰80084 EXIT0。差分は互換patch4件とchecksumだけで、公開契約・consumerのZIP9条件・品質基準の変更はない。自己レビューの追加指摘なし。bbb1c630のCIは追加更新前のgraphであり、新HEADの全通常hook・3OS CI/coverage/semver/package/dry-run・current reviewを別途回収する。証跡: `tmp/kdv-extra-lock-update-20261029.patch`、`tmp/kdv-extra-lock-registry-verified-20261029.json`、`tmp/kdv-latest-lock-lint-ast.log`、`tmp/kdv-latest-lock-office-contracts.log`。
+
+## 2026-11-28 KRR0.4.24とOffice0.11.1
+
+KRR公式Release v0.4.24とregistry公開、classDiagram修正17ca01e2の包含、crate VCS/tagの8869e4d4一致を確認し、runtime/assets0.4.24へ更新した。Office0.11.1もregistryから取得し、VCS469e8fd5とZIP9.1.3/派生0.2.0を確認した。V8は既存152.2.0一版、path/git overlayなし。公開契約とconsumer期待版も更新した。KRRのHTML性能差・暫定V8・HTML99点未達の上流既知制約はRelease notesで追跡され、KDVの既存閾値は維持する。
+
+通常検査の前段でmissing-lsof fixtureが自動Cargo選択wrapperをPATH空にして先に失敗した。実toolchainをPATH削除前に固定し、同じjust build-cache-script-testで84件成功（期待skip6）を回収した。ソース修正はtest fixtureのみで商用cleanupの拒否条件は変更していない。全品質と公開前検査・レビューは新source/graphで回収中であり、過去成功を代用しない。証跡: file: `tmp/kdv-krr024-publication-audit.json`、file: `tmp/kdv-krr024-source-admission.json`。
+
+追加の最新化指示により、ZIP9.9.0、toml1.2.3、rlimit0.12、KUC0.6.1、hayro0.9.0、libc0.2.191、resvg0.50、sysinfo0.40.4、AST lint0.5.5と最新互換lockへ進めた。先のZIP9.1.3/通常84回帰はその時点の履歴であり、最終source/graphの成功を代用しない。hayro0.9の描画APIは出力scaleをPixmapSettingsへ移し、既存scale/transparent背景を保持する。対象target全削除後の新buildで全結果を再取得する。
