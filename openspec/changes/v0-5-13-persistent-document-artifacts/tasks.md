@@ -117,7 +117,7 @@
 
 ## 2026-11-28 KRR公開後の最終取り込み
 
-- [x] 検査工程をsource束縛の自動証跡で管理し、未完・失敗・古い証跡で重い検査を停止する。全量coverage失敗時は対象ごとの局所成功を要求し、対象不明の失敗は安全側で停止する。実入口の局所coverageは実child回帰3件・対象40行/関数未到達0。独立レビューで中断後の再開・並行ロック・子孫process回収の不備を修正し、39回帰が成功した。既存全体100%とclean releaseを維持し、最終graphの検査はKUC採用後に取得する。証跡: file: `tmp/kdv-coverage-focus-integrated.log`、file: `tmp/kdv-coverage-admission-missing.log`、file: `tmp/kdv-harness-review-regression.log`。delegation: `/root/coverage_focus`、`/root/gate_harness`、`/root/review_harness`。統合・自己レビューはmainが実施。
+- [x] 検査工程をsource束縛の自動証跡で管理し、未完・失敗・古い証跡で重い検査を停止する。全量coverage失敗時は対象ごとの局所成功を要求し、対象不明の失敗は安全側で停止する。実入口の局所coverageは実child回帰3件・対象40行/関数未到達0。独立レビューで中断後の再開・並行ロック・子孫process回収の不備を修正し、39回帰が成功した。既存全体100%とclean releaseを維持し、最終graphの検査はKUC採用後に取得する。証跡: file: `tmp/kdv-coverage-focus-integrated.log`、file: `tmp/kdv-coverage-admission-missing.log`、file: `tmp/kdv-harness-review-regression.log`。delegation: `/root/coverage_focus`、`/root/gate_harness`、`/root/review_harness`。統合・自己レビューはmainが実施。delegation-exception: `直列のクリティカルパス`。
 
 - [x] ユーザー指示で日次automation `kdv`を削除した。 delegation-exception: `直列のクリティカルパス`。
 - [ ] 公開KRR0.4.24とoffice2pdf0.11.1をmanifest/lock/release契約/consumer期待版へ反映し、公式修正包含と依存graphを検証する。delegation: `/root/krr_publication_audit`。 delegation-exception: `直列のクリティカルパス`。
@@ -137,5 +137,8 @@
 
 - [x] 暫定coverage6はexit 1、監視開始失敗時の実child終了経路が未到達。単独回帰成功後のcoverage7はexit 0、関数3851・行31683とも100%。KUC更新後の最終graphでは再取得する。証跡: file: `tmp/kdv-monitor-failure-minimal.log`、file: `tmp/kdv-kuc061-coverage6.log`、file: `tmp/kdv-kuc061-coverage7.log`。delegation-exception: `直列のクリティカルパス`。
 
-- [x] KRR同梱V8への移行に伴いCI/preflight/releaseのcache refresh対象を存在しないv8 crateからKRRへ修正。旧指定はexit 101、新指定はexit 0を空targetで確認し、release contractの回帰を追加した。証跡: file: `tmp/kdv-ci-krr-cache-clean-regression.log`。
-- [ ] hayro 0.9のscale 2.0実PDF描画回帰を追加したが、実行は所有タグのない51GiBの既存targetをguardが安全に拒否してexit 2。所有対象を確認し安全な方法が確立するまで拒否を迂回しない。証跡: file: `tmp/kdv-hayro-scale-regression.log`。
+- [x] KRR同梱V8への移行に伴いCI/preflight/releaseの存在しないv8 crate指定を解消した。旧指定がexit 101となることを空targetで確認し、release contractの回帰を追加した。証跡: file: `tmp/kdv-ci-krr-cache-clean-regression.log`。delegation-exception: `直列のクリティカルパス`。
+- [x] hayro 0.9のscale 2.0実PDF描画回帰は、通常の `just clean` 後のbuildで成功した。証跡: file: `tmp/kdv-hayro-scale-regression.log`、file: `tmp/kdv-just-clean-cargo-native.log`、file: `tmp/kdv-hayro-scale-regression-after-clean.log`。delegation-exception: `直列のクリティカルパス`。
+
+- [x] 最新指示: `just clean` はtargetを削除し、タグ・保護・隔離・追加設定を撤去した。自動削除は40 GiB超過時にtargetを削除する。局所coverageと検査工程の自動証跡は維持した。delegation-exception: `直列のクリティカルパス`。
+- [ ] 検査入口の自動証跡を維持したままハーネス契約を修正し、局所検査と全体検査の結果を回収する。file: `scripts/subagent-spark-harness-contracts.sh`。delegation-exception: `直列のクリティカルパス`。

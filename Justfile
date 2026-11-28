@@ -92,7 +92,7 @@ _check: release-contract-source-check fmt-check build-cache-script-test lint ast
     @echo "checks passed"
 
 build-cache-script-test:
-    python3 -m unittest discover -s scripts/maintenance/tests -p 'test_guard_build_cache*.py'
+    python3 -m unittest discover -s scripts/maintenance/tests -p 'test_build_cache_simple.py'
 
 current-preview-crop-verifier-test:
     python3 -B scripts/feasibility/verify-current-preview-crop.py --self-test
@@ -661,7 +661,7 @@ sweep:
 
 # Remove build artifacts
 clean:
-    {{RTK_CMD}}{{CARGO}} clean
+    rm -rf target
 
 # Update dependency crates safely
 update-safe:

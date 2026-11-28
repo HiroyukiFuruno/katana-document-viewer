@@ -1641,8 +1641,9 @@ fn assert_active_release_recipes(root: &std::path::Path, justfile: &str) -> Resu
     );
     assert_release_source_recipe(
         recipe_body(justfile, "release-contract-source-check")?,
-        recipe_body(justfile, "check")?,
+        recipe_body(justfile, "_check")?,
     );
+    assert!(recipe_body(justfile, "check")?.contains("{{VERIFICATION_STATE}} run --stage check"));
     Ok(())
 }
 
@@ -1675,7 +1676,7 @@ fn assert_release_source_recipe(source_contract: &str, normal_check: &str) {
         "the source prerequisite must self-test and validate the active release contract"
     );
     assert!(
-        normal_check.starts_with("check: release-contract-source-check "),
+        normal_check.starts_with("_check: release-contract-source-check "),
         "normal checks must enforce the release source contract before building"
     );
 }
