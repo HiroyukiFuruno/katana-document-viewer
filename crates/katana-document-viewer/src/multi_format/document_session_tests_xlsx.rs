@@ -42,16 +42,7 @@ fn xlsx_source() -> Result<ViewerSource, Box<dyn std::error::Error>> {
 }
 
 fn xlsx_config() -> Result<DocumentSessionConfig, Box<dyn std::error::Error>> {
-    let current_exe = std::env::current_exe()?;
-    let worker = current_exe
-        .parent()
-        .and_then(Path::parent)
-        .ok_or("unit test binary has no target directory")?
-        .join(if cfg!(windows) {
-            "kdv-office-worker.exe"
-        } else {
-            "kdv-office-worker"
-        });
+    let worker = crate::multi_format::test_worker_path::worker_binary_path()?;
     Ok(DocumentSessionConfig::new(DocumentViewport::new(640, 480))
         .office_worker(OfficeWorkerConfig::new(worker)))
 }

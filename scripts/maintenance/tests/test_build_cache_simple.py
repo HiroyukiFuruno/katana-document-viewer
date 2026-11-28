@@ -32,6 +32,16 @@ class BuildCacheTest(unittest.TestCase):
                 self.assertEqual(cache.run(root, ["cargo", "build"]), 7)
             self.assertTrue(target.exists())
 
+    def test_format_does_not_remove_build_output(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            target = root / "target"
+            target.mkdir()
+            (target / "artifact").write_bytes(b"1234")
+            with patch.object(cache, "MAX_BYTES", 3), patch.object(cache.subprocess, "call", return_value=0):
+                self.assertEqual(cache.run(root, ["cargo", "fmt"]), 0)
+            self.assertTrue(target.exists())
+
 
 if __name__ == "__main__":
     unittest.main()

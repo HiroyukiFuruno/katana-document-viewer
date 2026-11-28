@@ -8,6 +8,7 @@ import subprocess
 import sys
 
 MAX_BYTES = 40 * 1024**3
+BUILD_COMMANDS = {"bench", "build", "check", "clippy", "doc", "install", "llvm-cov", "package", "publish", "run", "semver-checks", "test"}
 
 
 def target_size(target: Path) -> int:
@@ -21,7 +22,7 @@ def target_size(target: Path) -> int:
 
 def run(root: Path, command: list[str]) -> int:
     target = root / "target"
-    if target_size(target) > MAX_BYTES:
+    if len(command) > 1 and command[1] in BUILD_COMMANDS and target_size(target) > MAX_BYTES:
         shutil.rmtree(target)
     return subprocess.call(command)
 

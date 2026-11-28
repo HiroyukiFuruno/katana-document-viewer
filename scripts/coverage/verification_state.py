@@ -296,7 +296,9 @@ def reproduce_failed_tests(repo: Path, receipt: Path, value: dict[str, object], 
     for name in names:
         command = [str(repo / "scripts/maintenance/cargo-guard"), "llvm-cov", "-p", "katana-document-viewer", "--all-targets", "--all-features", "--locked", "--no-report", "--", name, "--exact"]
         print(f"Re-running failed coverage test: {name}", flush=True)
-        result = subprocess.run(command, cwd=repo, text=True, capture_output=True, check=False)
+        environment = os.environ.copy()
+        environment["DEBUG"] = "true"
+        result = subprocess.run(command, cwd=repo, text=True, capture_output=True, check=False, env=environment)
         commands.append({"command": command, "exit_code": result.returncode})
         if result.returncode or f"test {name} ... ok" not in result.stdout:
             return

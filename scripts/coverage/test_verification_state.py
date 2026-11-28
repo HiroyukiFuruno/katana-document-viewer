@@ -35,6 +35,7 @@ class VerificationStateTests(unittest.TestCase):
             STATE.reproduce_failed_tests(self.repo, self.receipt, value, *identity)
         self.assertEqual(STATE.coverage_restart_errors(value, *identity), [])
         self.assertIn("module::broken", run.call_args.args[0])
+        self.assertEqual(run.call_args.kwargs["env"]["DEBUG"], "true")
         self.assertEqual(len(run.call_args_list), 1)
         self.assertTrue(STATE.coverage_restart_errors(value, identity[0], "different"))
 

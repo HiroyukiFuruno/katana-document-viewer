@@ -142,3 +142,5 @@
 
 - [x] 最新指示: `just clean` はtargetを削除し、タグ・保護・隔離・追加設定を撤去した。自動削除は40 GiB超過時にtargetを削除する。局所coverageと検査工程の自動証跡は維持した。delegation-exception: `直列のクリティカルパス`。
 - [ ] 検査入口の自動証跡を維持したままハーネス契約を修正し、局所検査と全体検査の結果を回収する。file: `scripts/subagent-spark-harness-contracts.sh`。delegation-exception: `直列のクリティカルパス`。
+- [ ] Cargo 1.100のテスト配置でOffice workerを探索できるようにし、実変換とCIで検証する。file: `crates/katana-document-viewer/src/multi_format/test_worker_path.rs`。delegation-exception: `直列のクリティカルパス`。
+- [ ] Linux preflightでKRR内蔵アセット初回展開の読込失敗と描画score未達を再現・原因切り分けし、品質基準を維持して修正する。file: `tmp/kdv-9c-preflight-failure.log`。delegation-exception: `直列のクリティカルパス`。
