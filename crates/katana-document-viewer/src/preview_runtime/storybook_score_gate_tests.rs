@@ -702,6 +702,7 @@ const LINUX_EMOJI_INSTALL_SCRIPT_REQUIRED_SNIPPETS: &[&str] = &[
     "curl --fail --location --silent --show-error",
     "sudo dpkg --install",
     "fonts-noto-cjk graphviz imagemagick xvfb xclip",
+    "libfreetype6-dev libfontconfig1-dev",
     "KUC_PINNED_LINUX_EMOJI_SHA256=${emoji_font_sha256}",
 ];
 
