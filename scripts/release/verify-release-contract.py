@@ -653,7 +653,7 @@ def v8_cache_refresh_errors(workflows: dict[str, str]) -> list[str]:
         refresh_position = workflow.find(
             "name: Refresh V8 link artifact after cache restore"
         )
-        clean_position = workflow.find("run: cargo clean -p katana-render-runtime")
+        clean_position = workflow.find("run: cargo clean\n")
         if (
             cache_position == -1
             or refresh_position == -1
@@ -912,7 +912,7 @@ checksum = "0000000000000000000000000000000000000000000000000000000000000000"
         (
             "uses: Swatinem/rust-cache@v2",
             "name: Refresh V8 link artifact after cache restore",
-            "run: cargo clean -p katana-render-runtime",
+            "run: cargo clean\n",
         )
     )
     assert not v8_cache_refresh_errors(
@@ -924,7 +924,7 @@ checksum = "0000000000000000000000000000000000000000000000000000000000000000"
     )
     assert v8_cache_refresh_errors({"CI workflow": "uses: Swatinem/rust-cache@v2"})
     assert v8_cache_refresh_errors(
-        {"CI workflow": v8_cache_workflow.replace("cargo clean -p katana-render-runtime", "cargo clean -p v8")}
+        {"CI workflow": v8_cache_workflow.replace("cargo clean\n", "cargo clean -p v8\n")}
     )
     staged_publish = "\n".join(
         (
