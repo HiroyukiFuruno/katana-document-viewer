@@ -275,7 +275,34 @@ def coverage_restart_errors(value: dict[str, object], current_head: str, current
         if missing:
             return ["coverage previously failed; focused coverage must pass for: " + ", ".join(missing)]
         return []
+    if failure.get("reproduced_head") == current_head and failure.get("reproduced_digest") == current_digest:
+        return []
     return ["coverage failed without extractable targets; manual or unrelated focus cannot reopen coverage"]
+
+
+def reproduce_failed_tests(repo: Path, receipt: Path, value: dict[str, object], head: str, digest: str) -> None:
+    """Re-run identifiable failed coverage tests before allowing a full retry."""
+    failure = unresolved_coverage_failure(value)
+    if not failure or failure.get("targets"):
+        return
+    log = Path(str(failure.get("log", "")))
+    if not log.is_file():
+        return
+    output = log.read_text(encoding="utf-8", errors="replace")
+    names = sorted(set(re.findall(r"(?m)^test ([A-Za-z0-9_:]+) \.\.\. FAILED\s*$", output)))
+    if not names:
+        return
+    commands = []
+    for name in names:
+        command = [str(repo / "scripts/maintenance/cargo-guard"), "llvm-cov", "-p", "katana-document-viewer", "--all-targets", "--all-features", "--locked", "--no-report", "--", name, "--exact"]
+        print(f"Re-running failed coverage test: {name}", flush=True)
+        result = subprocess.run(command, cwd=repo, text=True, capture_output=True, check=False)
+        commands.append({"command": command, "exit_code": result.returncode})
+        if result.returncode or f"test {name} ... ok" not in result.stdout:
+            return
+    if current_identity(repo, receipt) != (head, digest):
+        return
+    failure.update({"reproduced_head": head, "reproduced_digest": digest, "reproduction": commands})
 
 
 def process_is_alive(pid: object) -> bool:
@@ -478,12 +505,15 @@ def run_stage(
             raise ValueError("; ".join(errors))
         value = load_receipt(repo, receipt)
         current_head, current_digest = current_identity(repo, receipt)
+        if stage_name == "coverage":
+            reproduce_failed_tests(repo, receipt, value, current_head, current_digest)
+            write_receipt(receipt, value)
         same_source = value.get("head") == current_head and value.get("input_digest") == current_digest
         if stage_name == "coverage" and same_source:
             stages = value["stages"]
             assert isinstance(stages, dict)
             previous = stages.get(stage_name)
-            if isinstance(previous, dict) and previous.get("state") == "failed":
+            if isinstance(previous, dict) and previous.get("state") == "failed" and coverage_restart_errors(value, current_head, current_digest):
                 raise ValueError(
                     "coverage already failed for this source; change source and run focused coverage first"
                 )

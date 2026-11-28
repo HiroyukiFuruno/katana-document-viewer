@@ -24,6 +24,30 @@ SPEC.loader.exec_module(STATE)
 
 
 class VerificationStateTests(unittest.TestCase):
+    def test_failed_coverage_test_is_reproduced_before_retry(self) -> None:
+        log = self.repo / "failure.log"
+        log.write_text("test module::broken ... FAILED\n", encoding="utf-8")
+        value = STATE.new_receipt(self.repo, self.receipt)
+        value["coverage_failures"] = [{"log": str(log), "targets": [], "resolved_at": None}]
+        identity = STATE.current_identity(self.repo, self.receipt)
+        result = subprocess.CompletedProcess([], 0, "test module::broken ... ok\n", "")
+        with patch.object(STATE.subprocess, "run", return_value=result) as run, patch.object(STATE, "current_identity", return_value=identity):
+            STATE.reproduce_failed_tests(self.repo, self.receipt, value, *identity)
+        self.assertEqual(STATE.coverage_restart_errors(value, *identity), [])
+        self.assertIn("module::broken", run.call_args.args[0])
+        self.assertEqual(len(run.call_args_list), 1)
+        self.assertTrue(STATE.coverage_restart_errors(value, identity[0], "different"))
+
+    def test_failed_reproduction_cannot_reopen_coverage(self) -> None:
+        log = self.repo / "failure.log"
+        log.write_text("test module::broken ... FAILED\n", encoding="utf-8")
+        value = STATE.new_receipt(self.repo, self.receipt)
+        value["coverage_failures"] = [{"log": str(log), "targets": [], "resolved_at": None}]
+        identity = STATE.current_identity(self.repo, self.receipt)
+        with patch.object(STATE.subprocess, "run", return_value=subprocess.CompletedProcess([], 1, "", "")):
+            STATE.reproduce_failed_tests(self.repo, self.receipt, value, *identity)
+        self.assertTrue(STATE.coverage_restart_errors(value, *identity))
+
     def setUp(self) -> None:
         self.temporary = tempfile.TemporaryDirectory()
         self.repo = Path(self.temporary.name)
