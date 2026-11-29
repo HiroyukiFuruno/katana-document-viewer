@@ -476,9 +476,7 @@ crates/kdv/src/other.rs  10  0  100.00%  2  0  100.00%  8  1  87.50%
             STATE.terminate_process_tree(process, timeout=1.0)
             self.assertIsNotNone(process.poll())
             for _ in range(60):
-                try:
-                    os.kill(grandchild_pid, 0)
-                except ProcessLookupError:
+                if not STATE.process_is_alive(grandchild_pid):
                     break
                 time.sleep(0.05)
             else:

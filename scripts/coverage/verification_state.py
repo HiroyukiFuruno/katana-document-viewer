@@ -311,6 +311,13 @@ def process_is_alive(pid: object) -> bool:
     """Return whether a persisted process identifier still belongs to a live process."""
     if not isinstance(pid, int) or pid <= 0:
         return False
+    if sys.platform.startswith("linux"):
+        try:
+            state = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[0]
+            if state == "Z":
+                return False
+        except FileNotFoundError:
+            return False
     if os.name == "nt":
         import ctypes
         from ctypes import wintypes
@@ -319,14 +326,38 @@ def process_is_alive(pid: object) -> bool:
         kernel.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
         kernel.OpenProcess.restype = wintypes.HANDLE
         kernel.CloseHandle.argtypes = (wintypes.HANDLE,)
+        kernel.GetExitCodeProcess.argtypes = (wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD))
+        kernel.GetExitCodeProcess.restype = wintypes.BOOL
         handle = kernel.OpenProcess(0x1000, False, pid)
         if not handle:
             return ctypes.get_last_error() == 5
-        kernel.CloseHandle(handle)
-        return True
+        try:
+            exit_code = wintypes.DWORD()
+            return not kernel.GetExitCodeProcess(handle, ctypes.byref(exit_code)) or exit_code.value == 259
+        finally:
+            kernel.CloseHandle(handle)
     try:
         os.kill(pid, 0)
     except OSError:
+        return False
+    return True
+
+
+def process_group_is_alive(process_group: int) -> bool:
+    if sys.platform.startswith("linux"):
+        for entry in Path("/proc").iterdir():
+            if not entry.name.isdigit():
+                continue
+            try:
+                fields = (entry / "stat").read_text().rsplit(")", 1)[1].split()
+                if int(fields[2]) == process_group and fields[0] != "Z":
+                    return True
+            except FileNotFoundError:
+                continue
+        return False
+    try:
+        os.killpg(process_group, 0)
+    except ProcessLookupError:
         return False
     return True
 
@@ -338,13 +369,8 @@ def coverage_processes_still_running(stage: dict[str, object]) -> list[str]:
         if process_is_alive(stage.get(field)):
             active.append(f"{field}={stage[field]}")
     process_group = stage.get("process_group_id")
-    if os.name == "posix" and isinstance(process_group, int) and process_group > 0:
-        try:
-            os.killpg(process_group, 0)
-        except OSError:
-            pass
-        else:
-            active.append(f"process_group_id={process_group}")
+    if os.name == "posix" and isinstance(process_group, int) and process_group > 0 and process_group_is_alive(process_group):
+        active.append(f"process_group_id={process_group}")
     return active
 
 
@@ -471,14 +497,11 @@ def terminate_process_tree(process: subprocess.Popen[str], timeout: float = 5.0)
         if process.poll() is None:
             process.wait(timeout=timeout)
         deadline = time.monotonic() + timeout
-        while True:
-            try:
-                os.killpg(process_group, 0)
-            except ProcessLookupError:
-                return
+        while process_group_is_alive(process_group):
             if time.monotonic() >= deadline:
                 raise RuntimeError("coverage process group remained alive after SIGKILL")
             time.sleep(0.05)
+        return
     if os.name == "nt":
         subprocess.run(
             ["taskkill", "/PID", str(process.pid), "/T", "/F"],
