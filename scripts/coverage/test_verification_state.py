@@ -24,6 +24,16 @@ SPEC.loader.exec_module(STATE)
 
 
 class VerificationStateTests(unittest.TestCase):
+    def test_process_liveness_check_does_not_terminate_a_live_process(self) -> None:
+        process = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+        try:
+            self.assertTrue(STATE.process_is_alive(process.pid))
+            self.assertIsNone(process.poll())
+        finally:
+            process.terminate()
+            process.wait()
+        self.assertFalse(STATE.process_is_alive(process.pid))
+
     def test_profile_write_error_fails_coverage_even_when_command_succeeds(self) -> None:
         self.pass_preflight()
         command = (sys.executable, "-c", "print('LLVM Profile Error: Permission denied')")
