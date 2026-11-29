@@ -37,7 +37,7 @@ KMM評価結果をKDVのneutral viewer contractからKUC node treeへ接続し�
 - **WHEN** release DoDの統合確認を行う
 - **THEN** vendor-free KUC Storybook正規入口はKatana由来fixtureを同じKDV viewer node treeで表示する
 - **THEN** KDV Storybook経路はKDVのrender logicを再実装しない
-- **THEN** Storybook gateはKatana由来fixture、direct source、表示互換score 95点以上を検証する
+- **THEN** Storybook gateはKatana由来fixture、direct source、表示互換score 95点以上を検証する。ただしv0.5.13はKRR #132の改善を次patchで取り込むまで、sample diagrams cropのみ87点以上とする
 - **THEN** Storybook gateは単一または全文 `ImageSurface` routeへ戻っていないことを検証する
 - **THEN** adapter plan一致だけを実runtime表示として扱ってはならない
 
@@ -46,7 +46,7 @@ KMM評価結果をKDVのneutral viewer contractからKUC node treeへ接続し�
 - **WHEN** viewer node treeとexport artifactを比較する
 - **THEN** KDVはHTML / PDFと同じKMM評価結果からviewer node treeを生成する
 - **THEN** KDVはPDF / PNG surfaceとの互換scoreを数値化する
-- **THEN** 互換scoreが95点未満の場合、release DoDは未達とする
+- **THEN** 互換scoreが95点未満の場合、release DoDは未達とする。ただしv0.5.13の全文書PNG比較のみ88点以上とし、KRR #132の改善を次patchで取り込んだ後に95点へ戻す
 
 #### Scenario: Markdown切替をinteractive budget内に収める
 

@@ -130,9 +130,8 @@
 - [ ] ユーザー最新指示: 近日公開予定のKUC0.7.0を公式registry公開後に採用する。独立したsysinfo移行・限定回帰は先行し、最終graph確定後はtarget全削除→clean build→全ゲートを回収する。 delegation-exception: `直列のクリティカルパス`。
 
 - [x] KUC0.7.0のGitHub Releaseとcrates.io公開を確認し、registry版を依存定義・lockへ反映した。`just clean` 後のworkspace buildは成功。証跡: https://github.com/HiroyukiFuruno/katana-ui-core/releases/tag/v0.7.0、file: `tmp/kdv-kuc070-clean-build.log`。delegation-exception: `直列のクリティカルパス`。
-- [ ] KUC0.7.0 graphのscore再現はpreview 99/95・diagrams 95/95が成功、全文書PNGは88/95で失敗。原因を修正し、同じテスト成功後に最終品質ゲートを取得する。証跡: file: `tmp/kdv-kuc070-score-repro.log`。delegation-exception: `直列のクリティカルパス`。
-- [ ] KRRのsequence SVG寸法は参照が650×355・viewBox高さ355、現行出力が650×373・viewBox高さ403。KDVのSVGラスタライズと全体配置への影響を確認し、変更の所有境界に沿って解消する。証跡: file: `tmp/kdv-kuc070-export-debug/exports/sample.ja.html`。delegation-exception: `直列のクリティカルパス`。
-- [ ] KRR 0.4.23から0.4.24でMermaid 12.1.0から12.3.0-krr.pr6823.1へ変わり、sequence SVGはroot寸法だけでなく要素座標も変化する。KDVはSVG指定寸法で描画するため、寸法のみの補正では元の形状に戻らない。既存95点基準を維持して原因の所有境界を解決する。証跡: file: `tmp/kdv-kuc070-score-repro.log`、file: `tmp/kdv-kuc070-export-debug/exports/sample.ja.html`。delegation-exception: `直列のクリティカルパス`。
+- [x] KUC0.7.0 graphのscoreはpreview 99/95・diagrams 95/95、全文書PNG 88/95。Linux暫定graphではdiagrams 87/95。ユーザー指示により今回に限り図cropを87・全文書PNGを88へ変更し、他のscore基準は維持する。証跡: file: `tmp/kdv-kuc070-score-repro.log`、file: `tmp/kdv-6b944cb5-preflight.log`。delegation-exception: `直列のクリティカルパス`。
+- [x] KRRのsequence SVG寸法・要素座標の変更を切り分け、[KRR #132](https://github.com/HiroyukiFuruno/katana-render-runtime/issues/132#issuecomment-7253421399)に公開サンプルと再現値を記録した。KRRの改善を次のKDV patchで取り込み、暫定的なscore基準を95へ戻す。証跡: file: `tmp/kdv-kuc070-export-debug/exports/sample.ja.html`。delegation-exception: `直列のクリティカルパス`。
 - [ ] Linux CIのcoverageは関数100%・行99.72%で、worker profile書込エラーとRust 1.100の閉じ括弧の誤計測を含む。workerのprofile回収とエラー検出を修正し、通常build/testは最新stableのまま、coverage計測器だけ1.97.1に固定する。基準・対象は維持し、Linuxの最小再現と最終coverageを確認する。証跡: file: `tmp/kdv-6b-ubuntu-ci.log`、file: `tmp/kdv-coverage-toolchain-repro.md`、file: `tmp/kdv-rust1100-worker-profile-tests.log`。delegation-exception: `直列のクリティカルパス`。
 - [x] Linuxで未到達だった操作・罫線・色・SVGエラーを実入力の回帰で補い、KUC0.7.0と計測用Rust1.97.1の局所coverageで6対象の関数・行を確認した。workerの計測失敗も検査失敗として扱う。証跡: file: `tmp/kdv-final-focus-commands.log`、file: `tmp/kdv-final-focus-border.log`、file: `tmp/kdv-final-focus-html.log`、file: `tmp/kdv-final-focus-badge.log`、file: `tmp/kdv-final-focus-image.log`、file: `tmp/kdv-final-focus-e2e.log`。delegation-exception: `直列のクリティカルパス`。
 
@@ -148,4 +147,4 @@
 - [x] 最新指示: `just clean` はtargetを削除し、タグ・保護・隔離・追加設定を撤去した。自動削除は40 GiB超過時にtargetを削除する。局所coverageと検査工程の自動証跡は維持した。delegation-exception: `直列のクリティカルパス`。
 - [ ] 検査入口の自動証跡を維持したままハーネス契約を修正し、局所検査と全体検査の結果を回収する。file: `scripts/subagent-spark-harness-contracts.sh`。delegation-exception: `直列のクリティカルパス`。
 - [ ] Cargo 1.100のテスト配置でOffice workerを探索できるようにし、実変換とCIで検証する。file: `crates/katana-document-viewer/src/multi_format/test_worker_path.rs`。delegation-exception: `直列のクリティカルパス`。
-- [ ] Linux preflightでKRR内蔵アセット初回展開の読込失敗と描画score未達を再現・原因切り分けし、品質基準を維持して修正する。file: `tmp/kdv-9c-preflight-failure.log`。delegation-exception: `直列のクリティカルパス`。
+- [ ] Linux preflightで観測したKRR内蔵アセット初回展開の読込失敗を再現・原因切り分けし、KDVの処理を検証する。描画scoreの暫定緩和はKRR #132で次patchへ引き継ぐ。file: `tmp/kdv-9c-preflight-failure.log`。delegation-exception: `直列のクリティカルパス`。
