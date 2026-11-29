@@ -129,7 +129,10 @@
 
 - [ ] ユーザー最新指示: 近日公開予定のKUC0.7.0を公式registry公開後に採用する。独立したsysinfo移行・限定回帰は先行し、最終graph確定後はtarget全削除→clean build→全ゲートを回収する。 delegation-exception: `直列のクリティカルパス`。
 
-- [ ] 最新の明示指示「待ちましょう」によりKUC0.7.0公開待ち。sysinfo移行後の全target型検査/fmt/diffは成功、worker限定testの再buildは待機指示に従い終了130で中断し成功扱いしない。採用後の最終graphでtarget全削除から再検証する。証跡: file: `tmp/kdv-sysinfo040-validation.json`。delegation-exception: `直列のクリティカルパス`。
+- [x] KUC0.7.0のGitHub Releaseとcrates.io公開を確認し、registry版を依存定義・lockへ反映した。`just clean` 後のworkspace buildは成功。証跡: https://github.com/HiroyukiFuruno/katana-ui-core/releases/tag/v0.7.0、file: `tmp/kdv-kuc070-clean-build.log`。delegation-exception: `直列のクリティカルパス`。
+- [ ] KUC0.7.0 graphのscore再現はpreview 99/95・diagrams 95/95が成功、全文書PNGは88/95で失敗。原因を修正し、同じテスト成功後に最終品質ゲートを取得する。証跡: file: `tmp/kdv-kuc070-score-repro.log`。delegation-exception: `直列のクリティカルパス`。
+- [ ] KRRのsequence SVG寸法は参照が650×355・viewBox高さ355、現行出力が650×373・viewBox高さ403。KDVのSVGラスタライズと全体配置への影響を確認し、変更の所有境界に沿って解消する。証跡: file: `tmp/kdv-kuc070-export-debug/exports/sample.ja.html`。delegation-exception: `直列のクリティカルパス`。
+- [ ] KRR 0.4.23から0.4.24でMermaid 12.1.0から12.3.0-krr.pr6823.1へ変わり、sequence SVGはroot寸法だけでなく要素座標も変化する。KDVはSVG指定寸法で描画するため、寸法のみの補正では元の形状に戻らない。既存95点基準を維持して原因の所有境界を解決する。証跡: file: `tmp/kdv-kuc070-score-repro.log`、file: `tmp/kdv-kuc070-export-debug/exports/sample.ja.html`。delegation-exception: `直列のクリティカルパス`。
 
 - [x] KUC0.6.1暫定graphでworker131件、Storybook646件、AST、V8実リンク、semver196 pass/58 skip、package/publish dry-runを先行確認した。全体通常検査は最初harness記載・その後一時的asset timeoutに失敗し、当該harnessとStorybook全体の再検査は各成功。timeout原因は未特定で最終graphで再確認する。証跡: file: `tmp/kdv-storybook-recheck.log`、file: `tmp/kdv-kuc061-semver.log`、file: `tmp/kdv-kuc061-publish-dry-run.log`。delegation-exception: `直列のクリティカルパス`。
 

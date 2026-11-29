@@ -30,6 +30,10 @@ on:
         description: Cargo test name filter (required for focused verification)
         type: string
         default: ''
+      verify_target:
+        description: Optional integration test target, to avoid building unrelated targets
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -162,6 +166,7 @@ jobs:
           VERIFY_PACKAGE: ${{ inputs.verify_package }}
           VERIFY_FILTER: ${{ inputs.verify_filter }}
           VERIFY_PLATFORM: ${{ inputs.verify_platform }}
+          VERIFY_TARGET: ${{ inputs.verify_target }}
           RAPPCT_DEBUG_LAUNCH: '1'
         run: |
           if [[ -z "$VERIFY_FILTER" ]]; then
@@ -169,7 +174,11 @@ jobs:
             exit 1
           fi
           set -o pipefail
-          command=(cargo test -p "$VERIFY_PACKAGE" --locked "$VERIFY_FILTER" -- --test-threads=1)
+          command=(cargo test -p "$VERIFY_PACKAGE" --locked)
+          if [[ -n "$VERIFY_TARGET" ]]; then
+            command+=(--test "$VERIFY_TARGET")
+          fi
+          command+=("$VERIFY_FILTER" -- --test-threads=1)
           if [[ "$VERIFY_PLATFORM" == linux ]]; then
             command=(xvfb-run -a "${command[@]}")
           fi
