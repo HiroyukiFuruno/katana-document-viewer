@@ -61,7 +61,10 @@ check_policy_contracts() {
 }
 
 check_justfile_contract() {
-  if ! grep -Eq '^check:.*(^|[[:space:]])check-subagent-harness([[:space:]]|$)' "$JUSTFILE"; then
+  if ! grep -Eq '^check:.*(^|[[:space:]])check-subagent-harness([[:space:]]|$)' "$JUSTFILE" && \
+     ! { grep -Eq '^_check:.*(^|[[:space:]])check-subagent-harness([[:space:]]|$)' "$JUSTFILE" && \
+         recipe_contains_command "$JUSTFILE" "check" '{{VERIFICATION_STATE}} run --stage check' && \
+         grep -Fq '"check": ("just", "_check")' "$(dirname "$JUSTFILE")/scripts/coverage/verification_state.py"; }; then
     fail_fast "$JUSTFILE" "just check must include check-subagent-harness."
   fi
 

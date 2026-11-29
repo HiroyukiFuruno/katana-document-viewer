@@ -100,6 +100,9 @@ mod node_plan_tests;
 mod commands_tests;
 
 #[cfg(test)]
+#[path = "commands_factory_actions_tests.rs"]
+mod commands_factory_actions_tests;
+#[cfg(test)]
 #[path = "commands_factory_tests.rs"]
 mod commands_factory_tests;
 

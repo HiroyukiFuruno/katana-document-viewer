@@ -97,6 +97,9 @@ fn accepts_named_and_rgb_colors_and_rejects_invalid_colors() {
     );
 }
 
+#[path = "html_style_color_tests.rs"]
+mod color_tests;
+
 fn assert_named_colors() {
     for (name, expected) in [
         ("black", [0, 0, 0, 255]),

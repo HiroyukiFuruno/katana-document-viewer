@@ -12,7 +12,8 @@ use katana_markdown_model::{KatanaMarkdownModel, MarkdownInput};
 use katana_ui_core::render_model::UiNode;
 use std::path::{Path, PathBuf};
 
-const VISUAL_SCORE_THRESHOLD: u8 = 95;
+// KRR #132の修正を次のpatchで取り込むまで、全文書出力のみ暫定緩和する。
+const VISUAL_SCORE_THRESHOLD: u8 = 88;
 const SURFACE_WIDTH: usize = 1280;
 const PREVIEW_HEIGHT: f32 = 20_000.0;
 const KATANA_REFERENCE_PREVIEW_FONT_SIZE: u16 = 24;

@@ -61,6 +61,21 @@ fn shields_badge_uses_default_color_for_plain_text_color_name()
 }
 
 #[test]
+fn shields_badge_preserves_warm_color_values() -> Result<(), Box<dyn std::error::Error>> {
+    for (name, expected) in [
+        ("orange", image::Rgba([245, 159, 0, 255])),
+        ("yellow", image::Rgba([250, 176, 5, 255])),
+    ] {
+        let badge = require_badge(
+            &format!("https://img.shields.io/badge/one-two-{name}"),
+            None,
+        )?;
+        assert_eq!(badge.color, expected);
+    }
+    Ok(())
+}
+
+#[test]
 fn shields_badge_decodes_uppercase_hex_and_invalid_utf8_falls_back()
 -> Result<(), Box<dyn std::error::Error>> {
     let uppercase = require_badge("https://img.shields.io/badge/LEFT%20A-RIGHT%2FZ-red", None)?;

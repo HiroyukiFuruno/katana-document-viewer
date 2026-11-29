@@ -72,14 +72,24 @@ jobs:
           cache-bin: false
 
       - name: Refresh V8 link artifact after cache restore
-        run: cargo clean -p v8
+        run: cargo clean
 
       - name: Install cargo-llvm-cov
         if: matrix.os == 'ubuntu-latest'
-        uses: taiki-e/install-action@cargo-llvm-cov
+        uses: taiki-e/install-action@ab49d3c64680143e184118bed66a46419fc15519 # v2.90.5
+        with:
+          tool: cargo-llvm-cov@0.9.2
+
+      - name: Install coverage toolchain
+        if: matrix.os == 'ubuntu-latest'
+        run: rustup toolchain install 1.97.1 --profile minimal --component llvm-tools-preview
 
       - name: Install just
         uses: taiki-e/install-action@just
+
+      - name: Verify Windows process liveness check
+        if: matrix.os == 'windows-latest'
+        run: python -m unittest scripts.coverage.test_verification_state.VerificationStateTests.test_process_liveness_check_does_not_terminate_a_live_process
 
       - name: Install Graphviz (Ubuntu)
         if: matrix.os == 'ubuntu-latest'
@@ -101,6 +111,9 @@ jobs:
         run: |
           choco install graphviz --no-progress -y
           "GRAPHVIZ_DOT=C:\Program Files\Graphviz\bin\dot.exe" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Verify build cache capacity guard
+        run: just build-cache-script-test
 
       - name: Run subagent/Spark harness check
         run: just check-subagent-harness

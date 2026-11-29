@@ -134,15 +134,5 @@ fn office_conversion_key(
 }
 
 fn worker_binary_path() -> Result<PathBuf, Box<dyn std::error::Error>> {
-    let current_exe = std::env::current_exe()?;
-    let deps = current_exe
-        .parent()
-        .ok_or("unit test binary has no parent directory")?;
-    let worker = deps
-        .parent()
-        .ok_or("unit test binary has no target directory")?
-        .join("kdv-office-worker");
-    #[cfg(windows)]
-    let worker = worker.with_extension("exe");
-    Ok(worker)
+    crate::multi_format::test_worker_path::worker_binary_path()
 }

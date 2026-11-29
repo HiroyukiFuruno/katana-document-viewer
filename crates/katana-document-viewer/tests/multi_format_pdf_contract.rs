@@ -66,6 +66,21 @@ fn hayro_pdf_render_is_opaque_bounded_and_cached() -> TestResult {
 }
 
 #[test]
+fn hayro_pdf_render_scales_pixel_dimensions() -> TestResult {
+    let mut session = PdfViewerSession::open(source(SAMPLE_PDF.to_vec()))?;
+    let normal = session.render_page(PdfPageRenderRequest::new(0, 1.0))?;
+    let enlarged = session.render_page(PdfPageRenderRequest::new(0, 2.0))?;
+
+    assert!(enlarged.surface.width.abs_diff(normal.surface.width * 2) <= 1);
+    assert!(enlarged.surface.height.abs_diff(normal.surface.height * 2) <= 1);
+    assert_eq!(
+        usize::try_from(enlarged.surface.width * enlarged.surface.height * 4)?,
+        enlarged.surface.rgba.len()
+    );
+    Ok(())
+}
+
+#[test]
 fn pdf_source_page_and_render_limits_fail_with_typed_kinds() -> TestResult {
     let mut source_limits = PdfViewerLimits::strict();
     source_limits.max_source_bytes = SAMPLE_PDF.len().saturating_sub(1);

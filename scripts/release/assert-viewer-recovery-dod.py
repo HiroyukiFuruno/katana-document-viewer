@@ -71,7 +71,7 @@ KUC_INTERACTION_TARGET_STALE_CARGO_LOCK_SOURCE = (
     f"?tag={KUC_INTERACTION_TARGET_STALE_CARGO_TAG}"
     f"#{KUC_INTERACTION_TARGET_STALE_CARGO_REV}"
 )
-KUC_REGISTRY_VERSION = "0.4.1"
+KUC_REGISTRY_VERSION = "0.7.0"
 KUC_REGISTRY_SOURCE = "registry+https://github.com/rust-lang/crates.io-index"
 KUC_CARGO_DEPENDENCY_NAMES = ("katana-ui-core",)
 KUC_CARGO_FORBIDDEN_SIBLING_MARKERS = (
@@ -1150,9 +1150,11 @@ def main() -> int:
     plantuml_ci_errors = plantuml_ci_runtime_errors(
         CI_WORKFLOW.read_text(encoding="utf-8"),
         PREFLIGHT_WORKFLOW.read_text(encoding="utf-8"),
+        (ROOT / ".github/scripts/install-linux-render-dependencies.sh").read_text(encoding="utf-8"),
     )
     release_workflow_errors = release_workflow_acceptance_runtime_errors(
-        RELEASE_WORKFLOW.read_text(encoding="utf-8")
+        RELEASE_WORKFLOW.read_text(encoding="utf-8"),
+        (ROOT / ".github/scripts/install-linux-render-dependencies.sh").read_text(encoding="utf-8"),
     )
     release_test_entrypoint_errors = release_test_entrypoint_isolation_errors(
         (ROOT / "Justfile").read_text(encoding="utf-8")
@@ -1541,12 +1543,12 @@ def self_test() -> int:
             "document_viewer harness scanner must reject stale KUC document_viewer command"
         )
     valid_kuc_cargo_toml = (
-        'katana-ui-core = { version = "=0.4.1", features = ["raster-host"] }'
+        'katana-ui-core = { version = "=0.7.0", features = ["raster-host"] }'
     )
     valid_kuc_cargo_lock = (
         "[[package]]\n"
         'name = "katana-ui-core"\n'
-        'version = "0.4.1"\n'
+        'version = "0.7.0"\n'
         'source = "registry+https://github.com/rust-lang/crates.io-index"'
     )
     if kuc_cargo_dependency_errors(
@@ -1554,23 +1556,23 @@ def self_test() -> int:
         valid_kuc_cargo_lock,
         "mod document_viewer;\nmod test_assert;\n",
     ):
-        failures.append("KUC Cargo dependency scanner must allow exact registry v0.4.1 deps")
+        failures.append("KUC Cargo dependency scanner must allow exact registry v0.7.0 deps")
     if not kuc_cargo_dependency_errors(
-        valid_kuc_cargo_toml.replace('version = "=0.4.1"', 'version = "=0.3.17"'),
+        valid_kuc_cargo_toml.replace('version = "=0.7.0"', 'version = "=0.3.17"'),
         valid_kuc_cargo_lock,
         "mod document_viewer;\n",
     ):
         failures.append("KUC Cargo dependency scanner must reject stale Cargo.toml version")
     if not kuc_cargo_dependency_errors(
         valid_kuc_cargo_toml,
-        valid_kuc_cargo_lock.replace('version = "0.4.1"', 'version = "0.3.17"'),
+        valid_kuc_cargo_lock.replace('version = "0.7.0"', 'version = "0.3.17"'),
         "mod document_viewer;\n",
     ):
         failures.append("KUC Cargo dependency scanner must reject stale Cargo.lock version")
     if not kuc_cargo_dependency_errors(
         valid_kuc_cargo_toml.replace(
-            'version = "=0.4.1", features',
-            'git = "https://github.com/HiroyukiFuruno/katana-ui-core.git", version = "=0.4.1", features',
+            'version = "=0.7.0", features',
+            'git = "https://github.com/HiroyukiFuruno/katana-ui-core.git", version = "=0.7.0", features',
         ),
         valid_kuc_cargo_lock,
         "mod document_viewer;\n",
@@ -1578,7 +1580,7 @@ def self_test() -> int:
         failures.append("KUC Cargo dependency scanner must reject a KUC git override")
     if not kuc_cargo_dependency_errors(
         valid_kuc_cargo_toml
-        + '\nkatana-ui-core-storybook = { package = "katana-ui-core", version = "=0.4.1", features = ["raster-host"] }',
+        + '\nkatana-ui-core-storybook = { package = "katana-ui-core", version = "=0.7.0", features = ["raster-host"] }',
         valid_kuc_cargo_lock,
         "mod document_viewer;\n",
     ):
@@ -3114,6 +3116,32 @@ steps:
 """
     if plantuml_ci_runtime_errors(valid_ci_runtime, valid_preflight_runtime):
         failures.append("PlantUML CI runtime scanner must allow complete workflow pins")
+    shared_script = "sudo apt-get install -y fonts-noto-cjk graphviz imagemagick xvfb xclip"
+    shared_ci_runtime = valid_ci_runtime.replace(
+        "sudo apt-get install -y graphviz",
+        ".github/scripts/install-linux-render-dependencies.sh",
+    )
+    shared_preflight_runtime = valid_preflight_runtime.replace(
+        "sudo apt-get install -y graphviz imagemagick xvfb xclip",
+        ".github/scripts/install-linux-render-dependencies.sh",
+    )
+    if plantuml_ci_runtime_errors(
+        shared_ci_runtime, shared_preflight_runtime, shared_script
+    ):
+        failures.append("PlantUML CI scanner must accept verified shared installer")
+    if not plantuml_ci_runtime_errors(
+        shared_ci_runtime, shared_preflight_runtime, shared_script.replace("xclip", "")
+    ):
+        failures.append("PlantUML CI scanner must reject an incomplete shared installer")
+    if not plantuml_ci_runtime_errors(
+        shared_ci_runtime.replace(
+            ".github/scripts/install-linux-render-dependencies.sh",
+            "# .github/scripts/install-linux-render-dependencies.sh",
+        ),
+        shared_preflight_runtime,
+        shared_script,
+    ):
+        failures.append("PlantUML CI scanner must reject a commented installer")
     if not plantuml_ci_runtime_errors(
         valid_ci_runtime.replace("-Xss16m ", ""), valid_preflight_runtime
     ):
@@ -3158,6 +3186,16 @@ steps:
 """
     if release_workflow_acceptance_runtime_errors(valid_release_runtime):
         failures.append("Release workflow runtime scanner must allow complete artifact runtime")
+    shared_release_runtime = valid_release_runtime.replace(
+        "sudo apt-get install -y graphviz imagemagick xvfb xclip",
+        ".github/scripts/install-linux-render-dependencies.sh",
+    )
+    if release_workflow_acceptance_runtime_errors(shared_release_runtime, shared_script):
+        failures.append("Release workflow scanner must accept verified shared installer")
+    if not release_workflow_acceptance_runtime_errors(
+        shared_release_runtime, shared_script.replace("graphviz", "")
+    ):
+        failures.append("Release workflow scanner must reject an incomplete shared installer")
     if not release_workflow_acceptance_runtime_errors(
         valid_release_runtime.replace("storybook-release-acceptance-artifacts", "storybook")
     ):
@@ -4025,7 +4063,9 @@ def local_runtime_patch_overlay_errors_from_toml(config_toml: str) -> list[str]:
     ]
 
 
-def plantuml_ci_runtime_errors(ci_workflow: str, preflight_workflow: str) -> list[str]:
+def plantuml_ci_runtime_errors(
+    ci_workflow: str, preflight_workflow: str, linux_script: str = ""
+) -> list[str]:
     errors: list[str] = []
     requirements = (
         (
@@ -4071,7 +4111,10 @@ def plantuml_ci_runtime_errors(ci_workflow: str, preflight_workflow: str) -> lis
         ),
     )
     for label, text, tokens in requirements:
-        missing = [token for token in tokens if token not in text]
+        missing = [
+            token for token in tokens
+            if token not in text and not shared_linux_install_satisfies(token, text, linux_script)
+        ]
         if missing:
             errors.append(
                 f"{label} missing PlantUML/Graphviz runtime pin(s): "
@@ -4081,7 +4124,23 @@ def plantuml_ci_runtime_errors(ci_workflow: str, preflight_workflow: str) -> lis
     return errors
 
 
-def release_workflow_acceptance_runtime_errors(release_workflow: str) -> list[str]:
+def shared_linux_install_satisfies(token: str, workflow: str, script: str) -> bool:
+    if not token.startswith("apt-get install -y graphviz"):
+        return False
+    installer = ".github/scripts/install-linux-render-dependencies.sh"
+    if not any(line.strip() in {installer, f"run: {installer}"} for line in workflow.splitlines()):
+        return False
+    required = token.split()[3:]
+    return any(
+        line.split()[:4] == ["sudo", "apt-get", "install", "-y"]
+        and all(package in line.split()[4:] for package in required)
+        for line in script.splitlines()
+    )
+
+
+def release_workflow_acceptance_runtime_errors(
+    release_workflow: str, linux_script: str = ""
+) -> list[str]:
     required = (
         "JAVA_TOOL_OPTIONS",
         "-Xss16m",
@@ -4098,7 +4157,11 @@ def release_workflow_acceptance_runtime_errors(release_workflow: str) -> list[st
         "xvfb-run -a just VERSION=",
         "release-verify",
     )
-    missing = [token for token in required if token not in release_workflow]
+    missing = [
+        token for token in required
+        if token not in release_workflow
+        and not shared_linux_install_satisfies(token, release_workflow, linux_script)
+    ]
     if not missing:
         return []
     return [

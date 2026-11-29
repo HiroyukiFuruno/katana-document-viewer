@@ -40,7 +40,7 @@ impl HtmlSpanParser {
 
     fn apply_tag(&mut self, tag: &str) {
         match html_tag::parse(tag) {
-            html_tag::HtmlTag::Opening { name, .. } if name == "br" => self.push_text("\n"),
+            html_tag::HtmlTag::Opening { name, .. } if name == "br" => self.push_explicit_break(),
             html_tag::HtmlTag::Opening { name, .. } if name == "img" => {
                 self.push_text(&TextParser::html_fragment_text(tag));
             }
@@ -84,6 +84,20 @@ impl HtmlSpanParser {
     }
 
     fn push_text(&mut self, raw: &str) {
+        let preserve = self.contexts.iter().any(|context| context.name == "pre");
+        let normalized = if preserve {
+            raw.to_string()
+        } else {
+            raw.replace(['\n', '\r', '\t'], " ")
+        };
+        self.push_decoded_text(&normalized);
+    }
+
+    fn push_explicit_break(&mut self) {
+        self.push_decoded_text("\n");
+    }
+
+    fn push_decoded_text(&mut self, raw: &str) {
         let Some(context) = self.contexts.last().cloned() else {
             return;
         };

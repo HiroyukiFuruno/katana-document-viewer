@@ -43,6 +43,7 @@ mod pdf_raster_worker_protocol;
 mod pdf_raster_worker_reader;
 mod pdf_render_cache;
 mod pdf_surface;
+mod persistent_cache;
 mod resource_metrics;
 mod source;
 mod spreadsheet_artifact;
@@ -57,6 +58,10 @@ mod spreadsheet_filter_engine;
 #[cfg(test)]
 mod spreadsheet_filter_test_support;
 mod spreadsheet_filter_xml;
+#[cfg(test)]
+mod spreadsheet_filter_xml_edge_tests;
+mod spreadsheet_filter_xml_filter;
+mod spreadsheet_filter_xml_merge;
 mod spreadsheet_filter_xml_parser;
 #[cfg(test)]
 mod spreadsheet_filter_xml_tests;
@@ -72,6 +77,8 @@ mod spreadsheet_worker_arguments;
 mod spreadsheet_worker_artifact;
 mod spreadsheet_worker_entrypoint;
 mod spreadsheet_worker_executable;
+#[cfg(target_os = "macos")]
+mod spreadsheet_worker_monitor;
 mod spreadsheet_worker_owner;
 mod spreadsheet_worker_parent;
 mod spreadsheet_worker_process;
@@ -82,6 +89,8 @@ mod spreadsheet_worker_spawn;
 mod spreadsheet_worker_spawn_windows;
 #[cfg(any(windows, test))]
 mod spreadsheet_worker_spawn_windows_stderr;
+#[cfg(test)]
+mod test_worker_path;
 #[cfg(any(windows, test))]
 mod windows_command_line;
 #[cfg(any(windows, test))]
@@ -116,6 +125,10 @@ pub use office_worker_entrypoint::OfficeWorkerEntrypoint;
 pub use office_worker_parent::{OfficeWorkerConfig, OfficeWorkerError};
 pub use pdf_adapter::PdfViewerSession;
 pub use pdf_error::PdfViewerError;
+pub use persistent_cache::{
+    PersistentCacheError, PersistentDocumentCache, PersistentOfficeViewerSession,
+    PersistentPdfViewerSession,
+};
 pub use resource_metrics::DocumentResourceSnapshot;
 pub use source::{
     BinaryDocumentSource, OfficeDocumentFormat, OfficeDocumentSource, ViewerSource,

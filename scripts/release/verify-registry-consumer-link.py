@@ -19,7 +19,12 @@ ROOT = Path(__file__).resolve().parents[2]
 TEMPLATE = ROOT / "tools/kdv-v8-registry-consumer"
 REGISTRY_SOURCE = "registry+https://github.com/rust-lang/crates.io-index"
 EXPECTED_V8_VERSION = "152.2.0"
-EXPECTED_KRR_VERSION = "0.4.23"
+EXPECTED_KRR_VERSION = "0.4.24"
+EXPECTED_OFFICE_PACKAGES = {
+    "office2pdf": "0.11.1",
+    "office2pdf-docx-rs": "0.2.0",
+    "office2pdf-umya-spreadsheet": "0.2.0",
+}
 VERSION_RE = re.compile(r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$")
 ROOT_V8_LINE = re.compile(r"^v8 v(?P<version>[^\s]+)", re.MULTILINE)
 
@@ -88,10 +93,20 @@ def package_errors(metadata: dict[str, object], version: str) -> list[str]:
         errors.append("fresh consumer did not resolve exactly one published KDV package.")
     elif matches[0].get("source") != REGISTRY_SOURCE:
         errors.append("fresh consumer KDV package must resolve from crates.io, not path or git.")
-    errors.extend(exact_registry_package_errors(records, "v8", EXPECTED_V8_VERSION))
+    if any(package.get("name") == "v8" for package in records):
+        errors.append("fresh consumer must not add a separate V8 crate.")
     errors.extend(
         exact_registry_package_errors(records, "katana-render-runtime", EXPECTED_KRR_VERSION)
     )
+    for name, expected in EXPECTED_OFFICE_PACKAGES.items():
+        errors.extend(exact_registry_package_errors(records, name, expected))
+        if sum(package.get("name") == name for package in records) != 1:
+            errors.append(f"fresh consumer must not retain another {name} version.")
+    zip_versions = [package.get("version") for package in records if package.get("name") == "zip"]
+    if not zip_versions or any(
+        not isinstance(version, str) or not version.startswith("9.") for version in zip_versions
+    ):
+        errors.append("fresh consumer must use ZIP 9 without legacy ZIP versions.")
     return errors
 
 
@@ -126,20 +141,33 @@ def exact_registry_package_errors(
     return []
 
 
+def private_v8_errors(metadata: dict[str, object]) -> list[str]:
+    packages = metadata.get("packages")
+    if not isinstance(packages, list):
+        return ["fresh consumer metadata has no package list."]
+    matches = [p for p in packages if isinstance(p, dict) and p.get("name") == "katana-render-runtime" and p.get("version") == EXPECTED_KRR_VERSION and p.get("source") == REGISTRY_SOURCE]
+    if len(matches) != 1 or not isinstance(matches[0].get("manifest_path"), str):
+        return ["fresh consumer KRR registry manifest is missing or ambiguous."]
+    root = Path(matches[0]["manifest_path"]).parent
+    try:
+        provenance = json.loads((root / "vendor/private-v8/PROVENANCE.json").read_text(encoding="utf-8"))
+        build = (root / "build.rs").read_text(encoding="utf-8")
+    except (OSError, ValueError) as error:
+        return [f"fresh consumer KRR private V8 metadata is unavailable: {error}"]
+    if not isinstance(provenance, dict) or provenance.get("version") != EXPECTED_V8_VERSION:
+        return [f"fresh consumer KRR must provide private V8 {EXPECTED_V8_VERSION}."]
+    if "vendor/private-v8/build.rs" not in build:
+        return ["fresh consumer KRR private V8 build integration is missing."]
+    return []
+
+
 def tree_errors(tree: str, inverse: str) -> list[str]:
     errors: list[str] = []
     duplicates = ROOT_V8_LINE.findall(tree)
     if duplicates:
         errors.append("fresh consumer has duplicate V8 versions: " + ", ".join(duplicates))
-    inverse_versions = ROOT_V8_LINE.findall(inverse)
-    if inverse_versions != [EXPECTED_V8_VERSION]:
-        errors.append(
-            "fresh consumer must resolve exactly v8 "
-            f"{EXPECTED_V8_VERSION}; got {inverse_versions!r}."
-        )
-    for package in ("katana-document-viewer", "katana-render-runtime"):
-        if package not in inverse:
-            errors.append(f"fresh consumer V8 graph must include {package}.")
+    if inverse.strip():
+        errors.append("fresh consumer must not resolve a separate V8 crate.")
     return errors
 
 
@@ -170,6 +198,7 @@ def validate(version: str) -> list[str]:
             )
         )
         errors.extend(package_errors(metadata, version))
+        errors.extend(private_v8_errors(metadata))
         if errors:
             return errors
         run(
@@ -177,6 +206,12 @@ def validate(version: str) -> list[str]:
             cwd=consumer,
             environment=environment,
         )
+        for mode in ("cold", "restart"):
+            run(
+                ["cargo", "run", "--manifest-path", str(manifest_path), "--locked", "--", mode],
+                cwd=consumer,
+                environment=environment,
+            )
         duplicates = run(
             [
                 "cargo",
@@ -191,22 +226,8 @@ def validate(version: str) -> list[str]:
             cwd=consumer,
             environment=environment,
         )
-        inverse = run(
-            [
-                "cargo",
-                "tree",
-                "--manifest-path",
-                str(manifest_path),
-                "--locked",
-                "--edges",
-                "normal",
-                "-i",
-                "v8",
-            ],
-            cwd=consumer,
-            environment=environment,
-        )
-        return tree_errors(duplicates, inverse)
+        return tree_errors(duplicates, "")
+
 
 
 def self_test() -> None:
@@ -215,19 +236,56 @@ def self_test() -> None:
         assert not manifest_errors(manifest_path, "0.5.6")
     metadata = registry_metadata()
     assert package_errors(metadata, "0.5.6") == []
+    with tempfile.TemporaryDirectory(prefix="kdv-krr-provenance-self-test-") as directory:
+        root = Path(directory)
+        vendor = root / "vendor/private-v8"
+        vendor.mkdir(parents=True)
+        manifest = root / "Cargo.toml"
+        manifest.write_text("", encoding="utf-8")
+        metadata["packages"][2]["manifest_path"] = str(manifest)
+        assert private_v8_errors(metadata)
+        (vendor / "PROVENANCE.json").write_text(json.dumps({"version": EXPECTED_V8_VERSION}), encoding="utf-8")
+        (root / "build.rs").write_text('include!("vendor/private-v8/build.rs");', encoding="utf-8")
+        assert private_v8_errors(metadata) == []
+        (vendor / "PROVENANCE.json").write_text('{"version":"0.0.0"}', encoding="utf-8")
+        assert private_v8_errors(metadata)
+        (vendor / "PROVENANCE.json").write_text(json.dumps({"version": EXPECTED_V8_VERSION}), encoding="utf-8")
+        (root / "build.rs").write_text("", encoding="utf-8")
+        assert private_v8_errors(metadata)
+    legacy_zip = registry_metadata()
+    legacy_zip["packages"].append(
+        {"name": "zip", "version": "2.5.0", "source": REGISTRY_SOURCE}
+    )
+    assert "fresh consumer must use ZIP 9 without legacy ZIP versions." in package_errors(
+        legacy_zip, "0.5.6"
+    )
+    legacy_fork = registry_metadata()
+    legacy_fork["packages"].append(
+        {"name": "office2pdf-docx-rs", "version": "0.1.0", "source": REGISTRY_SOURCE}
+    )
+    assert "fresh consumer must not retain another office2pdf-docx-rs version." in package_errors(
+        legacy_fork, "0.5.6"
+    )
+    missing_office = registry_metadata()
+    missing_office["packages"] = [
+        package for package in missing_office["packages"] if package["name"] != "office2pdf"
+    ]
+    assert "fresh consumer must resolve exactly office2pdf 0.11.1." in package_errors(
+        missing_office, "0.5.6"
+    )
     published_krr = registry_metadata()
-    published_krr["packages"][3]["version"] = "0.4.23"
+    published_krr["packages"][2]["version"] = "0.4.24"
     assert package_errors(published_krr, "0.5.6") == []
     previous_krr = registry_metadata()
-    previous_krr["packages"][3]["version"] = "0.4.22"
-    assert "fresh consumer must resolve exactly katana-render-runtime 0.4.23." in package_errors(
+    previous_krr["packages"][2]["version"] = "0.4.23"
+    assert "fresh consumer must resolve exactly katana-render-runtime 0.4.24." in package_errors(
         previous_krr, "0.5.6"
     )
-    metadata["packages"][2]["source"] = "git+https://example.invalid/v8"
+    metadata["packages"].append({"name": "v8", "version": "152.2.0", "source": "git+https://example.invalid/v8"})
     assert package_errors(metadata, "0.5.6") == [
         "fresh consumer resolved a non-registry dependency: 'v8' from "
         "'git+https://example.invalid/v8'.",
-        "fresh consumer v8 152.2.0 must resolve from crates.io.",
+        "fresh consumer must not add a separate V8 crate.",
     ]
     missing_viewer = registry_metadata()
     missing_viewer["packages"] = [
@@ -239,18 +297,13 @@ def self_test() -> None:
         missing_viewer, "0.5.6"
     )
     path_krr = registry_metadata()
-    path_krr["packages"][3]["source"] = None
+    path_krr["packages"][2]["source"] = None
     assert "fresh consumer resolved a non-registry dependency: 'katana-render-runtime' from None." in package_errors(
         path_krr, "0.5.6"
     )
-    assert tree_errors(
-        "katana-document-viewer v0.5.6\n└── v8 v152.2.0\n",
-        f"v8 v152.2.0\n├── katana-document-viewer v0.5.6\n└── katana-render-runtime v{EXPECTED_KRR_VERSION}\n",
-    ) == []
-    assert tree_errors(
-        "v8 v150.0.0\n└── package\n",
-        "v8 v150.0.0\n└── katana-document-viewer v0.5.6\n",
-    )
+    assert tree_errors("katana-document-viewer v0.5.6\n", "") == []
+    assert tree_errors("v8 v150.0.0\n", "v8 v150.0.0\n")
+
 
 
 def registry_metadata() -> dict[str, object]:
@@ -270,17 +323,16 @@ def registry_metadata() -> dict[str, object]:
                 "source": REGISTRY_SOURCE,
             },
             {
-                "id": "v8 152.2.0 (registry)",
-                "name": "v8",
-                "version": "152.2.0",
-                "source": REGISTRY_SOURCE,
-            },
-            {
                 "id": f"katana-render-runtime {EXPECTED_KRR_VERSION} (registry)",
                 "name": "katana-render-runtime",
                 "version": EXPECTED_KRR_VERSION,
                 "source": REGISTRY_SOURCE,
             },
+            *[
+                {"name": name, "version": version, "source": REGISTRY_SOURCE}
+                for name, version in EXPECTED_OFFICE_PACKAGES.items()
+            ],
+            {"name": "zip", "version": "9.1.2", "source": REGISTRY_SOURCE},
         ],
         "resolve": {"root": root_id},
     }

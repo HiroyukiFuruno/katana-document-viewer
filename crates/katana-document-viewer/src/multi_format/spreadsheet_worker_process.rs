@@ -1,6 +1,8 @@
 #[cfg(target_os = "macos")]
 use super::office_worker_monitor::MacOsMemoryMonitor;
 use super::office_worker_workspace::OfficeWorkerWorkspace;
+#[cfg(target_os = "macos")]
+use super::spreadsheet_worker_monitor::attach_monitor;
 use super::spreadsheet_worker_owner::SpreadsheetProcessOwner;
 use super::spreadsheet_worker_protocol::{
     MAX_SPREADSHEET_REQUEST_BYTES, SpreadsheetWorkerRequest, SpreadsheetWorkerResponse,
@@ -45,9 +47,17 @@ impl SpreadsheetWorkerProcess {
     ) -> Result<Self, OfficeWorkerError> {
         let _spawn = super::debug_trace::DebugTrace::start("spreadsheet.spawn");
         let (workspace, spawned) = prepare_worker_process(source, config)?;
-        let (responses, reader) = spawn_response_reader(spawned.output);
+        Self::from_spawned(workspace, spawned, config)
+    }
+
+    fn from_spawned(
+        workspace: tempfile::TempDir,
+        spawned: SpawnedSpreadsheetProcess,
+        config: &OfficeWorkerConfig,
+    ) -> Result<Self, OfficeWorkerError> {
         #[cfg(target_os = "macos")]
-        let memory_monitor = Some(start_memory_monitor(spawned.process_id, config));
+        let (spawned, memory_monitor) = attach_monitor(spawned, config)?;
+        let (responses, reader) = spawn_response_reader(spawned.output);
         Ok(Self {
             input: spawned.input,
             responses,
@@ -147,11 +157,6 @@ fn encode_request(request: &SpreadsheetWorkerRequest) -> Result<Vec<u8>, OfficeW
 fn spawn_response_reader(output: Box<dyn std::io::Read + Send>) -> SpreadsheetResponseChannel {
     let reader = SpreadsheetResponseReader::spawn(output);
     (reader.receiver, reader.worker)
-}
-
-#[cfg(target_os = "macos")]
-fn start_memory_monitor(process_id: u32, config: &OfficeWorkerConfig) -> MacOsMemoryMonitor {
-    MacOsMemoryMonitor::start(process_id, config.max_memory_bytes)
 }
 
 impl Drop for SpreadsheetWorkerProcess {

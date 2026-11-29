@@ -8,6 +8,9 @@ use image::codecs::png::PngEncoder;
 
 const RED_PIXEL_RGBA: [u8; 4] = [u8::MAX, 0, 0, u8::MAX];
 
+#[path = "image_surface_invalid_encoding_tests.rs"]
+mod invalid_encoding_tests;
+
 #[test]
 fn diagram_display_scale_keeps_katana_intrinsic_viewer_size() {
     assert_eq!(

@@ -48,8 +48,7 @@ impl OfficeWorkerProcess {
         format_argument: &str,
         config: &OfficeWorkerConfig,
     ) -> Result<Option<i64>, OfficeWorkerError> {
-        let mut command = Command::new(&config.executable);
-        configure_command(&mut command, workspace, format_argument, config);
+        let mut command = configured_command(workspace, format_argument, config);
         #[cfg(coverage)]
         let coverage_profile = super::coverage_profile::ChildCoverageProfile::configure(
             &mut command,
@@ -61,10 +60,13 @@ impl OfficeWorkerProcess {
             spawn_worker(&mut command, config)?
         };
         #[cfg(target_os = "macos")]
-        let memory_monitor = MacOsMemoryMonitor::start(child.id(), config.max_memory_bytes);
-        let result = wait_for_worker(&mut child, config)?;
+        let memory_monitor = start_memory_monitor(&mut child, config)?;
+        let result = wait_for_worker(&mut child, config);
         #[cfg(target_os = "macos")]
-        finish_memory_monitor(memory_monitor, config.max_memory_bytes)?;
+        let memory_monitor_result = finish_memory_monitor(memory_monitor, config.max_memory_bytes);
+        let result = result?;
+        #[cfg(target_os = "macos")]
+        memory_monitor_result?;
         #[cfg(coverage)]
         if let Some(profile) = coverage_profile {
             let _ = profile.collect();
@@ -100,6 +102,51 @@ fn finish_memory_monitor(
         return Err(OfficeWorkerError::WorkerMemoryLimitExceeded { limit });
     }
     Ok(())
+}
+
+#[cfg(not(windows))]
+fn configured_command(
+    workspace: &Path,
+    format_argument: &str,
+    config: &OfficeWorkerConfig,
+) -> Command {
+    let mut command = Command::new(&config.executable);
+    configure_command(&mut command, workspace, format_argument, config);
+    command
+}
+
+#[cfg(target_os = "macos")]
+fn start_memory_monitor(
+    child: &mut std::process::Child,
+    config: &OfficeWorkerConfig,
+) -> Result<MacOsMemoryMonitor, OfficeWorkerError> {
+    handle_monitor_result(
+        child,
+        config,
+        MacOsMemoryMonitor::start(child.id(), config.max_memory_bytes),
+    )
+}
+
+#[cfg(target_os = "macos")]
+fn handle_monitor_result(
+    child: &mut std::process::Child,
+    config: &OfficeWorkerConfig,
+    result: Result<MacOsMemoryMonitor, sysinfo::Error>,
+) -> Result<MacOsMemoryMonitor, OfficeWorkerError> {
+    result.map_err(|error| {
+        terminate_worker_after_monitor_start_failure(child);
+        OfficeWorkerError::unavailable(
+            config,
+            format!("memory monitor initialization failed: {error}"),
+        )
+    })
+}
+
+#[cfg(target_os = "macos")]
+fn terminate_worker_after_monitor_start_failure(child: &mut std::process::Child) {
+    // kill失敗後もwaitを試み、既に終了したchildを確実に回収する。
+    let _ = child.kill();
+    let _ = child.wait();
 }
 
 #[cfg(not(windows))]

@@ -9,6 +9,9 @@ mod void_tests;
 #[path = "classifier_html_spans_block_boundary_tests.rs"]
 mod block_boundary_tests;
 
+#[path = "classifier_html_spans_whitespace_tests.rs"]
+mod whitespace_tests;
+
 #[test]
 fn html_block_spans_falls_back_to_plain_text_without_links() {
     let spans = node_spans_from_html("<p>Hello</p>");
@@ -16,19 +19,6 @@ fn html_block_spans_falls_back_to_plain_text_without_links() {
     assert_eq!(1, spans.len());
     assert_eq!("Hello", spans[0].text);
     assert_eq!(ViewerTextSpan::plain("Hello").style, spans[0].style);
-}
-
-#[test]
-fn centered_html_plain_text_does_not_insert_viewport_independent_line_breaks() {
-    let spans = node_spans_from_centered_html(
-        "<p align=\"center\">A fast, lightweight Markdown workspace for macOS — built with Rust and egui.</p>",
-    );
-
-    assert_eq!(1, spans.len());
-    assert_eq!(
-        "A fast, lightweight Markdown workspace for macOS — built with Rust and egui.",
-        spans[0].text
-    );
 }
 
 #[test]

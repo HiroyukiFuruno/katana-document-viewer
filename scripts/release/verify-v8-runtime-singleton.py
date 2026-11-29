@@ -59,28 +59,21 @@ def validation_errors() -> list[str]:
             + ", ".join(duplicate_versions)
         )
 
-    inverse = run(
-        [
-            "cargo",
-            "tree",
-            "-p",
-            "katana-document-viewer",
-            "--locked",
-            "--edges",
-            "normal",
-            "-i",
-            "v8",
-        ]
-    )
-    versions = inverse_v8_versions(inverse)
-    if versions != [EXPECTED_V8_VERSION]:
-        errors.append(
-            "KDV must resolve exactly v8 "
-            f"{EXPECTED_V8_VERSION}; cargo tree -i v8 reported {versions!r}."
-        )
-    for package in ("katana-document-viewer", "katana-render-runtime"):
-        if package not in inverse:
-            errors.append(f"cargo tree -i v8 must include {package}.")
+    metadata = __import__("json").loads(run(["cargo", "metadata", "--locked", "--format-version", "1"]))
+    packages = metadata["packages"]
+    if any(package["name"] == "v8" for package in packages):
+        errors.append("a separate v8 crate must not coexist with KRR private V8.")
+    matches = [package for package in packages if package["name"] == "katana-render-runtime"]
+    if len(matches) != 1:
+        errors.append("exactly one KRR package is required.")
+    else:
+        package = matches[0]
+        root = Path(package["manifest_path"]).parent
+        provenance = __import__("json").loads((root / "vendor/private-v8/PROVENANCE.json").read_text())
+        if package["source"] != "registry+https://github.com/rust-lang/crates.io-index" or provenance.get("version") != EXPECTED_V8_VERSION:
+            errors.append("KRR must supply the expected private V8 from the registry.")
+        if "vendor/private-v8/build.rs" not in (root / "build.rs").read_text():
+            errors.append("KRR private V8 build integration is missing.")
     if errors:
         return errors
 

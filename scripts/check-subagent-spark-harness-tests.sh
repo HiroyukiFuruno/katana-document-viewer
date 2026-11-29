@@ -225,9 +225,16 @@ expect_machine_readable_search_results() (
   [[ "$actual" == "${expected%$'\n'}" ]] || fail_test "machine-readable evidence must preserve every line and line number"
   if command -v rtk >/dev/null 2>&1; then
     mkdir bin
-    for actual in rtk find grep sort; do
+    for actual in find grep sort; do
       ln -s "$(command -v "$actual")" "bin/$actual"
     done
+    # wrapperがPATHから実体を探索する環境でも、rgだけを除外する。
+    local rtk_path
+    rtk_path="$(command -v rtk)"
+    if [[ "$(head -c 2 "$rtk_path")" == '#!' ]]; then
+      rtk_path="$(type -aP rtk | tail -n 1)"
+    fi
+    ln -s "$rtk_path" bin/rtk
     (
       PATH="$workspace/bin"
       [[ "$(list_change_files)" == $'openspec/changes/first/handoff.md\nopenspec/changes/first/tasks.md\nopenspec/changes/second/handoff.md\nopenspec/changes/second/tasks.md' ]] || fail_test "RTK without external rg must retain the existing find fallback"

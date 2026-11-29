@@ -1,10 +1,10 @@
-#[cfg(target_os = "macos")]
-use super::OfficeWorkerProcess;
 use super::command_config::{cpu_seconds, format_argument};
 #[cfg(target_os = "linux")]
 use super::linux::{linux_parent_wait_result, normalize_linux_wait_result, wait_for_worker};
 #[cfg(not(windows))]
 use super::normalize_wait_result;
+#[cfg(target_os = "macos")]
+use super::{OfficeWorkerProcess, handle_monitor_result};
 use crate::multi_format::{OfficeDocumentFormat, OfficeWorkerConfig, OfficeWorkerError};
 use std::path::PathBuf;
 use std::time::Duration;
@@ -92,6 +92,25 @@ fn parent_monitor_reports_worker_memory_limit() {
             OfficeWorkerProcess::run(workspace.path(), OfficeDocumentFormat::Docx, &config),
             Err(OfficeWorkerError::WorkerMemoryLimitExceeded { limit: 0 })
         );
+    }
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn parent_reaps_worker_when_memory_monitor_cannot_start() {
+    let child = std::process::Command::new("/bin/sleep").arg("5").spawn();
+    assert!(child.is_ok());
+    if let Ok(mut child) = child {
+        let result = handle_monitor_result(
+            &mut child,
+            &OfficeWorkerConfig::new("/bin/sleep".into()),
+            Err(sysinfo::Error::Unsupported),
+        );
+        assert!(matches!(
+            result,
+            Err(OfficeWorkerError::WorkerUnavailable { .. })
+        ));
+        assert!(matches!(child.try_wait(), Ok(Some(_))));
     }
 }
 

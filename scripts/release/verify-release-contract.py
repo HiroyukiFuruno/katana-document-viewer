@@ -16,7 +16,7 @@ from toml_compat import loads as toml_loads
 VERSION_RE = re.compile(r"^v(?P<major>0|[1-9][0-9]*)\.(?P<minor>0|[1-9][0-9]*)\.(?P<patch>0|[1-9][0-9]*)$")
 REGISTRY_SOURCE = "registry+https://github.com/rust-lang/crates.io-index"
 RELEASE_CONTRACT = "multi-format-viewer"
-KRR_MIN_VERSION = (0, 4, 23)
+KRR_MIN_VERSION = (0, 4, 24)
 # Cargoの裸のバージョン指定はcaret互換のため、KRRを完全固定しない。
 KRR_DECLARED_VERSION = ".".join(map(str, KRR_MIN_VERSION))
 KRR_VERSION_REQUIREMENT = f"^{KRR_DECLARED_VERSION}"
@@ -46,15 +46,16 @@ FORBIDDEN_ADAPTER_MARKERS = (
     "KRR_CHROME_BIN",
 )
 FIXED_SELECTED_ENGINES = {
-    "hayro": ("hayro", "0.7.1"),
-    "ironcalc": ("ironcalc", "0.8.3"),
+    "hayro": ("hayro", "0.9.0"),
+    "ironcalc": ("ironcalc", "0.9.1"),
 }
+FIXED_ENGINE_TRANSITIVES = {"ironcalc_base": "0.9.1"}
 LINUX_SANDBOX_DEPENDENCIES = {
-    "libc": "0.2.190",
+    "libc": "0.2.191",
     "seccompiler": "0.5.0",
     "skarn-sandbox": "1.0.1",
 }
-KUC_VERSION = "0.4.1"
+KUC_VERSION = "0.7.0"
 KUC_DECLARED_VERSION = f"={KUC_VERSION}"
 MULTI_FORMAT_SOURCES = (
     "crates/katana-document-viewer/src/multi_format/artifact.rs",
@@ -135,11 +136,8 @@ def manifest_errors(manifest: str) -> list[str]:
             "Cargo.toml must depend on "
             f"katana-render-runtime = \"{KRR_DECLARED_VERSION}\"."
         )
-    v8 = dependencies.get("v8")
-    if dependency_version(v8) != V8_DECLARED_VERSION:
-        errors.append(f"Cargo.toml must pin v8 to {V8_DECLARED_VERSION}.")
-    if not isinstance(v8, dict) or "simdutf" not in v8.get("features", []):
-        errors.append("Cargo.toml must retain the v8 simdutf feature.")
+    if "v8" in dependencies:
+        errors.append("V8 must be supplied only by katana-render-runtime.")
     return errors
 
 
@@ -202,18 +200,8 @@ def lockfile_errors(lockfile: str) -> list[str]:
     checksum = package.get("checksum")
     if not isinstance(checksum, str) or not re.fullmatch(r"[0-9a-f]{64}", checksum):
         errors.append("katana-render-runtime crates.io lock entry must include a SHA-256 checksum.")
-    v8_packages = [package for package in lock.get("package", []) if package.get("name") == "v8"]
-    if len(v8_packages) != 1:
-        errors.append("Cargo.lock must contain exactly one v8 package.")
-        return errors
-    v8 = v8_packages[0]
-    if v8.get("version") != V8_VERSION:
-        errors.append(f"v8 must resolve exactly {V8_VERSION}.")
-    if v8.get("source") != REGISTRY_SOURCE:
-        errors.append("v8 must resolve from crates.io, not a path or git override.")
-    v8_checksum = v8.get("checksum")
-    if not isinstance(v8_checksum, str) or not re.fullmatch(r"[0-9a-f]{64}", v8_checksum):
-        errors.append("v8 crates.io lock entry must include a SHA-256 checksum.")
+    if any(package.get("name") == "v8" for package in lock.get("package", [])):
+        errors.append("Cargo.lock must not contain a separate V8 crate.")
     return errors
 
 
@@ -286,6 +274,7 @@ def multi_format_lockfile_errors(manifest: str, lockfile: str) -> list[str]:
     }
     for name, version in {
         **selected_packages,
+        **FIXED_ENGINE_TRANSITIVES,
         **LINUX_SANDBOX_DEPENDENCIES,
     }.items():
         registry_matches = [
@@ -406,12 +395,33 @@ def office_font_contract_errors(root: Path) -> list[str]:
     ).read_text(encoding="utf-8")
     for token in (
         "paragraph_row_bands",
-        "PPTX paragraphs must preserve the 21.6pt line advance",
+        "PPTX text lines must not overlap",
         "each Japanese glyph must render as ink instead of tofu",
         "Japanese glyphs must not collapse to repeated tofu boxes",
     ):
         if token not in contract:
             errors.append(f"Office cross-platform pixel contract is missing: {token}.")
+    baseline_path = root / "crates/katana-document-viewer/tests/office_wrapped_title_contract.rs"
+    baseline = baseline_path.read_text(encoding="utf-8") if baseline_path.is_file() else ""
+    errors.extend(office_baseline_contract_errors(baseline))
+    return errors
+
+
+def office_baseline_contract_errors(source: str) -> list[str]:
+    required = (
+        "representative_pptx_preserves_21_6pt_paragraph_baseline_advance",
+        "paragraph_spacing_gate_rejects_compressed_actual_worker_pdf",
+        "baseline_y_pt: transform.m32",
+        "pdf_extract::output_doc_page",
+        "all four paragraphs must remain complete in the actual worker PDF",
+        "baselines.len() == 4",
+        "(19.0..=24.0).contains(&(pair[0] - pair[1]))",
+        "pdf.change_page_content(page_id, content.encode()?)?",
+        "!preserves_paragraph_spacing(&baselines)",
+    )
+    errors = [f"Office PDF baseline contract is missing: {token}." for token in required if token not in source]
+    if re.search(r"assert!\(\s*preserves_paragraph_spacing\(&baselines\)", source) is None:
+        errors.append("Office PDF baseline contract must assert the actual paragraph spacing.")
     return errors
 
 
@@ -462,17 +472,23 @@ def justfile_errors(justfile: str) -> list[str]:
     required = (
         'COVERAGE_MIN_LINES := "100"',
         'COVERAGE_MAX_UNCOVERED_LINES := "0"',
+        'COVERAGE_TOOLCHAIN := "1.97.1"',
         "--fail-under-functions 100 --fail-under-lines {{COVERAGE_MIN_LINES}} --fail-uncovered-functions 0 --fail-uncovered-lines {{COVERAGE_MAX_UNCOVERED_LINES}}",
-        "release-contract-check:",
+        "_check: release-contract-source-check fmt-check",
+        "release-contract-source-check:",
+        "release-contract-check: release-contract-source-check",
+        "semver-check:\n    CARGO_BUILD_JOBS=1 {{CARGO}} semver-checks check-release -p katana-document-viewer",
+        "verify-release-contract.py --self-test",
         "verify-release-contract.py --target-version \"{{TAG}}\"",
         "{{CARGO}} test -p katana-document-viewer --test browser_session_adapter_contract --locked",
         "release-verify: release-contract-check semver-check check",
-        "{{CARGO}} clean\n    {{RTK_CMD}}just coverage\n    {{CARGO}} clean --target-dir target/llvm-cov-target",
+        "{{CARGO}} clean\n    {{RTK_CMD}}just coverage\n    {{VERIFICATION_STATE}} admit --require check --require coverage\n    {{CARGO}} clean --target-dir target/llvm-cov-target",
         'COVERAGE_TARGET_PACKAGES := "-p katana-document-viewer"',
-        "coverage-v8-refresh:",
-        "{{CARGO}} clean -p v8 --target-dir target/llvm-cov-target",
-        "coverage: coverage-v8-refresh",
-        "coverage-missing: coverage-v8-refresh",
+        "coverage-v8-refresh: coverage-admission\n    RUSTUP_TOOLCHAIN={{COVERAGE_TOOLCHAIN}} {{CARGO}} clean --target-dir target/llvm-cov-target",
+        "RUSTUP_TOOLCHAIN={{COVERAGE_TOOLCHAIN}} DEBUG=true {{CARGO}} llvm-cov",
+        "coverage:\n    {{VERIFICATION_STATE}} run --stage coverage-preflight\n    {{VERIFICATION_STATE}} run --stage coverage",
+        "coverage-missing: coverage",
+        "coverage-admission:\n    {{VERIFICATION_STATE}} admit --coverage-start",
         "document-surface-boundary-check:",
         "scripts/document-surface-boundary-check.sh",
         "v8-runtime-check:",
@@ -640,7 +656,7 @@ def v8_cache_refresh_errors(workflows: dict[str, str]) -> list[str]:
         refresh_position = workflow.find(
             "name: Refresh V8 link artifact after cache restore"
         )
-        clean_position = workflow.find("run: cargo clean -p v8")
+        clean_position = workflow.find("run: cargo clean\n")
         if (
             cache_position == -1
             or refresh_position == -1
@@ -701,6 +717,15 @@ def validate(root: Path, target_version: str) -> list[str]:
 
 
 def self_test() -> None:
+    repository = Path(__file__).resolve().parents[2]
+    justfile = (repository / "Justfile").read_text(encoding="utf-8")
+    assert not justfile_errors(justfile), "normal checks must validate the release source contract first"
+    assert justfile_errors(justfile.replace("_check: release-contract-source-check fmt-check", "_check: fmt-check"))
+    baseline = (repository / "crates/katana-document-viewer/tests/office_wrapped_title_contract.rs").read_text(encoding="utf-8")
+    assert not office_baseline_contract_errors(baseline)
+    assert office_baseline_contract_errors(baseline.replace("(19.0..=24.0)", "(18.0..=24.0)"))
+    assert office_baseline_contract_errors(baseline.replace("paragraph_spacing_gate_rejects_compressed_actual_worker_pdf", "removed_negative_regression"))
+    assert office_baseline_contract_errors(re.sub(r"assert!\(\s*preserves_paragraph_spacing\(&baselines\)", "assert!(true", baseline))
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
         (root / "openspec").mkdir()
@@ -728,16 +753,13 @@ def self_test() -> None:
     valid_manifest = (
         "[workspace.dependencies]\n"
         f'katana-render-runtime = "{KRR_DECLARED_VERSION}"\n'
-        f'v8 = {{ version = "{V8_DECLARED_VERSION}", features = ["simdutf"] }}\n'
     )
     assert not manifest_errors(valid_manifest)
     assert not manifest_errors(
         "[workspace.dependencies]\n"
         f'katana-render-runtime = {{ version = "{KRR_DECLARED_VERSION}" }}\n'
-        f'v8 = {{ version = "{V8_DECLARED_VERSION}", features = ["simdutf"] }}\n'
     )
-    assert manifest_errors(valid_manifest.replace(V8_DECLARED_VERSION, "=150.0.0"))
-    assert manifest_errors(valid_manifest.replace('features = ["simdutf"]', "features = []"))
+    assert manifest_errors(valid_manifest + 'v8 = "152.2.0"\n')
     assert manifest_errors(
         '[workspace.dependencies]\nkatana-render-runtime = { path = "../krr" }\n'
     )
@@ -746,10 +768,10 @@ def self_test() -> None:
         (root / "crates/katana-document-viewer").mkdir(parents=True)
         selected_dependencies = "\n".join(
             (
-                'hayro = "=0.7.1"',
+                'hayro = "=0.9.0"',
                 'office2pdf = { package = "office2pdf", version = "=0.7.0" }',
-                'ironcalc = "=0.8.3"',
-                'libc = "=0.2.190"',
+                'ironcalc = "=0.9.1"',
+                'libc = "=0.2.191"',
                 'seccompiler = "=0.5.0"',
                 'skarn-sandbox = "=1.0.1"',
                 f'katana-ui-core = {{ version = "{KUC_DECLARED_VERSION}", features = ["raster-host"] }}',
@@ -796,11 +818,6 @@ version = "{KRR_DECLARED_VERSION}"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0000000000000000000000000000000000000000000000000000000000000000"
 
-[[package]]
-name = "v8"
-version = "152.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0000000000000000000000000000000000000000000000000000000000000000"
 """
     assert not lockfile_errors(registry_lock)
     declared_krr = f'version = "{KRR_DECLARED_VERSION}"'
@@ -811,7 +828,7 @@ checksum = "0000000000000000000000000000000000000000000000000000000000000000"
     duplicate_package = registry_lock.split("[[package]]", maxsplit=1)[1]
     assert lockfile_errors(registry_lock + "\n[[package]]" + duplicate_package)
     assert lockfile_errors(registry_lock.replace(REGISTRY_SOURCE, "path+file:///tmp/krr"))
-    assert lockfile_errors(registry_lock.replace('version = "152.2.0"', 'version = "150.0.0"'))
+    assert lockfile_errors(registry_lock + '\n[[package]]\nname = "v8"\nversion = "152.2.0"\n')
     assert lockfile_errors(
         registry_lock.replace(
             "0000000000000000000000000000000000000000000000000000000000000000",
@@ -898,7 +915,7 @@ checksum = "0000000000000000000000000000000000000000000000000000000000000000"
         (
             "uses: Swatinem/rust-cache@v2",
             "name: Refresh V8 link artifact after cache restore",
-            "run: cargo clean -p v8",
+            "run: cargo clean\n",
         )
     )
     assert not v8_cache_refresh_errors(
@@ -909,6 +926,9 @@ checksum = "0000000000000000000000000000000000000000000000000000000000000000"
         }
     )
     assert v8_cache_refresh_errors({"CI workflow": "uses: Swatinem/rust-cache@v2"})
+    assert v8_cache_refresh_errors(
+        {"CI workflow": v8_cache_workflow.replace("cargo clean\n", "cargo clean -p v8\n")}
+    )
     staged_publish = "\n".join(
         (
             "cargo publish -p katana-document-viewer --locked",
@@ -952,10 +972,16 @@ checksum = "0000000000000000000000000000000000000000000000000000000000000000"
         for name, version in {
             **{package: version for package, version in selected_engines(toml_loads(workspace_manifest).get("workspace", {}).get("dependencies", {})).values()},
             **LINUX_SANDBOX_DEPENDENCIES,
+            **FIXED_ENGINE_TRANSITIVES,
             "katana-ui-core": KUC_VERSION,
         }.items()
     )
     assert not multi_format_lockfile_errors(workspace_manifest, selected_lock)
+    assert multi_format_lockfile_errors(
+        workspace_manifest,
+        selected_lock.replace('name = "ironcalc_base"\nversion = "0.9.1"',
+                              'name = "ironcalc_base"\nversion = "0.9.0"'),
+    )
     assert multi_format_lockfile_errors(
         workspace_manifest, selected_lock.replace('version = "0.7.0"', 'version = "0.6.8"', 1)
     )

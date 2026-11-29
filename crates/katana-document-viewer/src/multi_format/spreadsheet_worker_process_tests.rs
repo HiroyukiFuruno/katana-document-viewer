@@ -108,19 +108,42 @@ fn disconnected_worker_reports_memory_limit_when_monitor_killed_it() {
     assert!(child.is_ok() && workspace.is_ok());
     if let (Ok(child), Ok(workspace)) = (child, workspace) {
         let monitor = MacOsMemoryMonitor::start(child.id(), 0);
-        let deadline = std::time::Instant::now() + Duration::from_secs(2);
-        while !monitor.exceeded() && std::time::Instant::now() < deadline {
-            std::thread::sleep(Duration::from_millis(10));
+        assert!(monitor.is_ok());
+        if let Ok(monitor) = monitor {
+            let deadline = std::time::Instant::now() + Duration::from_secs(2);
+            while !monitor.exceeded() && std::time::Instant::now() < deadline {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            let (sender, receiver) = channel();
+            drop(sender);
+            let mut worker = process(receiver, Duration::from_secs(1), workspace);
+            worker.owner = SpreadsheetProcessOwner { child: Some(child) };
+            worker.memory_monitor = Some(monitor);
+            worker.max_memory_bytes = 0;
+            assert!(matches!(
+                worker.receive(),
+                Err(OfficeWorkerError::WorkerMemoryLimitExceeded { limit: 0 })
+            ));
         }
-        let (sender, receiver) = channel();
-        drop(sender);
-        let mut worker = process(receiver, Duration::from_secs(1), workspace);
-        worker.owner = SpreadsheetProcessOwner { child: Some(child) };
-        worker.memory_monitor = Some(monitor);
-        worker.max_memory_bytes = 0;
-        assert!(matches!(
-            worker.receive(),
-            Err(OfficeWorkerError::WorkerMemoryLimitExceeded { limit: 0 })
-        ));
+    }
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn spreadsheet_worker_reaps_child_when_monitor_cannot_start() {
+    let child = std::process::Command::new("/bin/sleep").arg("5").spawn();
+    assert!(child.is_ok());
+    if let Ok(child) = child {
+        let mut owner = SpreadsheetProcessOwner { child: Some(child) };
+        let error =
+            super::super::spreadsheet_worker_monitor::stop_worker_after_monitor_start_failure(
+                &mut owner,
+                OfficeWorkerError::WorkerUnavailable {
+                    executable: "/bin/sleep".into(),
+                    reason: "memory monitor initialization failed: unsupported".to_owned(),
+                },
+            );
+        assert!(matches!(error, OfficeWorkerError::WorkerUnavailable { .. }));
+        assert!(owner.child.is_none());
     }
 }

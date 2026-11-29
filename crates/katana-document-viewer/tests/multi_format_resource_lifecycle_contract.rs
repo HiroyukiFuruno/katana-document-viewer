@@ -71,13 +71,5 @@ fn run_presentation_cycle(cycle: usize) -> TestResult {
 }
 
 fn worker_binary_path() -> Result<PathBuf, Box<dyn std::error::Error>> {
-    let current_exe = std::env::current_exe()?;
-    let deps = current_exe.parent().ok_or("test binary has no parent")?;
-    let worker = deps
-        .parent()
-        .ok_or("test binary has no target")?
-        .join("kdv-office-worker");
-    #[cfg(windows)]
-    let worker = worker.with_extension("exe");
-    Ok(worker)
+    Ok(PathBuf::from(env!("CARGO_BIN_EXE_kdv-office-worker")))
 }
