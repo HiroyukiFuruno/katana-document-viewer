@@ -626,7 +626,7 @@ release-contract-check: release-contract-source-check
 
 # Reject accidental breaking public-API changes against the latest registry release.
 semver-check:
-    {{CARGO}} semver-checks check-release -p katana-document-viewer
+    CARGO_BUILD_JOBS=1 {{CARGO}} semver-checks check-release -p katana-document-viewer
 
 # Verify package metadata and dry-run the crates.io publish target.
 # `check`と`coverage`は各々V8 link済みworkspaceをbuildするため、release runnerで

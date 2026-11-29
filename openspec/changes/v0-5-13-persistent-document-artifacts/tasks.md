@@ -148,3 +148,4 @@
 - [ ] 検査入口の自動証跡を維持したままハーネス契約を修正し、局所検査と全体検査の結果を回収する。file: `scripts/subagent-spark-harness-contracts.sh`。delegation-exception: `直列のクリティカルパス`。
 - [ ] Cargo 1.100のテスト配置でOffice workerを探索できるようにし、実変換とCIで検証する。file: `crates/katana-document-viewer/src/multi_format/test_worker_path.rs`。delegation-exception: `直列のクリティカルパス`。
 - [ ] Linux preflightで観測したKRR内蔵アセット初回展開の読込失敗を再現・原因切り分けし、KDVの処理を検証する。描画scoreの暫定緩和はKRR #132で次patchへ引き継ぐ。file: `tmp/kdv-9c-preflight-failure.log`。delegation-exception: `直列のクリティカルパス`。
+- [x] Linux preflightのsemver比較では、旧版側の直接V8とKRR内蔵V8が同じ一時ファイルを並列使用して失敗した。semver検査のみ単一ジョブにし、Linuxコンテナで現行版とregistry旧版の比較202件成功・58件skipを確認した。証跡: `tmp/kdv-c4-preflight-retry-fail.log`、`tmp/kdv-linux-semver-serial.log`。delegation-exception: `直列のクリティカルパス`。

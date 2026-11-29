@@ -477,6 +477,7 @@ def justfile_errors(justfile: str) -> list[str]:
         "_check: release-contract-source-check fmt-check",
         "release-contract-source-check:",
         "release-contract-check: release-contract-source-check",
+        "semver-check:\n    CARGO_BUILD_JOBS=1 {{CARGO}} semver-checks check-release -p katana-document-viewer",
         "verify-release-contract.py --self-test",
         "verify-release-contract.py --target-version \"{{TAG}}\"",
         "{{CARGO}} test -p katana-document-viewer --test browser_session_adapter_contract --locked",
