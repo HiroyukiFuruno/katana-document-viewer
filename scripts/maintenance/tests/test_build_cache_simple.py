@@ -11,6 +11,12 @@ spec.loader.exec_module(cache)
 
 
 class BuildCacheTest(unittest.TestCase):
+    def test_removed_file_during_scan_is_ignored(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with patch.object(cache.os, "walk", return_value=[(str(root), [], ["gone"])]):
+                self.assertEqual(cache.target_size(root), 0)
+
     def test_threshold_removes_target_before_command(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

@@ -12,12 +12,16 @@ BUILD_COMMANDS = {"bench", "build", "check", "clippy", "doc", "install", "llvm-c
 
 
 def target_size(target: Path) -> int:
-    return sum(
-        (Path(directory) / name).stat().st_size
-        for directory, _, files in os.walk(target)
-        for name in files
-        if not (Path(directory) / name).is_symlink()
-    )
+    size = 0
+    for directory, _, files in os.walk(target):
+        for name in files:
+            path = Path(directory) / name
+            try:
+                if not path.is_symlink():
+                    size += path.stat().st_size
+            except FileNotFoundError:
+                continue
+    return size
 
 
 def run(root: Path, command: list[str]) -> int:
