@@ -39,7 +39,7 @@ fn replace_worker(path: &Path, revision: &str, mutate_during_render: bool) -> Te
 #[test]
 fn worker_change_during_conversion_is_not_persisted_for_rollback() -> TestResult {
     let root = tempfile::tempdir()?;
-    let worker = root.path().join("worker");
+    let worker = root.path().join("kdv-office-worker");
     let cache = PersistentDocumentCache::new(root.path().join("cache"), 128 << 20, "env".into())?;
     let config = OfficeWorkerConfig::new(worker.clone());
     for _ in 0..2 {
@@ -60,7 +60,7 @@ fn worker_change_during_conversion_is_not_persisted_for_rollback() -> TestResult
 #[test]
 fn raster_cache_is_not_reused_under_rolled_back_worker_identity() -> TestResult {
     let root = tempfile::tempdir()?;
-    let worker = root.path().join("worker");
+    let worker = root.path().join("kdv-office-worker");
     replace_worker(&worker, "old", false)?;
     let cache = PersistentDocumentCache::new(root.path().join("cache"), 128 << 20, "env".into())?;
     let config = OfficeWorkerConfig::new(worker.clone());
@@ -85,7 +85,7 @@ fn raster_cache_is_not_reused_under_rolled_back_worker_identity() -> TestResult 
 #[test]
 fn worker_change_during_raster_is_rejected_without_persisting_page() -> TestResult {
     let root = tempfile::tempdir()?;
-    let worker = root.path().join("worker");
+    let worker = root.path().join("kdv-office-worker");
     replace_worker(&worker, "changing", true)?;
     let cache = PersistentDocumentCache::new(root.path().join("cache"), 128 << 20, "env".into())?;
     let config = OfficeWorkerConfig::new(worker.clone());

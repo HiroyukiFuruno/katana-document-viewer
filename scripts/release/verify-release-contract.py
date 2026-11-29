@@ -472,6 +472,7 @@ def justfile_errors(justfile: str) -> list[str]:
     required = (
         'COVERAGE_MIN_LINES := "100"',
         'COVERAGE_MAX_UNCOVERED_LINES := "0"',
+        'COVERAGE_TOOLCHAIN := "1.97.1"',
         "--fail-under-functions 100 --fail-under-lines {{COVERAGE_MIN_LINES}} --fail-uncovered-functions 0 --fail-uncovered-lines {{COVERAGE_MAX_UNCOVERED_LINES}}",
         "_check: release-contract-source-check fmt-check",
         "release-contract-source-check:",
@@ -482,7 +483,8 @@ def justfile_errors(justfile: str) -> list[str]:
         "release-verify: release-contract-check semver-check check",
         "{{CARGO}} clean\n    {{RTK_CMD}}just coverage\n    {{VERIFICATION_STATE}} admit --require check --require coverage\n    {{CARGO}} clean --target-dir target/llvm-cov-target",
         'COVERAGE_TARGET_PACKAGES := "-p katana-document-viewer"',
-        "coverage-v8-refresh: coverage-admission\n    {{CARGO}} clean --target-dir target/llvm-cov-target",
+        "coverage-v8-refresh: coverage-admission\n    RUSTUP_TOOLCHAIN={{COVERAGE_TOOLCHAIN}} {{CARGO}} clean --target-dir target/llvm-cov-target",
+        "RUSTUP_TOOLCHAIN={{COVERAGE_TOOLCHAIN}} DEBUG=true {{CARGO}} llvm-cov",
         "coverage:\n    {{VERIFICATION_STATE}} run --stage coverage-preflight\n    {{VERIFICATION_STATE}} run --stage coverage",
         "coverage-missing: coverage",
         "coverage-admission:\n    {{VERIFICATION_STATE}} admit --coverage-start",

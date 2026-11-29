@@ -544,6 +544,7 @@ def run_stage(
         write_receipt(receipt, value)
         log: Path | None = None
         process: subprocess.Popen[str] | None = None
+        profile_write_error = False
         try:
             if execute is None and stage_name == "coverage":
                 log = receipt.parent / "coverage-logs" / f"coverage-{current_digest[:16]}-{utc_now().replace(':', '-')}.log"
@@ -571,6 +572,8 @@ def run_stage(
                     assert process.stdout is not None
                     try:
                         for line in process.stdout:
+                            if "LLVM Profile Error:" in line:
+                                profile_write_error = True
                             sys.stdout.write(line)
                             sys.stdout.flush()
                             output.write(line)
@@ -578,6 +581,9 @@ def run_stage(
                     finally:
                         process.stdout.close()
                     exit_code = process.wait()
+                if exit_code == 0 and profile_write_error:
+                    print("coverage failed: LLVM profile output could not be written", file=sys.stderr)
+                    exit_code = 1
             else:
                 exit_code = (
                     subprocess.run(command, cwd=repo, check=False).returncode

@@ -11,6 +11,7 @@ VERSION_BARE := replace(VERSION, "v", "")
 TAG := "v" + VERSION_BARE
 COVERAGE_MIN_LINES := "100"
 COVERAGE_MAX_UNCOVERED_LINES := "0"
+COVERAGE_TOOLCHAIN := "1.97.1"
 COVERAGE_TARGET_PACKAGES := "-p katana-document-viewer"
 COVERAGE_IGNORE_FILENAME_REGEX := "(^|/)(tests?|examples)(/|$)|(^|/)[^/]*(test|tests)[^/]*\\.rs$|/crates/kdv-linter/"
 VERIFICATION_STATE := "python3 scripts/coverage/verification_state.py --receipt tmp/verification-state.json"
@@ -63,7 +64,7 @@ coverage-admission:
     {{VERIFICATION_STATE}} admit --coverage-start
 
 coverage-v8-refresh: coverage-admission
-    {{CARGO}} clean --target-dir target/llvm-cov-target
+    RUSTUP_TOOLCHAIN={{COVERAGE_TOOLCHAIN}} {{CARGO}} clean --target-dir target/llvm-cov-target
 
 # Run coverage as a required full-check gate
 coverage:
@@ -71,10 +72,12 @@ coverage:
     {{VERIFICATION_STATE}} run --stage coverage
 
 coverage-preflight: fmt-check release-contract-source-check
+    rustup run {{COVERAGE_TOOLCHAIN}} rustc --version
+    rustup component list --toolchain {{COVERAGE_TOOLCHAIN}} --installed | grep -q '^llvm-tools'
     python3 -m unittest discover -s scripts/coverage -p 'test_*.py'
 
 _coverage: coverage-v8-refresh
-    DEBUG=true {{CARGO}} llvm-cov {{COVERAGE_TARGET_PACKAGES}} --all-targets --all-features --locked --ignore-filename-regex '{{COVERAGE_IGNORE_FILENAME_REGEX}}' --summary-only --show-missing-lines --fail-under-functions 100 --fail-under-lines {{COVERAGE_MIN_LINES}} --fail-uncovered-functions 0 --fail-uncovered-lines {{COVERAGE_MAX_UNCOVERED_LINES}}
+    RUSTUP_TOOLCHAIN={{COVERAGE_TOOLCHAIN}} DEBUG=true {{CARGO}} llvm-cov {{COVERAGE_TARGET_PACKAGES}} --all-targets --all-features --locked --ignore-filename-regex '{{COVERAGE_IGNORE_FILENAME_REGEX}}' --summary-only --show-missing-lines --fail-under-functions 100 --fail-under-lines {{COVERAGE_MIN_LINES}} --fail-uncovered-functions 0 --fail-uncovered-lines {{COVERAGE_MAX_UNCOVERED_LINES}}
 
 # Show missing coverage lines without relaxing the coverage gate
 coverage-missing: coverage

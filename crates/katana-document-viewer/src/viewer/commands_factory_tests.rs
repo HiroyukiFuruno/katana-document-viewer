@@ -246,7 +246,7 @@ fn assert_fullscreen_command(
     Ok(())
 }
 
-fn target(node_id: &str) -> crate::viewer::ViewerTarget {
+pub(super) fn target(node_id: &str) -> crate::viewer::ViewerTarget {
     crate::viewer::ViewerTarget {
         node_id: KmmNodeId(node_id.to_string()),
         source: source(node_id),

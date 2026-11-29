@@ -24,6 +24,14 @@ SPEC.loader.exec_module(STATE)
 
 
 class VerificationStateTests(unittest.TestCase):
+    def test_profile_write_error_fails_coverage_even_when_command_succeeds(self) -> None:
+        self.pass_preflight()
+        command = (sys.executable, "-c", "print('LLVM Profile Error: Permission denied')")
+        with patch.dict(STATE.STAGE_COMMANDS, {"coverage": command}):
+            self.assertEqual(STATE.run_stage(self.repo, self.receipt, "coverage"), 1)
+        receipt = STATE.load_receipt(self.repo, self.receipt)
+        self.assertEqual(receipt["stages"]["coverage"]["state"], "failed")
+
     def test_failed_coverage_test_is_reproduced_before_retry(self) -> None:
         log = self.repo / "failure.log"
         log.write_text("test module::broken ... FAILED\n", encoding="utf-8")

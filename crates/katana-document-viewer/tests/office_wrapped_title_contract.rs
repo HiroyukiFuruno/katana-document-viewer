@@ -90,12 +90,15 @@ fn run_worker(worker: &Path, workspace: &Path) -> TestResult<i64> {
 
 #[cfg(not(windows))]
 fn run_worker(worker: &Path, workspace: &Path) -> TestResult<i64> {
-    let mut child = Command::new(worker)
+    let mut command = Command::new(worker);
+    command
         .arg(workspace)
         .args(["pptx", "2147483648", "46", "134217728"])
         .env_clear()
-        .stdin(Stdio::null())
-        .spawn()?;
+        .stdin(Stdio::null());
+    #[cfg(coverage)]
+    let profile = configure_worker_profile(&mut command, workspace);
+    let mut child = command.spawn()?;
     let status = child
         .controlled()
         .time_limit(Duration::from_secs(45))
@@ -103,9 +106,35 @@ fn run_worker(worker: &Path, workspace: &Path) -> TestResult<i64> {
         .strict_errors()
         .wait()?
         .ok_or("wrapped-title worker exceeded its existing deadline")?;
+    #[cfg(coverage)]
+    if let Some((workspace_file, report_file)) = profile {
+        if std::fs::metadata(&workspace_file)?.len() == 0 {
+            return Err("wrapped-title worker coverage profile is empty".into());
+        }
+        std::fs::copy(workspace_file, report_file)?;
+    }
     Ok(status
         .code()
         .ok_or("wrapped-title worker terminated by a signal")?)
+}
+
+#[cfg(all(coverage, not(windows)))]
+fn configure_worker_profile(
+    command: &mut Command,
+    workspace: &Path,
+) -> Option<(std::path::PathBuf, std::path::PathBuf)> {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static SEQUENCE: AtomicU64 = AtomicU64::new(0);
+
+    let mut report_file = std::env::var_os("LLVM_PROFILE_FILE")?;
+    let sequence = SEQUENCE.fetch_add(1, Ordering::Relaxed);
+    report_file.push(format!(
+        "-wrapped-{}-{sequence}.profraw",
+        std::process::id()
+    ));
+    let workspace_file = workspace.join(format!(".coverage-wrapped-{sequence}.profraw"));
+    command.env("LLVM_PROFILE_FILE", &workspace_file);
+    Some((workspace_file, report_file.into()))
 }
 
 #[derive(Debug)]
