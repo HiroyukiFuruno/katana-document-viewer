@@ -7,13 +7,13 @@
 - [x] merge commitとsquash mergeを統合済みと判定し、異なるtreeの未統合branchを保持する。
 - [x] 通常merge / squash merge / 未統合treeの実Git fixtureを追加する。
 - [x] `just check` とrelease governance検査を通す。
-- [ ] Draft PR review、指摘対応、P0/P1ゼロ、Ready化、required checks、merge、Issue closeを完了する。
+- [/] Draft PR #79を作成。レビュー、指摘対応、P0/P1ゼロ確認、Ready化、required checks、merge、Issue closeは未完了。
 
 ## 制約
 
 - このIssueの対応を理由にremote release branchを削除しない。
 - `master`を直接編集しない。stash・新worktreeを作らない。
-- commit/pushはユーザーの明示指示なしに行わない。
+- PRはDraftのままレビューを実施し、P0/P1を解消してからReady化する。
 
 ## 証跡
 
@@ -22,4 +22,5 @@
 - `/opt/homebrew/bin/just check`: 成功。
 - `/opt/homebrew/bin/just release-governance-check`: 成功。最終helper変更後に直接self-test、`cargo fmt --all -- --check`、`git diff --check`も成功。
 - v0.5.14 remote release branchは存在を確認し、この作業中に削除していない。
-- 現在の差分はこのIssueのcleanup script一件のみ。PR・公開は未着手。
+- PR: https://github.com/HiroyukiFuruno/katana-document-viewer/pull/79 (Draft)。
+- Issue #78はPR mergeまでOpenのまま。remote release branch `release/v0.5.14`は保持。
