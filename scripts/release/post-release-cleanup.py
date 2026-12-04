@@ -98,15 +98,21 @@ def worktrees() -> list[Worktree]:
 
 
 def is_merged(branch: str, default: str, *, cwd: Path | None = None) -> bool:
-    if subprocess.run(
+    # squash/rebase mergeでは祖先関係が変わるため、公開branchの最終treeも照合する。
+    return is_ancestor(branch, default, cwd=cwd) or same_tree(branch, default, cwd=cwd)
+
+
+def is_ancestor(branch: str, default: str, *, cwd: Path | None = None) -> bool:
+    return subprocess.run(
         ["git", "merge-base", "--is-ancestor", branch, f"origin/{default}"],
         check=False,
         cwd=cwd,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
-    ).returncode == 0:
-        return True
-    # squash/rebase mergeでは祖先関係が変わるため、公開branchの最終treeも照合する。
+    ).returncode == 0
+
+
+def same_tree(branch: str, default: str, *, cwd: Path | None = None) -> bool:
     return subprocess.run(
         ["git", "diff", "--quiet", branch, f"origin/{default}", "--"],
         check=False,
@@ -195,9 +201,18 @@ def local_cleanup(default: str, apply: bool) -> int:
         if not apply:
             print(f"audit: would delete local branch {branch}")
             continue
-        run(["git", "branch", "-d", branch])
+        delete_local_branch(branch, default)
         print(f"deleted local branch {branch}")
     return failures
+
+
+def delete_local_branch(branch: str, default: str) -> None:
+    if is_ancestor(branch, default):
+        run(["git", "branch", "-d", branch])
+        return
+    if not same_tree(branch, default):
+        raise RuntimeError(f"refusing to delete local branch {branch}: its tree changed")
+    run(["git", "branch", "-D", branch])
 
 
 def remote_branch_exists(branch: str) -> bool:
@@ -274,6 +289,7 @@ def self_test() -> None:
     ]
     _self_test_remote_cleanup()
     _self_test_merge_strategies()
+    _self_test_local_cleanup_squash_merge()
     _self_test_remote_deletion_lease()
     _self_test_remote_branch_lookup()
     _self_test_failure_diagnostic()
@@ -376,6 +392,57 @@ def _self_test_squash_merge(root: Path) -> None:
     run(["git", "update-ref", "refs/remotes/origin/master", "HEAD"], cwd=root)
     assert not _is_ancestor_at(root, squash_tip, "origin/master")
     assert _is_merged_at(root, squash_tip, "master")
+
+
+def _self_test_local_cleanup_squash_merge() -> None:
+    with tempfile.TemporaryDirectory(prefix="kdv-cleanup-local-squash-") as directory:
+        root = Path(directory)
+        remote = root / "origin.git"
+        repository = root / "repository"
+        run(["git", "init", "--bare", str(remote)])
+        run(["git", "init", "-b", "master", str(repository)])
+        run(["git", "config", "user.name", "Cleanup Test"], cwd=repository)
+        run(["git", "config", "user.email", "cleanup@example.invalid"], cwd=repository)
+        (repository / "state").write_text("base\n", encoding="utf-8")
+        run(["git", "add", "state"], cwd=repository)
+        run(["git", "commit", "-m", "base"], cwd=repository)
+        run(["git", "remote", "add", "origin", str(remote)], cwd=repository)
+        run(["git", "push", "--set-upstream", "origin", "master"], cwd=repository)
+        _self_test_push_squash_release(repository)
+
+        with contextlib.chdir(repository):
+            assert local_cleanup("master", apply=True) == 0
+            assert not _local_branch_exists("release/squash")
+            assert _remote_branch_exists("release/squash")
+
+
+def _self_test_push_squash_release(repository: Path) -> None:
+    run(["git", "switch", "-c", "release/squash"], cwd=repository)
+    (repository / "state").write_text("squash\n", encoding="utf-8")
+    run(["git", "commit", "-am", "squash release"], cwd=repository)
+    run(["git", "push", "origin", "release/squash"], cwd=repository)
+    run(["git", "switch", "master"], cwd=repository)
+    run(["git", "merge", "--squash", "release/squash"], cwd=repository)
+    run(["git", "commit", "-m", "squash merge"], cwd=repository)
+    run(["git", "push", "origin", "master"], cwd=repository)
+
+
+def _local_branch_exists(branch: str) -> bool:
+    return subprocess.run(
+        ["git", "show-ref", "--verify", "--quiet", f"refs/heads/{branch}"],
+        check=False,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    ).returncode == 0
+
+
+def _remote_branch_exists(branch: str) -> bool:
+    return subprocess.run(
+        ["git", "ls-remote", "--exit-code", "--heads", "origin", f"refs/heads/{branch}"],
+        check=False,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    ).returncode == 0
 
 
 def _is_merged_at(root: Path, branch: str, default: str) -> bool:
