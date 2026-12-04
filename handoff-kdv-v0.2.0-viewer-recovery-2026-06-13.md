@@ -27,11 +27,11 @@ KDV v0.2.0 はまだ DoD 未達。次セッションは実装を続ける前に�
 - `/Users/hiroyuki_furuno/works/private/katana-document-viewer/openspec/changes/v0-2-0-markdown-viewer-kuc-integration/design.md`
 - `/Users/hiroyuki_furuno/works/private/katana-document-viewer/openspec/changes/v0-2-0-markdown-viewer-kuc-integration/specs/markdown-viewer-kuc-integration/spec.md`
 - `/Users/hiroyuki_furuno/works/private/katana-document-viewer/openspec/changes/v0-2-0-markdown-viewer-kuc-integration/tasks.md`
-- `/Users/hiroyuki_furuno/works/private/katana-document-viewer/openspec/changes/v0-2-0-markdown-viewer-kuc-integration/user-feedback-todo.md`
+- `/Users/hiroyuki_furuno/works/private/katana-document-viewer/openspec/changes/archive/2026-09-28-v0-2-0-markdown-viewer-kuc-integration/user-feedback-todo.md`
 - `/Users/hiroyuki_furuno/works/private/katana-ui-core`
 - `/Users/hiroyuki_furuno/works/private/katana`
 
-注意: `openspec tasks` は完了扱いでも、ユーザー指摘台帳は未完了。現状判断は OpenSpec change 配下の `openspec/changes/v0-2-0-markdown-viewer-kuc-integration/user-feedback-todo.md` と実画面を優先する。
+注意: `openspec tasks` は完了扱いでも、ユーザー指摘台帳は未完了。現状判断は canonical archive 配下の `openspec/changes/archive/2026-09-28-v0-2-0-markdown-viewer-kuc-integration/user-feedback-todo.md` と実画面を優先する。
 
 ## 禁止事項
 

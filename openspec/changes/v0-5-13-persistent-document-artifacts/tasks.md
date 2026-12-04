@@ -18,8 +18,8 @@
 
 - [x] 1.1 #65/#66の公開契約・設計と実装を照合し、cold/warm/restart計測・無効化・容量/破損/clear/closeの実回帰を統合する。delegation-exception: `直列のクリティカルパス`。
 - [x] 1.2 #67の合法PPTX再現で原因を特定し、安全制約を維持した実worker回帰を統合する。原本未取得を明記。delegation-exception: `直列のクリティカルパス`。
-- [ ] 1.3 全直接/推移依存とmajor候補を評価し、KRR修正版の公開registry取得後にmanifest/lock/契約を更新する。delegation-exception: `直列のクリティカルパス`。
-- [ ] 2.1 fmt/AST/Clippy/full test/coverage100%/score/semver/strict release-checkを同じsourceとdependency graphで通す。delegation-exception: `直列のクリティカルパス`。
+- [x] 1.3 全直接/推移依存とmajor候補を評価し、公開済みKRR/KUC・Office系をmanifest/lock/契約へ反映する。直接依存は最新安定版、互換制約内の推移依存も更新し、残る上流制約を記録した。証跡: file: `tmp/kdv-0514-upstream-release-status.md`、`tmp/kdv-0514-major-upgrade.log`、`tmp/kdv-0514-outdated-final.log`。delegation-exception: `直列のクリティカルパス`。
+- [/] 2.1 fmt/AST/Clippy/full test/coverage100%/score/semver/strict release-checkを同じsourceとdependency graphで通す。前回成功後にcoverage process-group liveness回帰を追加したため、最新sourceの全工程を再取得する。証跡: file: `tmp/kdv-0514-process-cleanup-repro.md`。delegation-exception: `直列のクリティカルパス`。
 - [ ] 2.2 Draft/current HEAD review、指摘修正・reply/resolve、fresh P0P1ゼロ、Ready、required CI、merge、自動公開を完了する。delegation-exception: `直列のクリティカルパス`。
 - [ ] 2.3 GitHub/crates.io/fresh exact registry consumer、対象Issue根拠付きClose、ローカル整理を完了する。delegation-exception: `直列のクリティカルパス`。
 
@@ -149,3 +149,12 @@
 - [ ] Cargo 1.100のテスト配置でOffice workerを探索できるようにし、実変換とCIで検証する。file: `crates/katana-document-viewer/src/multi_format/test_worker_path.rs`。delegation-exception: `直列のクリティカルパス`。
 - [ ] Linux preflightで観測したKRR内蔵アセット初回展開の読込失敗を再現・原因切り分けし、KDVの処理を検証する。描画scoreの暫定緩和はKRR #132で次patchへ引き継ぐ。file: `tmp/kdv-9c-preflight-failure.log`。delegation-exception: `直列のクリティカルパス`。
 - [x] Linux preflightのsemver比較では、旧版側の直接V8とKRR内蔵V8が同じ一時ファイルを並列使用して失敗した。semver検査のみ単一ジョブにし、Linuxコンテナで現行版とregistry旧版の比較202件成功・58件skipを確認した。証跡: `tmp/kdv-c4-preflight-retry-fail.log`、`tmp/kdv-linux-semver-serial.log`。delegation-exception: `直列のクリティカルパス`。
+
+## 2026-12-04 v0.5.14 依存更新・再検査
+
+- [x] 公式公開版を再確認し、KRR `0.4.24`（2026-11-28）とKUC `0.7.8`（2026-12-03）を現在の最新releaseとして確認した。KDVのmanifest/lockは両版を採用済み。証跡: file: `tmp/kdv-0514-upstream-release-status.md`。delegation-exception: `直列のクリティカルパス`。
+- [x] `just update`、`cargo upgrade --incompatible allow --pinned allow --recursive false`、`cargo update`、workspace全依存の `cargo outdated` を実行した。KDVのdirect dependenciesは全て最新。既存の `zip 9.9` / `epaint_default_fonts 0.38` 等のmajor更新も維持。新しいdirect/lock候補は0件。残る `harfrust 0.12.0` はKRR `0.4.24` の `svg_harfrust`、`read-fonts 0.41.0` はその依存とKUC経由の `skrifa 0.44.0` が要求し、下流KDVから互換更新できない。registry source manifestと `cargo tree -i` で確認し、上流版の制約を無理に上書きしない。証跡: file: `tmp/kdv-0514-just-update.log`、file: `tmp/kdv-0514-major-upgrade.log`、file: `tmp/kdv-0514-cargo-update.log`、file: `tmp/kdv-0514-outdated-final.log`。delegation-exception: `直列のクリティカルパス`。
+- [x] ユーザー指示に沿って `just clean` を実行し、`target/` の削除成功を確認した。clean後の該当Storybookテスト単独再現は1 passed / 0 failed（5.53秒）。初回clean buildの全体checkでは同テストが8秒のasset-job timeoutで失敗（645 passed / 1 failed / 23 ignored）。同時刻のKRR coverageコンパイルと並行していたため、単独の同一source/lockテスト成功で競合負荷による遅延と切り分けた。続く再検査ではV8 singletonのmetadata JSON解析が一度失敗したが、同一検査スクリプト単独実行は成功した。閾値や品質条件は変更しない。証跡: file: `tmp/kdv-0514-release-check.log`、file: `tmp/kdv-0514-release-check-final.log`、file: `tmp/kdv-0514-storybook-sequence-isolated.md`、およびtask-state `kdv-release-check-0514`。delegation-exception: `直列のクリティカルパス`。
+- [x] source/lock固定後、`just VERSION=0.5.14 JOBS=2 release-check` final3を完走。release contract、fmt、Clippy、workspace 2,068 viewer tests/646 Storybook testsと全統合契約、AST/境界・回帰、semver 196 pass/58 skip、coverage-preflight 44/44、全coverage、package verify、publish dry-run、未公開確認が成功。coverageは関数3,854/3,854・行31,694/31,694で100%、region 42,232/42,746=98.80%（既存score gate通過）。検査前に `just clean` でtargetを削除し、fresh buildした。証跡: file: `tmp/kdv-0514-release-check-final3.log`、file: `tmp/coverage-logs/coverage-94a1940c56e719ec-2026-12-04T14-45-05Z.log`、file: `tmp/verification-state.json`。delegation-exception: `直列のクリティカルパス`。
+- [ ] Draft PRでCodex reviewと自己レビューを回収し、全指摘を分類する。非致命的な指摘はIssueへ引き継ぎ、致命的な指摘は修正してthread reply/resolve後、fresh確認しReadyへ進める。delegation-exception: `直列のクリティカルパス`。
+- [ ] required checks、merge、自動公開、fresh exact registry consumer、根拠付きIssue #65の整理、branch-hygieneを完了する。delegation-exception: `直列のクリティカルパス`。
