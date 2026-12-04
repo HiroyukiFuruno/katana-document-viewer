@@ -359,6 +359,19 @@ def process_group_is_alive(process_group: int) -> bool:
         os.killpg(process_group, 0)
     except ProcessLookupError:
         return False
+    except PermissionError:
+        # macOSでは終了直後のprocess groupがEPERMになるため、psで生存プロセスを確認する。
+        result = subprocess.run(
+            ["ps", "-axo", "pgid=,stat="], check=False, capture_output=True, text=True
+        )
+        if result.returncode != 0:
+            return True
+        for line in result.stdout.splitlines():
+            fields = line.split()
+            if len(fields) >= 2 and fields[0].isdigit() and int(fields[0]) == process_group:
+                if not fields[1].startswith("Z"):
+                    return True
+        return False
     return True
 
 

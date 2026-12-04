@@ -71,7 +71,7 @@ KUC_INTERACTION_TARGET_STALE_CARGO_LOCK_SOURCE = (
     f"?tag={KUC_INTERACTION_TARGET_STALE_CARGO_TAG}"
     f"#{KUC_INTERACTION_TARGET_STALE_CARGO_REV}"
 )
-KUC_REGISTRY_VERSION = "0.7.0"
+KUC_REGISTRY_VERSION = "0.7.8"
 KUC_REGISTRY_SOURCE = "registry+https://github.com/rust-lang/crates.io-index"
 KUC_CARGO_DEPENDENCY_NAMES = ("katana-ui-core",)
 KUC_CARGO_FORBIDDEN_SIBLING_MARKERS = (
@@ -1543,12 +1543,12 @@ def self_test() -> int:
             "document_viewer harness scanner must reject stale KUC document_viewer command"
         )
     valid_kuc_cargo_toml = (
-        'katana-ui-core = { version = "=0.7.0", features = ["raster-host"] }'
+        f'katana-ui-core = {{ version = "={KUC_REGISTRY_VERSION}", features = ["raster-host"] }}'
     )
     valid_kuc_cargo_lock = (
         "[[package]]\n"
         'name = "katana-ui-core"\n'
-        'version = "0.7.0"\n'
+        f'version = "{KUC_REGISTRY_VERSION}"\n'
         'source = "registry+https://github.com/rust-lang/crates.io-index"'
     )
     if kuc_cargo_dependency_errors(
@@ -1556,23 +1556,23 @@ def self_test() -> int:
         valid_kuc_cargo_lock,
         "mod document_viewer;\nmod test_assert;\n",
     ):
-        failures.append("KUC Cargo dependency scanner must allow exact registry v0.7.0 deps")
+        failures.append("KUC Cargo dependency scanner must allow exact registry v0.7.8 deps")
     if not kuc_cargo_dependency_errors(
-        valid_kuc_cargo_toml.replace('version = "=0.7.0"', 'version = "=0.3.17"'),
+        valid_kuc_cargo_toml.replace('version = "=0.7.8"', 'version = "=0.3.17"'),
         valid_kuc_cargo_lock,
         "mod document_viewer;\n",
     ):
         failures.append("KUC Cargo dependency scanner must reject stale Cargo.toml version")
     if not kuc_cargo_dependency_errors(
         valid_kuc_cargo_toml,
-        valid_kuc_cargo_lock.replace('version = "0.7.0"', 'version = "0.3.17"'),
+        valid_kuc_cargo_lock.replace('version = "0.7.8"', 'version = "0.3.17"'),
         "mod document_viewer;\n",
     ):
         failures.append("KUC Cargo dependency scanner must reject stale Cargo.lock version")
     if not kuc_cargo_dependency_errors(
         valid_kuc_cargo_toml.replace(
-            'version = "=0.7.0", features',
-            'git = "https://github.com/HiroyukiFuruno/katana-ui-core.git", version = "=0.7.0", features',
+            f'version = "={KUC_REGISTRY_VERSION}", features',
+            f'git = "https://github.com/HiroyukiFuruno/katana-ui-core.git", version = "={KUC_REGISTRY_VERSION}", features',
         ),
         valid_kuc_cargo_lock,
         "mod document_viewer;\n",
@@ -1580,7 +1580,7 @@ def self_test() -> int:
         failures.append("KUC Cargo dependency scanner must reject a KUC git override")
     if not kuc_cargo_dependency_errors(
         valid_kuc_cargo_toml
-        + '\nkatana-ui-core-storybook = { package = "katana-ui-core", version = "=0.7.0", features = ["raster-host"] }',
+        + f'\nkatana-ui-core-storybook = {{ package = "katana-ui-core", version = "={KUC_REGISTRY_VERSION}", features = ["raster-host"] }}',
         valid_kuc_cargo_lock,
         "mod document_viewer;\n",
     ):

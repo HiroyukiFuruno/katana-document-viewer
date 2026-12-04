@@ -34,6 +34,27 @@ class VerificationStateTests(unittest.TestCase):
             process.wait()
         self.assertFalse(STATE.process_is_alive(process.pid))
 
+    @unittest.skipUnless(os.name == "posix", "process-group liveness requires POSIX signals")
+    def test_process_group_liveness_uses_ps_when_signal_zero_is_not_permitted(self) -> None:
+        group = 7318
+        with patch.object(STATE.sys, "platform", "darwin"), patch.object(
+            STATE.os, "killpg", side_effect=PermissionError
+        ), patch.object(
+            STATE.subprocess,
+            "run",
+            return_value=subprocess.CompletedProcess([], 0, f"{group} S\n", ""),
+        ):
+            self.assertTrue(STATE.process_group_is_alive(group))
+
+        with patch.object(STATE.sys, "platform", "darwin"), patch.object(
+            STATE.os, "killpg", side_effect=PermissionError
+        ), patch.object(
+            STATE.subprocess,
+            "run",
+            return_value=subprocess.CompletedProcess([], 0, f"{group} Z\n", ""),
+        ):
+            self.assertFalse(STATE.process_group_is_alive(group))
+
     def test_profile_write_error_fails_coverage_even_when_command_succeeds(self) -> None:
         self.pass_preflight()
         command = (sys.executable, "-c", "print('LLVM Profile Error: Permission denied')")
