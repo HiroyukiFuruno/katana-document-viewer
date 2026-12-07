@@ -19,7 +19,7 @@ impl<'a> KucNodeFactory<'a> {
         if ui_node.kind() == UiNodeKind::Text {
             // Text の requested height は clip 専用で、Stack に引き継ぐと後続の advance が変わる。
             common = common
-                .width(self.viewer_width_for_node(node))
+                .width(self.viewer_width_for_node(node, ui_node.kind()))
                 .height(UiDimension::Auto);
         }
         UiNode::new(UiNodeKind::Stack, "")
