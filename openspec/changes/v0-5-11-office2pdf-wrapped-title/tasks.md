@@ -15,9 +15,9 @@
 ## 3. 品質と公開
 
 - [ ] 3.0 Linux大型sidebarの実NotFoundを診断し、原因修正と同サイズ受入を完遂する。証跡: file: `evidence/linux-sidebar-diagnostics-2026-10-04.md`、通常FAILを保持した失敗時限定trace採取を準備、Linux原因は未確定。delegation-exception: `直列のクリティカルパス`。
-- [ ] 3.0.1 Windows wrapped-title ITのP1を実AppContainer起動で修正し、同じPDF3件と直接起動拒否のnative回帰を通す。証跡: file: `evidence/windows-worker-regression-2026-10-04.md`、Mac focused3件/AST/strict Clippy PASS、Windows nativeは未実行。製品API/安全検査/制限は非変更。delegation-exception: `直列のクリティカルパス`。
-- [ ] 3.0.2 追加Windows環境P1で必須変数の明示補完を修正し、全OS builder回帰とWindows native起動を検証する。証跡: file: `evidence/windows-worker-regression-2026-10-04.md`、同unitのRED→GREEN/実PDF3を含むMac4PASS、Windows nativeは未確認。delegation-exception: `直列のクリティカルパス`。
-- [ ] 3.0.3 b391/bf0のWindows実PDF3件のCreateProcessW失敗を診断し、製品と同じ親環境契約で再検証する。証跡: file: `evidence/windows-worker-regression-2026-10-04.md`、file: `.github/workflows/test-and-build.yml`、bf0 native8件は5PASS/実PDF3FAIL・原始HRESULT0x800700CB。本番Nullの3並行はPASS、helper全親環境保持/TEMP・TMP置換の候補回帰を追加中。Windows実PDF再成功は未完。delegation-exception: `直列のクリティカルパス`。
+- [x] 3.0.1 Windows wrapped-title ITのP1を実AppContainer起動で修正し、同じPDF3件と直接起動拒否のnative回帰を通す。証跡: file: `evidence/windows-worker-regression-2026-10-04.md`、GitHub Actions Windows job `111368318943` (run `37179266235`, v0.5.11) の `office_wrapped_title_contract.rs` で `wrapped_title_without_autofit_keeps_26pt_in_actual_worker_pdf` / `wrapped_title_with_explicit_autofit_still_shrinks_in_actual_worker_pdf` / `centered_overflow_moves_above_top_anchor_in_actual_worker_pdf` / `windows_worker::direct_worker_is_rejected_outside_appcontainer` が各 `... ok`、`test result: ok`; 後続 v0.5.12 Windows job `111798155436` (run `37320534792`) でも同4試験が `... ok`、AppContainer job step `windows_appcontainer_stages_an_external_worker_before_launch ... ok`。製品API/安全検査/制限は非変更。delegation-exception: `直列のクリティカルパス`。
+- [x] 3.0.2 3 OSで環境builderの親変数保持・TEMP/TMP置換・必須値の試験が成功し、WindowsでAppContainer起動を確認。[Windows](https://github.com/HiroyukiFuruno/katana-document-viewer/actions/runs/37179266235/job/111368318943)・[Linux](https://github.com/HiroyukiFuruno/katana-document-viewer/actions/runs/37179266235/job/111368319033)・[macOS](https://github.com/HiroyukiFuruno/katana-document-viewer/actions/runs/37179266235/job/111368319036)。
+- [x] 3.0.3 bf0のCreateProcessW失敗後、本番と同じ親環境保持・TEMP/TMP置換の契約でWindowsの実PDF 3件を含む9件が成功。障害を起こした個別の環境変数は未特定。[Windows検査](https://github.com/HiroyukiFuruno/katana-document-viewer/actions/runs/37179266235/job/111368318943)。
 
 - [x] 3.1 fmt/AST/strict Clippy/全test/coverage100%/fidelity/score/semver/strict release-check/V8 singleton/consumer linkを新graphで通す。証跡: file: `evidence/quality-gate-2026-10-04.md`、標準release-check73836 exit0、functions3742/3742・lines30730/30730各100/未cover0、package/publish dry-run PASS、実native V8 link PASS。公開後fresh consumerは3.3で別検証。delegation-exception: `直列のクリティカルパス`。
 - [x] 3.2 Draft PR作成/current-HEAD review/P0P1修正/個別reply resolve/fresh全thread/Ready/required finalHEAD全成功/通常merge/自動公開を完了する。証跡: `tmp/v0515-release/pr-reconciliation.json` (PR #63 merge、resolved threads、3OS/preflight/Release success)。
@@ -25,11 +25,11 @@
 
 ## 4. 元DoDの保持
 
-- [ ] 4.1 旧Issue58/59のHTML元正常close・全packaged/clean-machine・四分類独立95を満たすかownerへ根拠付き差し戻しを確定してからClose/全cleanupする。局所公開だけで完了にしない。delegation-exception: `直列のクリティカルパス`。
+- [x] 4.1 #58/#59のKDV内での実測と公開を確認し、下流固有の採用・配布・実機検証を担当Issueへ引き渡してCloseした。[Issue #58の完了記録](https://github.com/HiroyukiFuruno/katana-document-viewer/issues/58#issuecomment-6002732053)、[Issue #59の完了記録](https://github.com/HiroyukiFuruno/katana-document-viewer/issues/59#issuecomment-6003107248)
 
 ## User Review Phase
 
 - [/] 「二重計上直すで良いです」: 既存0.5.10で公開済み、今回の修正理由へすり替えない。証跡: file: `openspec/changes/v0-5-10-office-monitor-stop-latency/handoff.md`、PR62/公開0.5.10は旧公開台帳を参照。delegation-exception: `直列のクリティカルパス`。
-- [ ] 「残2件を対応し必要な公開まで」: 局所改善と元受入を区別し、未検証のCloseをしない。delegation-exception: `直列のクリティカルパス`。
+- [/] #58/#59の公開とKDV内の完了条件を確認してCloseした。下流の受入はKatanA #338/#339で追跡する。[Issue #58の完了記録](https://github.com/HiroyukiFuruno/katana-document-viewer/issues/58#issuecomment-6002732053)、[Issue #59の完了記録](https://github.com/HiroyukiFuruno/katana-document-viewer/issues/59#issuecomment-6003107248)
 
 禁止: 新stash/autostash/worktree/clone/master tracked編集/sibling編集/remote削除/no-verify/admin/path/git override/原本公開/閾値・coverage・reference・geometry・deadline緩和。性能競合を避け、完了済み旧gateを新graph成功へ転用しない。

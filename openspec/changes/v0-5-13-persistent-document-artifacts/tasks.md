@@ -149,7 +149,7 @@
 
 - [x] 最新指示: `just clean` はtargetを削除し、タグ・保護・隔離・追加設定を撤去した。自動削除は40 GiB超過時にtargetを削除する。局所coverageと検査工程の自動証跡は維持した。delegation-exception: `直列のクリティカルパス`。
 - [x] 検査入口の自動証跡を維持したままハーネス契約を修正し、局所検査と全体検査の結果を回収した。証跡: file: `tmp/kdv-harness-review-regression.log`、file: `tmp/kdv-0514-release-check-final3.log`、file: `scripts/subagent-spark-harness-contracts.sh`。delegation-exception: `直列のクリティカルパス`。
-- [ ] Cargo 1.100のテスト配置でOffice workerを探索できるようにし、実変換とCIで検証する。file: `crates/katana-document-viewer/src/multi_format/test_worker_path.rs`。delegation-exception: `直列のクリティカルパス`。
+- [x] Cargo 1.100のテスト配置でOffice workerを探索できるようにし、実変換とCIで検証した。v0.5.13のLinux Releaseジョブ（stable 1.100.1）で `finds_worker_from_cargo_build_directory_layout` と `office_engine_reuses_its_keyed_conversion_for_resize_and_repeat_frame` が成功。証跡: https://github.com/HiroyukiFuruno/katana-document-viewer/actions/runs/46282275302 、`tmp/kdv-v0513-release-action.log`。file: `crates/katana-document-viewer/src/multi_format/test_worker_path.rs`。delegation-exception: `直列のクリティカルパス`。
 - [ ] Linux preflightで観測したKRR内蔵アセット初回展開の読込失敗を再現・原因切り分けし、KDVの処理を検証する。描画scoreの暫定緩和はKRR #132で次patchへ引き継ぐ。file: `tmp/kdv-9c-preflight-failure.log`。delegation-exception: `直列のクリティカルパス`。
 - [x] Linux preflightのsemver比較では、旧版側の直接V8とKRR内蔵V8が同じ一時ファイルを並列使用して失敗した。semver検査のみ単一ジョブにし、Linuxコンテナで現行版とregistry旧版の比較202件成功・58件skipを確認した。証跡: `tmp/kdv-c4-preflight-retry-fail.log`、`tmp/kdv-linux-semver-serial.log`。delegation-exception: `直列のクリティカルパス`。
 

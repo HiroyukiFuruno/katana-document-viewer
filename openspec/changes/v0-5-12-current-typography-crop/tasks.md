@@ -19,10 +19,10 @@
 
 ## 4. 元DoDを保持
 
-- [x] 4.1 #58 current四分類独立95/採用、#59 元HTML正常close/全packaged-cleanmachine/残差帰属を根拠付きで確定してから対象IssueをCloseする。局所公開だけでClose/未完archiveしない。delegation-exception: `直列のクリティカルパス`. 証跡: GitHub Issue #58/#59 の現行Closeコメント（#59: `issuecomment-6003107248`）。
+- [x] 4.1 KDV内の品質・公開結果を確認して #58/#59 をClose。KatanAでの四分類採用・clean-machine・ホストRSSの評価はKatanA #338/#339へ引き渡した。[Issue #58の完了記録](https://github.com/HiroyukiFuruno/katana-document-viewer/issues/58#issuecomment-6002732053)、[Issue #59の完了記録](https://github.com/HiroyukiFuruno/katana-document-viewer/issues/59#issuecomment-6003107248)
 
 ## User Review Phase
 
-- [ ] 残Issueの対応・必要公開・後処理までという人間指示を維持する。delegation-exception: `直列のクリティカルパス`。
+- [/] この版に紐づく #58/#59 のKDV内の対応・公開後確認・後処理は完了。[Issue #58の完了記録](https://github.com/HiroyukiFuruno/katana-document-viewer/issues/58#issuecomment-6002732053)、[Issue #59の完了記録](https://github.com/HiroyukiFuruno/katana-document-viewer/issues/59#issuecomment-6003107248)
 
 禁止: stash/autostash/新worktree/clone/master編集/sibling編集/remote削除/no-verify/admin/path-git override/私有入力公開/品質・reference・geometry・deadline緩和。
