@@ -1,10 +1,8 @@
 use crate::multi_format::OfficeDocumentFormat;
 use office2pdf::config::{ConvertOptions, Format};
-use std::path::PathBuf;
-
-pub(super) fn conversion_options(font_path: PathBuf) -> ConvertOptions {
+pub(super) fn conversion_options(font_bytes: Vec<Vec<u8>>) -> ConvertOptions {
     ConvertOptions {
-        font_paths: vec![font_path],
+        font_bytes,
         ..ConvertOptions::default()
     }
 }
@@ -20,13 +18,11 @@ pub(super) const fn engine_format(format: OfficeDocumentFormat) -> Format {
 #[cfg(test)]
 mod tests {
     use super::conversion_options;
-    use std::path::PathBuf;
 
     #[test]
     fn updated_engine_preserves_fonts_and_hidden_slide_exclusion() {
-        let path = PathBuf::from("deterministic-fonts");
-        let options = conversion_options(path.clone());
-        assert_eq!(vec![path], options.font_paths);
+        let options = conversion_options(vec![vec![1, 2, 3]]);
+        assert_eq!(vec![vec![1, 2, 3]], options.font_bytes);
         assert!(!options.include_hidden_slides);
     }
 }
