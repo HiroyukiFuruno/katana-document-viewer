@@ -1,4 +1,5 @@
 use super::{CachedPage, PersistentOfficeViewerSession};
+use crate::multi_format::office_worker_parent::trace::start_trace_session;
 use crate::multi_format::office_worker_parent::{OfficeWorkerOutput, OfficeWorkerRunner};
 use crate::multi_format::persistent_cache::{
     PersistentCacheError, PersistentDocumentCache, key::CacheKey, payload_codec::PayloadCodec,
@@ -26,22 +27,32 @@ struct ConversionArtifactRef<'a> {
 impl PersistentOfficeViewerSession {
     pub fn open(
         source: OfficeDocumentSource,
-        mut config: OfficeWorkerConfig,
+        config: OfficeWorkerConfig,
         cache: PersistentDocumentCache,
     ) -> Result<Self, PersistentCacheError> {
-        if source.format == crate::multi_format::OfficeDocumentFormat::Xlsx {
-            return Err(
-                crate::multi_format::OfficeWorkerError::UnsupportedFormat(source.format).into(),
-            );
+        Self::open_cancellable(source, config, cache, None)
+    }
+
+    pub(in crate::multi_format) fn open_cancellable(
+        source: OfficeDocumentSource,
+        mut config: OfficeWorkerConfig,
+        cache: PersistentDocumentCache,
+        token: Option<&crate::OfficeWorkerCancellation>,
+    ) -> Result<Self, PersistentCacheError> {
+        if let Some(token) = token {
+            token.check()?;
+        }
+        use crate::multi_format::{OfficeDocumentFormat, OfficeWorkerError};
+        if source.format == OfficeDocumentFormat::Xlsx {
+            return Err(OfficeWorkerError::UnsupportedFormat(source.format).into());
         }
         config.executable = CacheKey::resolve_executable(&config.executable)?;
-        let trace =
-            crate::multi_format::office_worker_parent::trace::start_trace_session(&source.identity);
+        let trace = start_trace_session(&source.identity);
         let _scope = trace.map(crate::multi_format::debug_trace::DebugTrace::session);
         let _open = crate::multi_format::debug_trace::DebugTrace::start("office.session_open");
         let key = CacheKey::office(&cache, &source, &config)?;
         let (output, conversion_cache_hit) =
-            ConversionArtifact::output(&cache, &key, &source, &config)?;
+            ConversionArtifact::output(&cache, &key, &source, &config, token)?;
         Self::validated_session(
             source,
             config,
@@ -83,6 +94,10 @@ impl PersistentOfficeViewerSession {
         })
     }
 
+    pub(in crate::multi_format) fn into_static_session(self) -> OfficeStaticViewerSession {
+        self.session
+    }
+
     #[must_use]
     pub const fn conversion_cache_hit(&self) -> bool {
         self.conversion_cache_hit
@@ -92,45 +107,6 @@ impl PersistentOfficeViewerSession {
     pub const fn artifact(&self) -> &OfficeStaticDocumentArtifact {
         self.session.artifact()
     }
-
-    pub fn render_item(
-        &mut self,
-        request: PdfPageRenderRequest,
-    ) -> Result<(PdfRenderedPage, bool), PersistentCacheError> {
-        let limits = crate::multi_format::PdfViewerLimits::strict();
-        self.session.validate_cached_request(request)?;
-        let revision = self.raster_revision()?;
-        if let Some(page) = self.session.cached_rendered_item(request) {
-            return Ok((page, true));
-        }
-        let key = CacheKey::page(
-            &self.key,
-            request.page_index,
-            request.scale,
-            &format!("{limits:?}:{revision}"),
-        );
-        if let Some(page) = CachedPage::load(&self.cache, &key, request, limits)? {
-            self.session.restore_rendered_item(&page);
-            return Ok((page, true));
-        }
-        self.raster_worker_revision = None;
-        let page = self.session.render_item_with_worker(request)?;
-        if revision != CacheKey::executable_digest(self.session.raster_worker_executable())? {
-            return Err(std::io::Error::other("raster worker changed during rendering").into());
-        }
-        CachedPage::save(&self.cache, &key, &page)?;
-        self.raster_worker_revision = Some(revision);
-        Ok((page, false))
-    }
-
-    fn raster_revision(&mut self) -> Result<String, PersistentCacheError> {
-        let revision = CacheKey::executable_digest(self.session.raster_worker_executable())?;
-        if self.raster_worker_revision.as_deref() != Some(revision.as_str()) {
-            self.session.clear_rendered_items();
-            self.raster_worker_revision = Some(revision.clone());
-        }
-        Ok(revision)
-    }
 }
 
 impl ConversionArtifact {
@@ -139,6 +115,7 @@ impl ConversionArtifact {
         key: &str,
         source: &OfficeDocumentSource,
         config: &OfficeWorkerConfig,
+        token: Option<&crate::OfficeWorkerCancellation>,
     ) -> Result<(OfficeWorkerOutput, bool), PersistentCacheError> {
         let output = if let Some(bytes) = cache.load(key)? {
             crate::multi_format::OfficePackagePreflight::inspect(source, config.preflight_limits)
@@ -149,7 +126,7 @@ impl ConversionArtifact {
             }
             (artifact.into_output(), true)
         } else {
-            (OfficeWorkerRunner::convert(source, config)?, false)
+            (OfficeWorkerRunner::convert(source, config, token)?, false)
         };
         if key != CacheKey::office(cache, source, config)? {
             return Err(std::io::Error::other("office worker changed during conversion").into());
@@ -193,3 +170,6 @@ mod tests;
 #[cfg(test)]
 #[path = "persistent_cache_conversion_binary_tests.rs"]
 mod conversion_binary_tests;
+
+#[path = "persistent_cache_office_raster.rs"]
+mod raster;

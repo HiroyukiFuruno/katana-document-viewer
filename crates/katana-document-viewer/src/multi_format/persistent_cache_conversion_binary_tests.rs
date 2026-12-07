@@ -29,7 +29,7 @@ fn large_pdf_conversion_round_trips_within_the_cache_capacity() -> TestResult {
     };
 
     cache.save(&key, &ConversionArtifact::encode(&output)?)?;
-    let (loaded, cache_hit) = ConversionArtifact::output(&cache, &key, &source, &config)?;
+    let (loaded, cache_hit) = ConversionArtifact::output(&cache, &key, &source, &config, None)?;
     assert!(cache_hit);
     assert_eq!(output.pdf, loaded.pdf);
     Ok(())
@@ -54,7 +54,7 @@ fn sixty_four_megabyte_pdf_conversion_still_round_trips() -> TestResult {
     };
 
     cache.save(&key, &ConversionArtifact::encode(&output)?)?;
-    let (loaded, cache_hit) = ConversionArtifact::output(&cache, &key, &source, &config)?;
+    let (loaded, cache_hit) = ConversionArtifact::output(&cache, &key, &source, &config, None)?;
     assert!(cache_hit);
     assert_eq!(output.pdf, loaded.pdf);
     Ok(())
@@ -98,7 +98,7 @@ fn assert_corrupt(
     cache.clear()?;
     cache.save(key, bytes)?;
     assert!(matches!(
-        ConversionArtifact::output(cache, key, source, config),
+        ConversionArtifact::output(cache, key, source, config, None),
         Err(PersistentCacheError::Corrupt)
     ));
     Ok(())

@@ -70,7 +70,11 @@ impl SpreadsheetProcessOwner {
     }
 
     pub(crate) fn terminate(&mut self) {
-        self.child = None;
+        if let Some(mut child) = self.child.take() {
+            // jobを閉じてからprocess handleで終了を待ち、workspaceの削除と競合させない。
+            drop(child.job_guard.take());
+            let _ = child.wait(None);
+        }
     }
 
     pub(crate) fn finish(&mut self, timeout: Duration) {

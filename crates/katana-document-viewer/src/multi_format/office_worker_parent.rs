@@ -125,6 +125,7 @@ impl OfficeWorkerRunner {
     pub fn convert(
         source: &OfficeDocumentSource,
         config: &OfficeWorkerConfig,
+        cancellation: Option<&super::OfficeWorkerCancellation>,
     ) -> Result<OfficeWorkerOutput, OfficeWorkerError> {
         let _conversion = super::debug_trace::DebugTrace::start("office.total");
         let preflight_diagnostics = preflight_diagnostics(source, config)?;
@@ -135,7 +136,7 @@ impl OfficeWorkerRunner {
         };
         let status = {
             let _convert = super::debug_trace::DebugTrace::start("office.conversion");
-            OfficeWorkerProcess::run(workspace.path(), source.format, config)?
+            OfficeWorkerProcess::run(workspace.path(), source.format, config, cancellation)?
         };
         let response = {
             let _transfer = super::debug_trace::DebugTrace::start("office.transfer_from_worker");

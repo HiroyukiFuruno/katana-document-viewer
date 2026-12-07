@@ -1,5 +1,4 @@
 //! KatanA document viewer runtime, presentation, and export foundation.
-
 pub mod artifact;
 pub mod backend;
 pub mod browser_session;
@@ -139,22 +138,23 @@ pub use multi_format::{
     DocumentViewerEvent, DocumentViewerState, DocumentViewerStateError, OfficeDocumentFormat,
     OfficeDocumentSource, OfficePackagePreflight, OfficePreflightError, OfficePreflightLimits,
     OfficePreflightReport, OfficeResourceLimitKind, OfficeStaticDocumentArtifact,
-    OfficeStaticItemArtifact, OfficeStaticViewerSession, OfficeWorkerConfig,
-    OfficeWorkerEntrypoint, OfficeWorkerError, PdfDocumentArtifact, PdfPageArtifact,
-    PdfPageRenderRequest, PdfPageRotation, PdfRenderedPage, PdfResourceLimitKind, PdfViewerError,
-    PdfViewerLimits, PdfViewerSession, PersistentCacheError, PersistentDocumentCache,
-    PersistentOfficeViewerSession, PersistentPdfViewerSession, SpreadsheetAutoFilterArtifact,
-    SpreadsheetBorderSideArtifact, SpreadsheetCellArtifact, SpreadsheetCellBorderArtifact,
-    SpreadsheetCellStyleArtifact, SpreadsheetCellValue, SpreadsheetConditionalFormattingArtifact,
-    SpreadsheetCoordinate, SpreadsheetDataBarArtifact, SpreadsheetDocumentArtifact,
-    SpreadsheetFilterColumnArtifact, SpreadsheetFilterCommand, SpreadsheetFilterCriterion,
-    SpreadsheetFilterEvent, SpreadsheetFilterRange, SpreadsheetFrameMetadata,
-    SpreadsheetHorizontalAlignment, SpreadsheetIconArtifact, SpreadsheetMergedCellArtifact,
-    SpreadsheetRatingArtifact, SpreadsheetSheetArtifact, SpreadsheetTrackArtifact,
-    SpreadsheetVerticalAlignment, SpreadsheetViewerLimits, SpreadsheetViewerSession,
-    SpreadsheetWorkerEntrypoint, ViewerCapabilities, ViewerDiagnostic, ViewerDiagnosticCode,
-    ViewerDiagnosticSeverity, ViewerDocumentFormat, ViewerFeature, ViewerFeatureStatus,
-    ViewerQualityProfile, ViewerQualityProfileKind, ViewerSource, ViewerSourceIdentity,
+    OfficeStaticItemArtifact, OfficeStaticViewerSession, OfficeWorkerCancellation,
+    OfficeWorkerConfig, OfficeWorkerEntrypoint, OfficeWorkerError, PdfDocumentArtifact,
+    PdfPageArtifact, PdfPageRenderRequest, PdfPageRotation, PdfRenderedPage, PdfResourceLimitKind,
+    PdfViewerError, PdfViewerLimits, PdfViewerSession, PersistentCacheError,
+    PersistentDocumentCache, PersistentOfficeViewerSession, PersistentPdfViewerSession,
+    SpreadsheetAutoFilterArtifact, SpreadsheetBorderSideArtifact, SpreadsheetCellArtifact,
+    SpreadsheetCellBorderArtifact, SpreadsheetCellStyleArtifact, SpreadsheetCellValue,
+    SpreadsheetConditionalFormattingArtifact, SpreadsheetCoordinate, SpreadsheetDataBarArtifact,
+    SpreadsheetDocumentArtifact, SpreadsheetFilterColumnArtifact, SpreadsheetFilterCommand,
+    SpreadsheetFilterCriterion, SpreadsheetFilterEvent, SpreadsheetFilterRange,
+    SpreadsheetFrameMetadata, SpreadsheetHorizontalAlignment, SpreadsheetIconArtifact,
+    SpreadsheetMergedCellArtifact, SpreadsheetRatingArtifact, SpreadsheetSheetArtifact,
+    SpreadsheetTrackArtifact, SpreadsheetVerticalAlignment, SpreadsheetViewerLimits,
+    SpreadsheetViewerSession, SpreadsheetWorkerEntrypoint, ViewerCapabilities, ViewerDiagnostic,
+    ViewerDiagnosticCode, ViewerDiagnosticSeverity, ViewerDocumentFormat, ViewerFeature,
+    ViewerFeatureStatus, ViewerQualityProfile, ViewerQualityProfileKind, ViewerSource,
+    ViewerSourceIdentity,
 };
 pub use preview_runtime::{
     DirectHtmlPreviewRenderer, MarkdownPreview, MarkdownSource, PreviewAssetLoadReport,

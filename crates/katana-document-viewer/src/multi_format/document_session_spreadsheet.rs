@@ -22,6 +22,13 @@ impl SpreadsheetDocumentSession {
         viewport: DocumentViewport,
     ) -> Result<Self, DocumentSessionError> {
         let engine = SpreadsheetViewerSession::open(source, worker)?;
+        Self::from_session(engine, viewport)
+    }
+
+    pub(super) fn from_session(
+        engine: SpreadsheetViewerSession,
+        viewport: DocumentViewport,
+    ) -> Result<Self, DocumentSessionError> {
         let artifact = engine.artifact();
         let state = DocumentViewerState::new(artifact.sheet_count);
         let capabilities = artifact.capabilities.clone();
@@ -140,28 +147,9 @@ impl SpreadsheetDocumentSession {
     }
 }
 
-fn frame_metadata(
-    engine: &SpreadsheetViewerSession,
-    sheet_index: usize,
-) -> SpreadsheetFrameMetadata {
-    let sheet = &engine.artifact().sheets[sheet_index];
-    let auto_filter = engine.auto_filter(sheet_index);
-    let visible_row_count = sheet
-        .row_tracks
-        .iter()
-        .enumerate()
-        .filter(|(row, track)| {
-            !track.hidden
-                && auto_filter
-                    .is_none_or(|filter| filter.filtered_out_rows.binary_search(row).is_err())
-        })
-        .count();
-    SpreadsheetFrameMetadata {
-        sheet_index: sheet.index,
-        visible_row_count,
-        auto_filter: auto_filter.cloned(),
-    }
-}
+#[path = "document_session_spreadsheet_metadata.rs"]
+mod metadata;
+use metadata::frame_metadata;
 
 fn surface_for(
     engine: &SpreadsheetViewerSession,
