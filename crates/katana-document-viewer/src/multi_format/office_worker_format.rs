@@ -1,11 +1,12 @@
 use crate::multi_format::OfficeDocumentFormat;
+use crate::multi_format::office_worker_fonts::carlito_font_bytes;
 use office2pdf::config::{ConvertOptions, Format};
 use std::path::PathBuf;
 
 pub(super) fn conversion_options(font_path: PathBuf) -> ConvertOptions {
     ConvertOptions {
         font_paths: vec![font_path],
-        font_bytes: super::office_worker_fonts::carlito_font_bytes(),
+        font_bytes: carlito_font_bytes(),
         ..ConvertOptions::default()
     }
 }
