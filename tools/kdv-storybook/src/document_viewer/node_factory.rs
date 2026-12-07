@@ -275,17 +275,13 @@ impl<'a> KucNodeFactory<'a> {
     }
 
     fn node_with_viewer_height(&self, ui_node: UiNode, node: &ViewerNode) -> UiNode {
+        let width = self.viewer_width_for_node(node, ui_node.kind());
         if ui_node.kind() == UiNodeKind::Text
             && matches!(node.kind, ViewerNodeKind::Paragraph)
             && !self.export_surface
             && let Some(height) = self.interactive_paragraph_height(node)
         {
-            return Self::interactive_text_with_viewer_height(
-                ui_node,
-                node,
-                self.viewer_width_for_node(node),
-                height,
-            );
+            return Self::interactive_text_with_viewer_height(ui_node, node, width, height);
         }
         let common = ui_node
             .props()
@@ -303,7 +299,7 @@ impl<'a> KucNodeFactory<'a> {
             || Self::uses_native_interactive_html_height(node))
             && !self.export_surface
         {
-            let ui_node = ui_node.width(self.viewer_width_for_node(node));
+            let ui_node = ui_node.width(width);
             if ui_node.kind() == UiNodeKind::Text && matches!(node.kind, ViewerNodeKind::Paragraph)
             {
                 return ui_node
@@ -315,7 +311,6 @@ impl<'a> KucNodeFactory<'a> {
                 .stable_node_id(node.node_id.0.clone())
                 .stable_state_id(node.node_id.0.clone());
         }
-        let width = self.viewer_width_for_node(node);
         let height = self.viewer_height_for_rendered_node(&ui_node, node);
         if Self::uses_media_row_wrapper(&ui_node, node) {
             return Self::media_row_wrapper(ui_node, node, width, height);
@@ -450,7 +445,7 @@ impl<'a> KucNodeFactory<'a> {
             .stable_state_id(node_id)
     }
 
-    fn viewer_width_for_node(&self, node: &ViewerNode) -> UiDimension {
+    fn viewer_width_for_node(&self, node: &ViewerNode, rendered_kind: UiNodeKind) -> UiDimension {
         if matches!(node.kind, ViewerNodeKind::Diagram { .. }) && self.diagram_fullscreen_open(node)
         {
             return UiDimension::Px(Self::clamped_viewport_extent(
@@ -462,7 +457,9 @@ impl<'a> KucNodeFactory<'a> {
             ViewerNodeKind::Diagram { .. } | ViewerNodeKind::Image | ViewerNodeKind::Math => {
                 self.max_media_width
             }
-            ViewerNodeKind::Table => node.rect.width.round().max(1.0) as u32,
+            ViewerNodeKind::Table if rendered_kind == UiNodeKind::Row => {
+                node.rect.width.round().max(1.0) as u32
+            }
             _ => self.content_width,
         };
         UiDimension::Px(Self::clamped_width(width))
