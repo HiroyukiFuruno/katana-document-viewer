@@ -7,7 +7,7 @@
 - [x] merge commitとsquash mergeを統合済みと判定し、異なるtreeの未統合branchを保持する。
 - [x] 通常merge / squash merge / 未統合treeの実Git fixtureを追加する。
 - [x] `just check` とrelease governance検査を通す。
-- [/] Draft PR #79を作成。CodexレビューのP2を修正し、指摘返信・resolve、P0/P1ゼロ再確認、Ready化、required checks、merge、Issue closeが未完了。
+- [x] Draft PR #79でP2を修正し、唯一のレビューthreadへ返信してresolve。Ready化後、3 OS CIとpreflightが成功し、2026-12-05にmasterへマージ。Issue #78はClose済み。
 
 ## 制約
 
@@ -23,6 +23,6 @@
 - `/opt/homebrew/bin/just check`: 成功。
 - `/opt/homebrew/bin/just release-governance-check`: 成功。最終helper変更後に直接self-test、`cargo fmt --all -- --check`、`git diff --check`も成功。
 - v0.5.14 remote release branchは存在を確認し、この作業中に削除していない。
-- PR: https://github.com/HiroyukiFuruno/katana-document-viewer/pull/79 (Draft)。
-- CodexレビューP2: tree一致で統合済みと判定したlocal branchを`git branch -d`で削除できない指摘を修正。新しい統合テストで再現と修正を確認。レビューthreadへのreply/resolveは未実施。
-- Issue #78はPR mergeまでOpenのまま。remote release branch `release/v0.5.14`は保持。
+- [PR #79](https://github.com/HiroyukiFuruno/katana-document-viewer/pull/79) のマージコミットは `b2a5d7a8e27f528444efbad1ff9dacec866d4b25`。
+- [Codexレビュー指摘への返信](https://github.com/HiroyukiFuruno/katana-document-viewer/pull/79#discussion_r4807332796)。レビューthreadは1件中1件解決済み。
+- [Issue #78](https://github.com/HiroyukiFuruno/katana-document-viewer/issues/78) はClose済み。リモートの `release/v0.5.14` は保持。

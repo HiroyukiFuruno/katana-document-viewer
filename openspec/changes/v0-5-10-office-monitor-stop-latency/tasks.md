@@ -14,9 +14,9 @@
 
 - [x] 2.1 公開依存互換/major監査・必要更新とlock/registry/V8 singletonを検証する。証跡: direct outdated全3package deps空、互換transitive cc/font-types/uuid更新、KMM/KAL既存解決版へ下限整合。lock SHA52443bbe…、registry KUC0.4.1/KRR0.4.22/office2pdf0.8.0、V8 singleton152.2.0。公開KRR修正版は未公開なので最終公開前に再確認する。file: `Cargo.toml` / file: `Cargo.lock` / file: `openspec/changes/v0-5-10-office-monitor-stop-latency/evidence/validation-progress.md`。delegation-exception: `直列のクリティカルパス`。
 - [x] 2.2 fmt/AST/strict Clippy/全test/coverage/semver/Office fidelity/独立visual/strict release-checkを既存基準で通す。証跡: 2.0修正後のfull release-check82524 exit0、functions3742/3742・lines30730/30730、semver196/196、core1960PASS、通常Storybook640+isolated1/追加score23/ignored parity2/外部crop1PASS、代表Office fidelity48909とverify-record exit0。package915file/内側stage修正含有/private scratchなし、publish dry-run/unpublished確認PASS。旧23701のrawは保持し新sourceへ流用しない。file: `openspec/changes/v0-5-10-office-monitor-stop-latency/evidence/preflight-trace-review.md`。delegation-exception: `直列のクリティカルパス`。
-- [ ] 2.3 関心別commit・通常push・Draft current-HEADレビュー・P0/P1修正・個別reply/resolve・fresh全thread取得を実施する。
-- [ ] 2.4 Ready/3OS/preflight成功後通常mergeし、自動Release・tag/GitHub Release/crates.ioを確認する。
-- [ ] 2.5 fresh registry consumer・checksum・V8 singleton・Office操作/closeを確認し局所Issue証跡更新とbranch cleanupを行う。Issue #58/#59は元DoDが全て満たされるまでCloseしない。
+- [x] 2.3 関心別commit・通常push・Draft current-HEADレビュー・P0/P1修正・個別reply/resolve・fresh全thread取得を実施する。証跡: `tmp/v0515-release/pr-reconciliation.json` (PR #62 merge、resolved thread、レビュー、required checks)。
+- [x] 2.4 Ready/3OS/preflight成功後通常mergeし、自動Release・tag/GitHub Release/crates.ioを確認する。証跡: `tmp/v0515-release/pr-reconciliation.json` (PR #62 / Release run 37117537048 success)、`tmp/v0515-release/historical-consumers.json` (v0.5.10 publication consumer)。
+- [x] 2.5 fresh registry consumer・checksum・V8 singleton・Office操作/closeを確認し局所Issue証跡更新とbranch cleanupを行う。Issue #58/#59は元DoDが全て満たされるまでCloseしない。証跡: file: `tmp/v0515-release/historical-consumers.json` (v0.5.10 fresh consumer)、issue: https://github.com/HiroyukiFuruno/katana-document-viewer/issues/58、issue: https://github.com/HiroyukiFuruno/katana-document-viewer/issues/59#issuecomment-6003107248。
 
 ## 固定境界
 

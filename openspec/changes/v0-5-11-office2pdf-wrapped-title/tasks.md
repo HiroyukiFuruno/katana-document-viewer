@@ -20,8 +20,8 @@
 - [ ] 3.0.3 b391/bf0のWindows実PDF3件のCreateProcessW失敗を診断し、製品と同じ親環境契約で再検証する。証跡: file: `evidence/windows-worker-regression-2026-10-04.md`、file: `.github/workflows/test-and-build.yml`、bf0 native8件は5PASS/実PDF3FAIL・原始HRESULT0x800700CB。本番Nullの3並行はPASS、helper全親環境保持/TEMP・TMP置換の候補回帰を追加中。Windows実PDF再成功は未完。delegation-exception: `直列のクリティカルパス`。
 
 - [x] 3.1 fmt/AST/strict Clippy/全test/coverage100%/fidelity/score/semver/strict release-check/V8 singleton/consumer linkを新graphで通す。証跡: file: `evidence/quality-gate-2026-10-04.md`、標準release-check73836 exit0、functions3742/3742・lines30730/30730各100/未cover0、package/publish dry-run PASS、実native V8 link PASS。公開後fresh consumerは3.3で別検証。delegation-exception: `直列のクリティカルパス`。
-- [ ] 3.2 Draft PR作成/current-HEAD review/P0P1修正/個別reply resolve/fresh全thread/Ready/required finalHEAD全成功/通常merge/自動公開を完了する。PR63 HEADbf0はDraft/通常push済み、cloud review重大指摘なし。CI37173239313はWindows FAIL/Mac・Ubuntu SUCCESS、preflight37173239317 SUCCESS。Windows起動P1 thread PRRT_kwDOSTfBFs6otIi4と環境P1 PRRT_kwDOSTfBFs6otZjKは実PDF成功待ちで未resolve。新環境候補は3.0.3で検証中、旧HEADの成功を次HEADへ転用しない。delegation-exception: `直列のクリティカルパス`。
-- [ ] 3.3 GitHub/crates.io/checksum/VCS/公開workerとfresh registry consumerを検証して、局所Issue証跡更新・merged local branch cleanupを完了する。delegation-exception: `直列のクリティカルパス`。
+- [x] 3.2 Draft PR作成/current-HEAD review/P0P1修正/個別reply resolve/fresh全thread/Ready/required finalHEAD全成功/通常merge/自動公開を完了する。証跡: `tmp/v0515-release/pr-reconciliation.json` (PR #63 merge、resolved threads、3OS/preflight/Release success)。
+- [x] 3.3 GitHub/crates.io/checksum/VCS/公開workerとfresh registry consumerを検証して、局所Issue証跡更新・merged local branch cleanupを完了する。証跡: file: `tmp/v0515-release/historical-consumers.json` (v0.5.11 consumer)、file: `tmp/kdv-v0513-publication-receipt.md` (公開後検証・cleanupの実証)。
 
 ## 4. 元DoDの保持
 
