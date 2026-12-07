@@ -1329,6 +1329,45 @@ def self_test() -> int:
         ("accepted complete", accepted_complete, False),
     ]
     failures: list[str] = []
+
+    def test_mask(rectangles: tuple[tuple[int, int, int, int], ...]) -> bytes:
+        mask = bytearray(120 * 40)
+        for min_x, min_y, max_x, max_y in rectangles:
+            for y in range(min_y, max_y + 1):
+                for x in range(min_x, max_x + 1):
+                    mask[y * 120 + x] = 255
+        return bytes(mask)
+
+    separated = test_mask(((20, 10, 24, 14), (20, 20, 50, 20)))
+    touching = test_mask(((20, 10, 24, 14), (20, 14, 50, 14)))
+    two_links = test_mask(
+        ((20, 10, 24, 14), (20, 20, 40, 20), (80, 10, 84, 14), (80, 20, 119, 20))
+    )
+    stripe = test_mask(((20, 10, 50, 14),))
+    if link_band_from_mask(120, 40, stripe, (20, 50)) is not None:
+        failures.append("link underline self-test accepted a thick stripe without text")
+    for name, mask, expected_x, actual_x in (
+        ("separated", separated, (20, 50), (20, 50)),
+        ("touching", touching, (20, 50), (20, 50)),
+        ("neighbor-priority", two_links, (20, 50), (20, 40)),
+    ):
+        band = link_band_from_mask(120, 40, mask, expected_x)
+        if band is None or band.min_x != actual_x[0] or band.max_x != actual_x[1]:
+            failures.append(f"link underline self-test failed {name} detection")
+    if link_band_from_mask(120, 40, test_mask(((20, 10, 24, 14),))) is not None:
+        failures.append("link underline self-test accepted a glyph without underline")
+    if link_band_from_mask(120, 40, test_mask(((20, 20, 50, 20),))) is not None:
+        failures.append("link underline self-test accepted a line without glyph")
+    thresholds = {"link": (20, 50, 0, 30, 20, 40, 20, 500, 20)}
+    valid = (20, 50, 10, 20, 268, 31)
+    if not acceptance_artifact_link_underline_errors_from_values(
+        {"link": (valid[0] - 40, valid[1] - 40, *valid[2:])}, thresholds
+    ):
+        failures.append("link underline self-test accepted a horizontally moved link")
+    if not acceptance_artifact_link_underline_errors_from_values(
+        {"link": (valid[0], valid[1], valid[2] + 40, valid[3] + 40, *valid[4:])}, thresholds
+    ):
+        failures.append("link underline self-test accepted a vertically moved link")
     checklist = "- [ ] open release blocker\n- [/] partial item\n- [x] done item\n"
     if open_checklist_items(checklist) != ["- [ ] open release blocker"]:
         failures.append("open checklist scanner must only return unchecked items")
@@ -6432,13 +6471,12 @@ def acceptance_artifact_html_center_text_errors_from_values(
 
 
 def acceptance_artifact_link_underline_errors(magick: str) -> list[str]:
-    observed = {
-        str(path.relative_to(ROOT)): acceptance_artifact_link_underline_values(
-            magick, path
-        )
-        for path, *_ in REQUIRED_ACCEPTANCE_LINK_UNDERLINE_BANDS
-        if path.is_file() and path.stat().st_size > 0
-    }
+    observed = {}
+    for path, min_x, max_x, *_ in REQUIRED_ACCEPTANCE_LINK_UNDERLINE_BANDS:
+        if path.is_file() and path.stat().st_size > 0:
+            observed[str(path.relative_to(ROOT))] = acceptance_artifact_link_underline_values(
+                magick, path, (min_x, max_x)
+            )
     thresholds = {
         str(path.relative_to(ROOT)): (
             min_x,
@@ -6468,7 +6506,7 @@ def acceptance_artifact_link_underline_errors(magick: str) -> list[str]:
 
 
 def acceptance_artifact_link_underline_values(
-    magick: str, path: pathlib.Path
+    magick: str, path: pathlib.Path, expected_x: tuple[int, int] | None = None
 ) -> tuple[int, int, int, int, int, float]:
     result = subprocess.run(
         [
@@ -6478,39 +6516,39 @@ def acceptance_artifact_link_underline_values(
             "off",
             "-fx",
             "(b > r + 0.08 && b > g + 0.02 && b > 0.35) ? 1 : 0",
-            "-define",
-            "connected-components:verbose=true",
-            "-connected-components",
+            "-depth",
             "8",
-            "null:",
+            "-define",
+            "pgm:format=raw",
+            "pgm:-",
         ],
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
-        text=True,
         check=False,
     )
     if result.returncode != 0:
         return (0, 0, 0, 0, 0, 0.0)
-    bands = connected_component_bands_from_text(result.stdout)
-    link_band = max(bands, key=lambda band: band.area, default=None)
+    pgm = result.stdout
+    if not pgm.startswith(b"P5"):
+        return (0, 0, 0, 0, 0, 0.0)
+    header_end = pgm.find(b"\n255\n", 2)
+    if header_end < 0:
+        return (0, 0, 0, 0, 0, 0.0)
+    dimensions = pgm[2:header_end].split()
+    if len(dimensions) != 2:
+        return (0, 0, 0, 0, 0, 0.0)
+    width, height = (int(value) for value in dimensions)
+    mask = pgm[header_end + len(b"\n255\n") :]
+    if len(mask) != width * height:
+        return (0, 0, 0, 0, 0, 0.0)
+    link_band = link_band_from_mask(width, height, mask, expected_x)
     if link_band is None:
         return (0, 0, 0, 0, 0, 0.0)
-    width = link_band.max_x - link_band.min_x + 1
-    bottom_pixels = magick_float(
-        magick,
-        [
-            str(path),
-            "-crop",
-            f"{width}x1+{link_band.min_x}+{link_band.max_y}",
-            "+repage",
-            "-alpha",
-            "off",
-            "-fx",
-            "(b > r + 0.08 && b > g + 0.02 && b > 0.35) ? 1 : 0",
-            "-format",
-            "%[fx:mean*w*h]",
-            "info:",
-        ],
+    bottom_pixels = float(
+        sum(
+            mask[link_band.max_y * width + x] >= 128
+            for x in range(link_band.min_x, link_band.max_x + 1)
+        )
     )
     return (
         link_band.min_x,
@@ -6519,6 +6557,66 @@ def acceptance_artifact_link_underline_values(
         link_band.max_y,
         link_band.area,
         bottom_pixels,
+    )
+
+
+def link_band_from_mask(
+    width: int,
+    height: int,
+    mask: bytes,
+    expected_x: tuple[int, int] | None = None,
+) -> CropBand | None:
+    pixels = {index for index, value in enumerate(mask) if value >= 128}
+    components: list[CropBand] = []
+    while pixels:
+        seed = pixels.pop()
+        stack = [seed]
+        points = [seed]
+        while stack:
+            current = stack.pop()
+            x, y = current % width, current // width
+            for nx in range(max(0, x - 1), min(width, x + 2)):
+                for ny in range(max(0, y - 1), min(height, y + 2)):
+                    neighbor = ny * width + nx
+                    if neighbor in pixels:
+                        pixels.remove(neighbor)
+                        stack.append(neighbor)
+                        points.append(neighbor)
+        xs = [point % width for point in points]
+        ys = [point // width for point in points]
+        components.append(CropBand(min(xs), max(xs), min(ys), max(ys), len(points)))
+    runs = [
+        (run.start(), run.end() - 1, y)
+        for y in range(height)
+        for run in re.finditer(rb"\xff{10,}", mask[y * width : (y + 1) * width])
+    ]
+    candidates = []
+    for min_x, max_x, y in runs:
+        overlapping = [
+            band
+            for band in components
+            if band.max_x >= min_x
+            and band.min_x <= max_x
+            and band.min_y <= y
+            and band.max_y >= y - 24
+        ]
+        # 下線だけの複数行を文字と誤認しないよう、直上に文字の部分的な着色を要求する。
+        if not any(
+            0 < mask[row * width + min_x : row * width + max_x + 1].count(255) < max_x - min_x + 1
+            for row in range(max(0, y - 24), y)
+        ):
+            continue
+        in_expected_x = expected_x is not None and max_x >= expected_x[0] and min_x <= expected_x[1]
+        candidates.append((in_expected_x, max_x - min_x + 1, min_x, max_x, overlapping))
+    if not candidates:
+        return None
+    _, _, _, _, selected = max(candidates, key=lambda item: (item[0], item[1]))
+    return CropBand(
+        min(band.min_x for band in selected),
+        max(band.max_x for band in selected),
+        min(band.min_y for band in selected),
+        max(band.max_y for band in selected),
+        sum(band.area for band in selected),
     )
 
 
