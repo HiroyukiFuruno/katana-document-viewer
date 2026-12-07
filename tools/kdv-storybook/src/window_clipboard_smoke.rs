@@ -328,15 +328,19 @@ mod tests {
     }
 
     #[test]
-    fn canvas_png_io_failure_keeps_stage_operation_and_path() {
-        let directory = tempfile::tempdir().expect("temporary directory");
+    fn canvas_png_io_failure_keeps_stage_operation_and_path()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let directory = tempfile::tempdir()?;
         let blocked_parent = directory.path().join("blocked-parent");
-        std::fs::write(&blocked_parent, b"file").expect("blocked parent file");
+        std::fs::write(&blocked_parent, b"file")?;
         let output = blocked_parent.join("sidebar.png");
-        let error = write_canvas_png(&output, &Canvas::new(1, 1, 0)).expect_err("I/O must fail");
+        let error = write_canvas_png(&output, &Canvas::new(1, 1, 0))
+            .err()
+            .ok_or("invalid PNG path was accepted")?;
         let message = error.to_string();
         assert!(message.contains("stage=canvas-png"), "{message}");
         assert!(message.contains("operation=create-dir"), "{message}");
         assert!(message.contains("blocked-parent"), "{message}");
+        Ok(())
     }
 }

@@ -81,8 +81,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn fixture_io_reports_path_operation_and_os_cause() {
-        let dir = tempfile::tempdir().expect("temporary fixture directory");
+    fn fixture_io_reports_path_operation_and_os_cause() -> Result<(), Box<dyn std::error::Error>> {
+        let dir = tempfile::tempdir()?;
         let path = dir.path().join("missing.md");
         let fixture = StorybookFixture {
             label: "missing".into(),
@@ -91,30 +91,30 @@ mod tests {
         let mut cache = PreviewSourceCache::default();
         let missing_metadata = cache
             .source_for_fixture(&fixture)
-            .expect_err("missing metadata");
-        let missing_path =
-            PreviewBuildSupport::source_for_fixture(&fixture).expect_err("missing path");
-        std::fs::write(&path, [0xff]).expect("non-UTF-8 fixture");
+            .err()
+            .ok_or("unexpected fixture metadata")?;
+        let missing_path = PreviewBuildSupport::source_for_fixture(&fixture)
+            .err()
+            .ok_or("unexpected fixture source")?;
+        std::fs::write(&path, [0xff])?;
         let unreadable = cache
             .source_for_fixture(&fixture)
-            .expect_err("invalid UTF-8");
+            .err()
+            .ok_or("invalid UTF-8 was accepted")?;
         for (error, operation, kind) in [
             (missing_metadata, "metadata", std::io::ErrorKind::NotFound),
             (missing_path, "canonicalize", std::io::ErrorKind::NotFound),
             (unreadable, "read", std::io::ErrorKind::InvalidData),
         ] {
             assert!(error.to_string().contains(operation));
-            assert!(
-                error
-                    .to_string()
-                    .contains(path.to_str().expect("fixture path"))
-            );
+            assert!(error.to_string().contains(path.to_string_lossy().as_ref()));
             let source = error
                 .source()
-                .expect("original error")
+                .ok_or("missing I/O cause")?
                 .downcast_ref::<std::io::Error>()
-                .expect("OS error");
+                .ok_or("unexpected cause type")?;
             assert_eq!(source.kind(), kind);
         }
+        Ok(())
     }
 }
