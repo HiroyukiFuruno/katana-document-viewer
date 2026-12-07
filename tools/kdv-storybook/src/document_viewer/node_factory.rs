@@ -462,6 +462,7 @@ impl<'a> KucNodeFactory<'a> {
             ViewerNodeKind::Diagram { .. } | ViewerNodeKind::Image | ViewerNodeKind::Math => {
                 self.max_media_width
             }
+            ViewerNodeKind::Table => node.rect.width.round().max(1.0) as u32,
             _ => self.content_width,
         };
         UiDimension::Px(Self::clamped_width(width))

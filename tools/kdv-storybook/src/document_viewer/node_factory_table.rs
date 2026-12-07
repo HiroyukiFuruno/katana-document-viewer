@@ -6,15 +6,18 @@ use katana_ui_core::molecule::{
     GenericGrid, GridCellAppearance, GridCellContent, GridCellSpan, GridCoordinate,
     GridHorizontalAlignment, GridTrackSizeProvider, GridVerticalAlignment, GridViewport,
 };
-use katana_ui_core::render_model::{UiDimension, UiNode, UiNodeKind, UiTextProps};
+use katana_ui_core::render_model::{UiDimension, UiEdgeInsets, UiNode, UiNodeKind, UiTextProps};
 
 impl KucNodeFactory<'_> {
     pub(super) fn table_node(&self, node: &ViewerNode) -> UiNode {
         let Some(projection) = self.table_projections.get(&node.node_id.0) else {
             return self.text_node(node);
         };
-        let row_heights = projection.row_heights(self.content_width, self.typography);
-        let column_widths = projection.column_widths(self.content_width);
+        // interactive preview の左右12px余白は planner が所有するため、planner の幅を使う。
+        // raw viewport 幅へ戻すと table だけ余白を失い、他の node と geometry がずれる。
+        let content_width = node.rect.width.round().max(1.0) as u32;
+        let row_heights = projection.row_heights(content_width, self.typography);
+        let column_widths = projection.column_widths(content_width);
         let total_height = row_heights.iter().copied().sum::<u32>().max(1);
         let cells = projection
             .rows
@@ -53,7 +56,7 @@ impl KucNodeFactory<'_> {
             sizes: column_widths,
             fallback_size: 1,
         })
-        .viewport(GridViewport::new(self.content_width, total_height))
+        .viewport(GridViewport::new(content_width, total_height))
         .overscan(projection.rows.len(), projection.column_count)
         .show_grid_lines(true);
         let grid = match grid.with_cell_spans(table_grid_spans(projection)) {
@@ -66,6 +69,10 @@ impl KucNodeFactory<'_> {
                     UiNode::from(grid)
                         .height(UiDimension::Px(total_height.min(u32::from(u16::MAX)) as u16)),
                 )
+                .margin(UiEdgeInsets {
+                    left: UiDimension::Px(node.rect.x.round().max(0.0) as u16),
+                    ..UiEdgeInsets::default()
+                })
                 .font_role(self.font_role_for_node(node))
                 .text(UiTextProps {
                     role: self.text_role_for_node(node).to_owned(),
