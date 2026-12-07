@@ -18,15 +18,18 @@ fn table_node_preserves_rows_cells_alignment_wrapping_and_geometry()
     node.source.raw = RawSnippet::new("| mismatched | source |");
     let projection = table_projection();
     node.rect.height = projection
-        .row_heights(320, Default::default())
+        .row_heights(296, Default::default())
         .into_iter()
         .sum::<u32>() as f32;
+    node.rect.width = 296.0;
+    node.rect.x = 12.0;
     let factory = KucNodeFactory::new(&[], 320).with_table_projection(&node.node_id.0, projection);
 
     let rendered = factory.viewer_node(&node);
 
     assert_eq!(UiNodeKind::Row, rendered.kind());
-    assert_eq!(UiDimension::Px(320), rendered.props().common.width);
+    assert_eq!(UiDimension::Px(296), rendered.props().common.width);
+    assert_eq!(UiDimension::Px(12), rendered.props().common.margin.left);
     assert_eq!(
         UiDimension::Px(node.rect.height as u16),
         rendered.props().common.height
@@ -37,7 +40,7 @@ fn table_node_preserves_rows_cells_alignment_wrapping_and_geometry()
     assert_eq!(2, grid.row_count);
     assert_eq!(3, grid.column_count);
     assert_eq!(6, grid.cells.len());
-    assert_eq!(320, grid.total_width);
+    assert_eq!(296, grid.total_width);
     assert_eq!(node.rect.height as u32, grid.total_height);
     assert_eq!("Left", grid.cells[0].text);
     assert_eq!(
