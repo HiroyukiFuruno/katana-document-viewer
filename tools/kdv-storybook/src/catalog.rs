@@ -20,6 +20,41 @@ const CURATED_FIXTURES: &[&str] = &[
     "direct/kdv-icon.png",
 ];
 
+#[derive(Debug)]
+pub(crate) struct FixtureIoError {
+    operation: &'static str,
+    path: PathBuf,
+    source: std::io::Error,
+}
+
+impl FixtureIoError {
+    pub(crate) fn new(operation: &'static str, path: &Path, source: std::io::Error) -> Self {
+        Self {
+            operation,
+            path: path.to_owned(),
+            source,
+        }
+    }
+}
+
+impl std::fmt::Display for FixtureIoError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "fixture {} {}: {}",
+            self.operation,
+            self.path.display(),
+            self.source
+        )
+    }
+}
+
+impl std::error::Error for FixtureIoError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        Some(&self.source)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StorybookFixture {
     pub label: String,
