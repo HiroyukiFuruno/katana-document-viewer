@@ -2457,6 +2457,11 @@ katana-render-runtime = { path = "/tmp/katana-render-runtime" }
     )
     if table_grid_errors:
         failures.append("acceptance table grid scanner must accept expected grid geometry")
+    displaced = CropBand(2, 725, 652, 755, 2374)
+    if locate_table_grid_component([displaced], 654, 660, 100, 110) is not displaced:
+        failures.append("acceptance table grid scanner must report displaced grid position")
+    if locate_table_grid_component([displaced, displaced], 654, 660, 100, 110) is not None:
+        failures.append("acceptance table grid scanner must reject ambiguous displaced grids")
     table_grid_errors = acceptance_artifact_table_grid_errors_from_values(
         {
             "target/acceptance/text-regression-crops/table-section.png:basic table grid": (
@@ -5874,14 +5879,14 @@ def acceptance_artifact_table_grid_errors(magick: str) -> list[str]:
         max_y,
         _min_width,
         _max_width,
-        _min_height,
-        _max_height,
+        min_height,
+        max_height,
         _min_area,
         _max_area,
     ) in REQUIRED_ACCEPTANCE_TABLE_GRID_COMPONENTS:
         label = f"{path.relative_to(ROOT)}:{name}"
-        component = table_grid_component_in_y_range(
-            observed_by_path.get(path, []), min_y, max_y
+        component = locate_table_grid_component(
+            observed_by_path[path], min_y, max_y, min_height, max_height
         )
         if component is not None:
             observed[label] = (
@@ -5955,15 +5960,22 @@ def acceptance_artifact_table_grid_components(
     ]
 
 
-def table_grid_component_in_y_range(
-    components: list[CropBand], min_y: int, max_y: int
+def locate_table_grid_component(
+    components: list[CropBand], min_y: int, max_y: int, min_height: int, max_height: int
 ) -> CropBand | None:
     candidates = [
         component
         for component in components
         if component.min_y >= min_y and component.min_y <= max_y
     ]
-    return max(candidates, key=lambda component: component.area, default=None)
+    if candidates:
+        return max(candidates, key=lambda component: component.area)
+    # 走査帯から外れていても、高さが一意に対応する表は実測の y で不合格にする。
+    matches = [
+        component for component in components
+        if min_height <= component.max_y - component.min_y + 1 <= max_height
+    ]
+    return matches[0] if len(matches) == 1 else None
 
 
 def acceptance_artifact_table_grid_errors_from_values(
