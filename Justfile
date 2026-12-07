@@ -209,10 +209,20 @@ storybook-window-slideshow-screenshot-smoke:
     {{RTK_CMD}}{{CARGO}} run --release --locked -p kdv-storybook -- --window-slideshow-screenshot-smoke --screenshot-output target/kdv-storybook-window-slideshow-smoke.png; test -s target/kdv-storybook-window-slideshow-smoke.png; test -s target/kdv-storybook-window-slideshow-smoke-mode.png; test -s target/kdv-storybook-window-slideshow-smoke-next.png; test -s target/kdv-storybook-window-slideshow-smoke-previous.png; test -s target/kdv-storybook-window-slideshow-smoke-close.png
 
 storybook-window-sidebar-screenshot-smoke:
-    {{RTK_CMD}}{{CARGO}} run --release --locked -p kdv-storybook -- --window-sidebar-screenshot-smoke --screenshot-output target/kdv-storybook-window-sidebar-smoke.png; test -s target/kdv-storybook-window-sidebar-smoke.png; test -s target/kdv-storybook-window-sidebar-smoke-file-hover.png; test -s target/kdv-storybook-window-sidebar-smoke-file-click.png; test -s target/kdv-storybook-window-sidebar-smoke-settings-hover.png; test -s target/kdv-storybook-window-sidebar-smoke-settings-click.png
+    {{RTK_CMD}}{{CARGO}} run --release --locked -p kdv-storybook -- --window-sidebar-screenshot-smoke --screenshot-output target/kdv-storybook-window-sidebar-smoke.png
+    test -s target/kdv-storybook-window-sidebar-smoke.png
+    test -s target/kdv-storybook-window-sidebar-smoke-file-hover.png
+    test -s target/kdv-storybook-window-sidebar-smoke-file-click.png
+    test -s target/kdv-storybook-window-sidebar-smoke-settings-hover.png
+    test -s target/kdv-storybook-window-sidebar-smoke-settings-click.png
 
 storybook-window-sidebar-narrow-screenshot-smoke:
-    {{RTK_CMD}}{{CARGO}} run --release --locked -p kdv-storybook -- --window-sidebar-screenshot-smoke --width 816 --height 518 --screenshot-output target/kdv-storybook-window-sidebar-narrow-smoke.png; test -s target/kdv-storybook-window-sidebar-narrow-smoke.png; test -s target/kdv-storybook-window-sidebar-narrow-smoke-file-hover.png; test -s target/kdv-storybook-window-sidebar-narrow-smoke-file-click.png; test -s target/kdv-storybook-window-sidebar-narrow-smoke-settings-hover.png; test -s target/kdv-storybook-window-sidebar-narrow-smoke-settings-click.png
+    {{RTK_CMD}}{{CARGO}} run --release --locked -p kdv-storybook -- --window-sidebar-screenshot-smoke --width 816 --height 518 --screenshot-output target/kdv-storybook-window-sidebar-narrow-smoke.png
+    test -s target/kdv-storybook-window-sidebar-narrow-smoke.png
+    test -s target/kdv-storybook-window-sidebar-narrow-smoke-file-hover.png
+    test -s target/kdv-storybook-window-sidebar-narrow-smoke-file-click.png
+    test -s target/kdv-storybook-window-sidebar-narrow-smoke-settings-hover.png
+    test -s target/kdv-storybook-window-sidebar-narrow-smoke-settings-click.png
 
 storybook-window-sidebar-large-screenshot-smoke:
     #!/usr/bin/env bash
