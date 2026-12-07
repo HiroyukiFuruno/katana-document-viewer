@@ -244,7 +244,8 @@ mkdir -p "$comparison_dir"
 
 "$MAGICK_BIN" target/kdv-storybook-window-hover-smoke.png -crop 740x180+500+45 +repage "$crop_dir/title-body.png"
 "$MAGICK_BIN" target/kdv-storybook-window-hover-smoke.png -crop 640x100+590+170 +repage "$crop_dir/language-link.png"
-"$MAGICK_BIN" target/kdv-storybook-window-hover-smoke.png -crop 720x390+500+275 +repage "$crop_dir/html-margin-center.png"
+# 正式sampleのHTML見出し・段落を既存の走査帯へ収めるため、隣接cropと同じ65px上へ合わせる。
+"$MAGICK_BIN" target/kdv-storybook-window-hover-smoke.png -crop 720x390+500+210 +repage "$crop_dir/html-margin-center.png"
 "$MAGICK_BIN" target/kdv-storybook-window-html-margin-smoke.png -crop 740x260+500+75 +repage "$crop_dir/direct-html-margin-left.png"
 "$MAGICK_BIN" target/kdv-storybook-window-hover-smoke-hover.png -crop 740x180+500+45 +repage "$crop_dir/hover-highlight.png"
 "$MAGICK_BIN" target/kdv-storybook-window-hover-wide-smoke.png -crop 1480x460+500+80 +repage "$crop_dir/wide-title-link-html.png"

@@ -1489,6 +1489,7 @@ const ACCEPTANCE_ARTIFACT_SCRIPT_REQUIRED_SNIPPETS: &[&str] = &[
     "language-link.png",
     "640x100+590+170",
     "html-margin-center.png",
+    "720x390+500+210",
     "direct-html-margin-left.png",
     "740x260+500+75",
     "hover-highlight.png",
