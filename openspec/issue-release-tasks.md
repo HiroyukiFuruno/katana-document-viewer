@@ -1,6 +1,6 @@
 # Issue #65–#67 / 公開リリース台帳
 
-最新確認: 2026-12-07。対象 checkout は `release/v0.5.15`（HEAD `b2a5d7a8e27f528444efbad1ff9dacec866d4b25`）。v0.5.14 は公開済みで、次版 v0.5.15 の実装・検証中。過去の未チェック項目は現行証拠と照合できたものだけを完了へ更新し、証拠がない条件は未完のまま残す。#65 の現行測定は `tmp/issue65-astra-20261207/report.md` に保持する。
+最新確認: 2026-12-07。棚卸し開始時の `release/v0.5.15` の基点は `b2a5d7a8e27f528444efbad1ff9dacec866d4b25`。v0.5.14 は公開済みで、次版 v0.5.15 の実装・検証中。過去の未チェック項目は現行証拠と照合できたものだけを完了へ更新し、証拠がない条件は未完のまま残す。#65 の現行測定は `tmp/issue65-astra-20261207/report.md` に保持する。
 
 ## 対象と完了条件
 
@@ -51,10 +51,13 @@ v0.5.13 の検証値は関数3,848/3,848、行31,603/31,603。各版の詳細は
 
 ## v0.5.15 の作業
 
-- [x] #65 の変換キャッシュを通常ビューアに接続し、640×480の同一DOCXで各5試行。新プロセス初回frame中央値は通常3,757.5 ms、空cache 3,931.0 ms、再起動後hit 215.5 ms。初見の性能未達を継続追跡する。証跡: file: `tmp/v0515-release/measurement-report.md`。
+- [x] #65 の変換キャッシュを通常ビューアに接続し、640×480の同一DOCXで各5試行。新プロセス初回frame中央値は通常3,757.5 ms、空cache 3,931.0 ms、再起動後hit 215.5 ms。初見の性能未達を継続追跡する。[実workerのCPUサンプル](https://github.com/HiroyukiFuruno/katana-document-viewer/issues/65#issuecomment-7470659421)で変換時のフォント探索とTTF解析を確認した。証跡: file: `tmp/v0515-release/measurement-report.md`。
 - [ ] #70/#72 の文書単位キャンセル、子プロセス終了、別文書への非干渉を実workerと3 OSで検証する。
-- [ ] #73 の初回ファイルtrace、#74 の割込み時回収、#75 の並行Cargo再現と運用手順を検証する。
-- [ ] #76 の固定geometry回帰を現行binaryで評価する。
+- [ ] #73 は初回traceを採取できるように変更した。Linux共有Xvfbの通常・狭幅・大型を3巡し9回すべて成功。元のENOENTの原因特定を継続する。証跡: file: `tmp/issue73-sidebar-linux/shared-sequence.log`。
+- [x] #74 はLinuxとmacOSで、直下の子の終了後もstdoutを保持する孫を回収した。公開版と3 OSの検証は公開工程で追跡する。証跡: file: `tmp/v0515-release/linux-coverage-scripts.log`、file: `tmp/v0515-release/macos-process-and-cache.log`。
+- [x] #75 は異なるCargoプロファイルの同時起動で先行ビルドの失敗を再現し、運用手順を記録した。証跡: https://github.com/HiroyukiFuruno/katana-document-viewer/issues/75#issuecomment-7469937848。
+- [ ] #76 の固定geometryで再現したtable幅738 px（期待722–726）とタイトル・リンク等の差を解消する。同一条件のv0.5.13でも幅738 px、grid面積4227/2241、見出し中心245 pxで、KUC 0.7.8への更新前から再現。証跡: file: `tmp/issue76-fixed-geometry-20261207.md`。
+- [ ] KRR 0.4.25採用後、KRR #132で期限を定めた図crop・全文書PNGの暫定基準を95へ戻し、現行の描画を照合する。図crop合格、全文書PNGは88/95（1280×19246、参照1280×19282）。同じgraphでsequence SVGだけ過去HTMLに差し替えると91、全15図を差し替えると88。KRRでの寸法調査は [#145](https://github.com/HiroyukiFuruno/katana-render-runtime/issues/145)。各節の見出し座標を照合し、10.2から10.3で32 px、10.4から10.5でさらに4 px上へずれると特定。診断のみでこの2図の外寸・viewBoxに観測差を加えると、同じPNG出力が100/95。詳細は [KRRへの実測引き渡し](https://github.com/HiroyukiFuruno/katana-render-runtime/issues/145#issuecomment-7470549849)。再現ログ `tmp/v0515-release/score95.log`、`tmp/v0515-release/geometry-ab.log`、Cargo.lock SHA-256 `9a3a6eba537207dd407d304a6042dd1bad4ebb94e2d7608e79c3d66172995562`。証跡: https://github.com/HiroyukiFuruno/katana-render-runtime/issues/132。
 - [ ] 現行依存graphでrelease-check、Draftレビュー、required CI、merge、公開、fresh consumer、条件成立IssueのCloseとlocal cleanupを実施する。
 
 ## 制約
