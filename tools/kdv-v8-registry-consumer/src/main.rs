@@ -4,6 +4,8 @@ use katana_document_viewer::{
     PersistentPdfViewerSession, ViewerSourceIdentity,
 };
 
+mod office;
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let _ = KrrMathRenderEngine::render_display_svg("", &KdvThemeSnapshot::katana_light());
     let _: Option<PersistentOfficeViewerSession> = None;
@@ -18,6 +20,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         128 * 1024 * 1024,
         "registry-consumer-v1".into(),
     )?;
+    office::verify(&cache)?;
     let mut session = PersistentPdfViewerSession::open(source, PdfViewerLimits::strict(), cache)?;
     let (page, hit) = session.render_page(PdfPageRenderRequest::new(0, 0.5))?;
     if hit != expected_hit || page.surface.rgba.is_empty() {

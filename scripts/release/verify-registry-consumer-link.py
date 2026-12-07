@@ -49,6 +49,7 @@ def run(command: list[str], *, cwd: Path, environment: dict[str, str]) -> str:
 def prepare_consumer(destination: Path, version: str) -> Path:
     consumer = destination / "consumer"
     shutil.copytree(TEMPLATE, consumer)
+    shutil.copyfile(ROOT / "assets/fixtures/multi-format/representative.docx", consumer / "fixtures/representative.docx")
     manifest_path = consumer / "Cargo.toml"
     manifest = manifest_path.read_text(encoding="utf-8")
     placeholder = 'katana-document-viewer = "__KDV_VERSION__"'
