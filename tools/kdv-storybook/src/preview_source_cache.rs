@@ -1,4 +1,4 @@
-use crate::catalog::StorybookFixture;
+use crate::catalog::{FixtureIoError, StorybookFixture};
 use crate::preview_build_support::PreviewBuildSupport;
 use katana_document_viewer::MarkdownSource;
 use std::collections::BTreeMap;
@@ -57,12 +57,15 @@ struct SourceFileSignature {
 }
 
 impl SourceFileSignature {
-    fn read(path: &Path) -> Result<Self, Box<dyn std::error::Error>> {
-        let metadata = std::fs::metadata(path)?;
-        Ok(Self {
-            len: metadata.len(),
-            modified: metadata.modified()?,
-        })
+    fn read(path: &Path) -> Result<Self, FixtureIoError> {
+        std::fs::metadata(path)
+            .and_then(|metadata| {
+                Ok(Self {
+                    len: metadata.len(),
+                    modified: metadata.modified()?,
+                })
+            })
+            .map_err(|err| FixtureIoError::new("metadata", path, err))
     }
 }
 
@@ -71,4 +74,47 @@ impl SourceFileSignature {
 pub(crate) struct PreviewSourceCacheStats {
     pub(crate) hits: usize,
     pub(crate) misses: usize,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fixture_io_reports_path_operation_and_os_cause() {
+        let dir = tempfile::tempdir().expect("temporary fixture directory");
+        let path = dir.path().join("missing.md");
+        let fixture = StorybookFixture {
+            label: "missing".into(),
+            path: path.clone(),
+        };
+        let mut cache = PreviewSourceCache::default();
+        let missing_metadata = cache
+            .source_for_fixture(&fixture)
+            .expect_err("missing metadata");
+        let missing_path =
+            PreviewBuildSupport::source_for_fixture(&fixture).expect_err("missing path");
+        std::fs::write(&path, [0xff]).expect("non-UTF-8 fixture");
+        let unreadable = cache
+            .source_for_fixture(&fixture)
+            .expect_err("invalid UTF-8");
+        for (error, operation, kind) in [
+            (missing_metadata, "metadata", std::io::ErrorKind::NotFound),
+            (missing_path, "canonicalize", std::io::ErrorKind::NotFound),
+            (unreadable, "read", std::io::ErrorKind::InvalidData),
+        ] {
+            assert!(error.to_string().contains(operation));
+            assert!(
+                error
+                    .to_string()
+                    .contains(path.to_str().expect("fixture path"))
+            );
+            let source = error
+                .source()
+                .expect("original error")
+                .downcast_ref::<std::io::Error>()
+                .expect("OS error");
+            assert_eq!(source.kind(), kind);
+        }
+    }
 }
