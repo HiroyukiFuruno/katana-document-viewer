@@ -32,6 +32,29 @@ fn text_roles_cover_html_nodes() {
 }
 
 #[test]
+fn markdown_text_nodes_preserve_planner_content_origin_only_in_interactive_preview() {
+    for kind in [
+        ViewerNodeKind::Heading { level: 1 },
+        ViewerNodeKind::Paragraph,
+    ] {
+        let mut node = viewer_node(kind, "origin");
+        node.rect.x = 12.0;
+
+        let interactive = KucNodeFactory::new(&[], 320).viewer_node(&node);
+        assert_eq!(UiDimension::Px(12), interactive.props().common.margin.left);
+
+        let export = KucNodeFactory::new(&[], 320)
+            .export_surface(true)
+            .viewer_node(&node);
+        assert_eq!(UiDimension::Px(0), export.props().common.margin.left);
+
+        node.rect.x = 0.0;
+        let zero_origin = KucNodeFactory::new(&[], 320).viewer_node(&node);
+        assert_eq!(UiDimension::Px(0), zero_origin.props().common.margin.left);
+    }
+}
+
+#[test]
 fn structured_table_list_and_rule_nodes_use_typed_components() {
     let table = viewer_node(ViewerNodeKind::Table, "flat source must not create cells");
     let projection = ViewerTableProjection {
