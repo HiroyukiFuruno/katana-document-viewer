@@ -134,10 +134,10 @@ fn constraints_output_and_engine_format_failures_are_typed() {
     assert_eq!(Format::Docx, engine_format(OfficeDocumentFormat::Docx));
     assert_eq!(Format::Pptx, engine_format(OfficeDocumentFormat::Pptx));
     assert_eq!(Format::Xlsx, engine_format(OfficeDocumentFormat::Xlsx));
-    let font_bytes = vec![vec![1, 2, 3]];
+    let font_path = std::path::PathBuf::from("fonts");
     assert_eq!(
-        font_bytes.clone(),
-        conversion_options(font_bytes).font_bytes
+        vec![font_path.clone()],
+        conversion_options(font_path).font_paths
     );
 }
 
