@@ -1,5 +1,5 @@
 use super::KucNodeFactory;
-use katana_document_viewer::ViewerNode;
+use katana_document_viewer::{ViewerNode, ViewerNodeKind};
 use katana_ui_core::render_model::{UiDimension, UiNode, UiNodeKind, UiVisualRole};
 
 impl<'a> KucNodeFactory<'a> {
@@ -21,6 +21,15 @@ impl<'a> KucNodeFactory<'a> {
             common = common
                 .width(self.viewer_width_for_node(node, ui_node.kind()))
                 .height(UiDimension::Auto);
+        }
+        if matches!(node.kind, ViewerNodeKind::Table)
+            && ui_node.kind() == UiNodeKind::Row
+            && let (UiDimension::Px(width), UiDimension::Px(inset)) =
+                (&common.width, &common.margin.left)
+        {
+            // KUC の Stack は子の左余白を内側に配置するため、その分も描画幅に含める。
+            let extent = width.saturating_add(*inset);
+            common = common.width(UiDimension::Px(extent));
         }
         UiNode::new(UiNodeKind::Stack, "")
             .common(common)
