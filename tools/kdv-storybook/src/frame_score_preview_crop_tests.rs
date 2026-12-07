@@ -10,8 +10,6 @@ use katana_ui_core::render_model::{UiImageSurfaceRenderPlan, UiNode};
 use std::path::{Path, PathBuf};
 
 const VISUAL_SCORE_THRESHOLD: u8 = 95;
-// KRR #132の修正を次のpatchで取り込むまで、該当図だけ暫定緩和する。
-const DIAGRAM_CROP_SCORE_THRESHOLD: u8 = 87;
 const SURFACE_WIDTH: usize = 1280;
 const CROP_HEIGHT: usize = 2400;
 const PREVIEW_FONT_SIZE: u16 = 14;
@@ -280,7 +278,7 @@ fn storybook_score_visual_uses_katana_sample_diagrams_crop_reference()
         "katana/sample_diagrams.md",
         "katana/sample_diagrams.md-preview-crop",
         true,
-        DIAGRAM_CROP_SCORE_THRESHOLD,
+        VISUAL_SCORE_THRESHOLD,
     )
 }
 

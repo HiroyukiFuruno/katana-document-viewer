@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[2]
 TEMPLATE = ROOT / "tools/kdv-v8-registry-consumer"
 REGISTRY_SOURCE = "registry+https://github.com/rust-lang/crates.io-index"
 EXPECTED_V8_VERSION = "152.2.0"
-EXPECTED_KRR_VERSION = "0.4.24"
+EXPECTED_KRR_VERSION = "0.4.25"
 EXPECTED_OFFICE_PACKAGES = {
     "office2pdf": "0.11.1",
     "office2pdf-docx-rs": "0.2.0",
@@ -290,11 +290,11 @@ def self_test() -> None:
         missing_office, "0.5.6"
     )
     published_krr = registry_metadata()
-    published_krr["packages"][2]["version"] = "0.4.24"
+    published_krr["packages"][2]["version"] = "0.4.25"
     assert package_errors(published_krr, "0.5.6") == []
     previous_krr = registry_metadata()
-    previous_krr["packages"][2]["version"] = "0.4.23"
-    assert "fresh consumer must resolve exactly katana-render-runtime 0.4.24." in package_errors(
+    previous_krr["packages"][2]["version"] = "0.4.24"
+    assert "fresh consumer must resolve exactly katana-render-runtime 0.4.25." in package_errors(
         previous_krr, "0.5.6"
     )
     metadata["packages"].append({"name": "v8", "version": "152.2.0", "source": "git+https://example.invalid/v8"})
