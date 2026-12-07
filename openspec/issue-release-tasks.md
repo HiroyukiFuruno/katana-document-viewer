@@ -1,33 +1,67 @@
-# Issue #65–#67 / v0.5.14依存更新リリース
+# Issue #65–#67 / 公開リリース台帳
 
-最新指示: 2026-12-04。公開済みのKRR 0.4.24、KUC 0.7.8、office2pdf 0.11.1と派生crate 0.2.0を `release/v0.5.14` へ取り込み、`just update` とmajor許可付きupgradeで依存を最新化した。clean後のfinal2で見つかったmacOS process-group EPERMを最小再現してcoverage harnessを修正。fresh final3 release-check成功: semver 196 pass/58 skip、関数3,854/3,854・行31,694/31,694で100%、package verify/publish dry-runまでPASS。次はDraft PR review、required checks、merge、自動公開、exact registry consumerを完了する。KDV所有のcold DOCX遅延目標は未達のためIssue #65をOPENのまま追跡する。
+最新確認: 2026-12-07。棚卸し開始時の `release/v0.5.15` の基点は `b2a5d7a8e27f528444efbad1ff9dacec866d4b25`。v0.5.14 は公開済みで、次版 v0.5.15 の実装・検証中。過去の未チェック項目は現行証拠と照合できたものだけを完了へ更新し、証拠がない条件は未完のまま残す。#65 の現行測定は `tmp/issue65-astra-20261207/report.md` に保持する。
 
 ## 対象と完了条件
 
-- [ ] #65: cold/warm/独立プロセス再起動で取得・変換・decode・raster・初回frameを計測し、所有する遅延を改善。匿名入力で再現入口を残す。
-- [x] #66: host所有の保存場所・clear方針、内容/版/config依存の無効化、安全制約、破損/欠損/原子書込、独立プロセスcache hitと変更時missの公開契約・回帰。PR #68で公開済み。
-- [x] #67: 合法PPTX ZIPのlocal-header/data-descriptor/central-directory経路を再現し、安全制約維持で修正または原因根拠を確定。PR #68で合法descriptorと現行PPTXを検証済み。未提供原本自体の検証とは主張しない。
-- [ ] 直接・推移依存とlockfileを調査し、既存ゲートを維持する更新を採用。
-- [x] KRR「Fix Mermaid classDiagram parsing」修正版0.4.24の公開を確認し、registry版を依存に取り込む。
-- [/] 全既存品質ゲートを通過。Draft PR review、指摘reply/resolve、fresh blocker確認、Ready、required CI、merge、自動公開は進行中。
-- [ ] fresh registry consumer、Issue根拠付きClose、branch-hygieneでローカル整理。
+- [ ] #65: cold/warm/独立プロセス再起動で取得・変換・decode・raster・初回frameを計測し、KDVが所有する遅延を改善する。匿名入力の再現入口は公開済み。v0.5.14公開後も公開fixtureのDOCX cold初回frameは2.427–2.506秒で暫定約2秒目安未達のため、性能改善完了とは扱わない。Issue: <https://github.com/HiroyukiFuruno/katana-document-viewer/issues/65>。
+- [x] #66: host所有の保存場所、clear、内容/版/config依存の無効化、安全制約、破損/欠損/原子書込、独立process hit/miss の公開契約と回帰。v0.5.13で公開済み、Issue CLOSED。<https://github.com/HiroyukiFuruno/katana-document-viewer/issues/66>。
+- [x] #67: 合法PPTX ZIPのlocal-header/data-descriptor/central-directory経路を再現し、安全制約を維持する。未提供の歴史的原本を修正済みとは主張しない。Issue CLOSED。<https://github.com/HiroyukiFuruno/katana-document-viewer/issues/67>。
+- [x] 直接・推移依存とlockfileを調査し、既存ゲートを維持する更新を採用。v0.5.14で KRR 0.4.24、KUC 0.7.8、office2pdf 0.11.1、派生crate 0.2.0、ZIP 9.9.0 等を registry graph へ反映。根拠: `tmp/kdv-0514-upstream-release-status.md`、`tmp/kdv-0514-major-upgrade.log`、`tmp/kdv-0514-cargo-update.log`、`tmp/kdv-0514-outdated-final.log`。 [公開版の依存定義](https://github.com/HiroyukiFuruno/katana-document-viewer/blob/v0.5.14/Cargo.toml)・[lockfile](https://github.com/HiroyukiFuruno/katana-document-viewer/blob/v0.5.14/Cargo.lock)。
+- [x] release-check、required CI、公開を確認。v0.5.14 final3 は semver 196 pass/58 skip、関数3,854/3,854・行31,694/31,694、package verify/publish dry-run、required 3 OS CI が成功。PR #77 merge、GitHub Release、crates.io、fresh exact `=0.5.14` consumer を確認。根拠: `tmp/kdv-0514-release-check-final3.log`、`tmp/verification-state.json`、<https://github.com/HiroyukiFuruno/katana-document-viewer/pull/77>、<https://github.com/HiroyukiFuruno/katana-document-viewer/releases/tag/v0.5.14>。
+- [/] #65 の性能未達を保持したまま、公開証跡と残作業を分離する。#65 は OPEN のまま追跡し、#66/#67 は CLOSED の現行状態を保持する。
+- [x] v0.5.14 の squash merge 後 Release workflow 監査失敗は公開失敗と混同しない。Issue #78へ分離し、修正 PR #79 の HEAD で監査修正を取り込み済み。Issue #78 は CLOSED。<https://github.com/HiroyukiFuruno/katana-document-viewer/issues/78>。
+- [x] 上流 office2pdf 修正 `5459b19ea1422826840e4b4cdb89b807996679ca` と KDV採用版 office2pdf 0.11.1 の封入コード（内部連番生成、`create_new`）を確認した。v0.5.14 の registry worker で DOCX/PPTX を検証し、[Issue #71 をClose](https://github.com/HiroyukiFuruno/katana-document-viewer/issues/71#issuecomment-7469494577)。v0.5.14 の squash merge tree 一致は確認済み。ローカル branch は整理済みだが、remote `release/v0.5.14` は現行確認時点で保持されているため、remote削除済みとは扱わない。
+- [ ] #65 の遅延改善、根拠付き Issue 整理、次回公開時の最新 graph 検査。現行測定では通常API DOCX新プロセス中央値3,724.4ms、永続API再起動後cache hit中央値258.3ms、office2pdf `convert_bytes` が診断総時間の約97%を占める。下流の実アプリ/配布/OS clipboard は KDV完了条件に追加しない。
+
+## 現行 Issue（OPEN 6件、今回のClose 2件）
+
+2026-12-07 時点の状況を示す。
+
+- [ ] #65 初回ロード遅延: <https://github.com/HiroyukiFuruno/katana-document-viewer/issues/65>
+- [ ] #70 Office open中の文書単位キャンセル: <https://github.com/HiroyukiFuruno/katana-document-viewer/issues/70>
+- [x] #71 埋込みfont出力名の専用ディレクトリ制限: KDV registry v0.5.14 locked実workerでUnicode DOCX/PPTXの格納・変換、上流同版の専用dir回帰CIを確認済み。Issue CLOSED。<https://github.com/HiroyukiFuruno/katana-document-viewer/issues/71>
+- [ ] #72 Office初回open中の取消とworker終了追跡API: <https://github.com/HiroyukiFuruno/katana-document-viewer/issues/72>
+- [ ] #73 Linux sidebar smoke の断続的ENOENT: <https://github.com/HiroyukiFuruno/katana-document-viewer/issues/73>
+- [ ] #74 coverage中断時の子孫process回収: <https://github.com/HiroyukiFuruno/katana-document-viewer/issues/74>
+- [x] #75 target自動削除と並行Cargo実行: <https://github.com/HiroyukiFuruno/katana-document-viewer/issues/75>
+- [ ] #76 KUC 0.7.8後のStorybook acceptance crop差分: <https://github.com/HiroyukiFuruno/katana-document-viewer/issues/76>
+
+#75 の target 自動削除と並行 Cargo 実行は、実 Cargo 競合を小さい閾値で再現し、`docs/build-cache-maintenance.md` の現行方針と照合済み。先行buildはexit 101、guard側はexit 0。仕様を維持する判断と共有targetの直列運用を記録し、[Issue #75 をClose](https://github.com/HiroyukiFuruno/katana-document-viewer/issues/75#issuecomment-7469937848)。
+
+## 公開済みリリースの現行照合
+
+GitHub Release の現行一覧で v0.5.0–v0.5.14 が公開済みであることを確認した。各版の過去検査ログは OpenSpec change の evidence と `tmp/` に保持し、古い検査結果を v0.5.14 の証拠へ流用しない。v0.5.14 の公開証拠は上記の exact release、crate、consumer、CI、final3 log に限定する。v0.5.14 の release workflow は `release-dod-check` ではなく squash merge 後の remote branch audit で失敗し、Issue #78/#79 の修正対象である。したがって「全既存品質ゲート成功」とは書かず、成功した release-check と required CI を個別に記録する。
+
+### 版別の公開・検証記録
+
+各版で最終PRの3 OSとpreflight、Releaseジョブのcrates.io公開ステップ、公開版を指定したregistry consumerの成功ログを照合した。
+
+| 版 | マージ済みPR | 解決済みレビューthread | 公開・consumerログ |
+|---|---|---:|---|
+| v0.5.8 | [#57](https://github.com/HiroyukiFuruno/katana-document-viewer/pull/57) | 2 | [Releaseジョブ](https://github.com/HiroyukiFuruno/katana-document-viewer/actions/runs/36834399570) |
+| v0.5.9 | [#61](https://github.com/HiroyukiFuruno/katana-document-viewer/pull/61) | 0 | [Releaseジョブ](https://github.com/HiroyukiFuruno/katana-document-viewer/actions/runs/37028672331) |
+| v0.5.10 | [#62](https://github.com/HiroyukiFuruno/katana-document-viewer/pull/62) | 1 | [Releaseジョブ](https://github.com/HiroyukiFuruno/katana-document-viewer/actions/runs/37117537048) |
+| v0.5.11 | [#63](https://github.com/HiroyukiFuruno/katana-document-viewer/pull/63) | 4 | [Releaseジョブ](https://github.com/HiroyukiFuruno/katana-document-viewer/actions/runs/37183538733) |
+| v0.5.12 | [#64](https://github.com/HiroyukiFuruno/katana-document-viewer/pull/64) | 0 | [Releaseジョブ](https://github.com/HiroyukiFuruno/katana-document-viewer/actions/runs/37332907624) |
+| v0.5.13 | [#68](https://github.com/HiroyukiFuruno/katana-document-viewer/pull/68) | 41 | [Releaseジョブ](https://github.com/HiroyukiFuruno/katana-document-viewer/actions/runs/46282275302) |
+| v0.5.14 | [#77](https://github.com/HiroyukiFuruno/katana-document-viewer/pull/77) | 0 | [Releaseジョブ](https://github.com/HiroyukiFuruno/katana-document-viewer/actions/runs/47393365187) |
+
+v0.5.13 の検証値は関数3,848/3,848、行31,603/31,603。各版の詳細は tmp/kdv-v0513-publication-receipt.md と tmp/kdv-v0514-publication-receipt.md に保持する。
+
+## v0.5.15 の作業
+
+- [x] #65 の変換キャッシュを通常ビューアに接続し、640×480の同一DOCXで各5試行。新プロセス初回frame中央値は通常3,757.5 ms、空cache 3,931.0 ms、再起動後hit 215.5 ms。初見の性能未達を継続追跡する。[実workerのCPUサンプル](https://github.com/HiroyukiFuruno/katana-document-viewer/issues/65#issuecomment-7470659421)で変換時のフォント探索とTTF解析を確認した。証跡: file: `tmp/v0515-release/measurement-report.md`。
+- [ ] #70/#72 の文書単位キャンセル、子プロセス終了、別文書への非干渉を実workerと3 OSで検証する。
+- [ ] #73 は初回traceを採取できるように変更した。Linux共有Xvfbの通常・狭幅・大型を3巡し9回すべて成功。元のENOENTの原因特定を継続する。証跡: file: `tmp/issue73-sidebar-linux/shared-sequence.log`。 [Linux実測](https://github.com/HiroyukiFuruno/katana-document-viewer/issues/73#issuecomment-7470602816)。
+- [x] #74 はLinuxとmacOSで、直下の子の終了後もstdoutを保持する孫を回収した。公開版と3 OSの検証は公開工程で追跡する。証跡: file: `tmp/v0515-release/linux-coverage-scripts.log`、file: `tmp/v0515-release/macos-process-and-cache.log`。 [実プロセス試験結果](https://github.com/HiroyukiFuruno/katana-document-viewer/issues/74#issuecomment-7471238815)。
+- [x] #75 は異なるCargoプロファイルの同時起動で先行ビルドの失敗を再現し、運用手順を記録した。証跡: https://github.com/HiroyukiFuruno/katana-document-viewer/issues/75#issuecomment-7469937848。
+- [ ] #76 の固定geometryで再現したtable幅738 px（期待722–726）とタイトル・リンク等の差を解消する。同一条件のv0.5.13でも幅738 px、grid面積4227/2241、見出し中心245 pxで、KUC 0.7.8への更新前から再現。証跡: file: `tmp/issue76-fixed-geometry-20261207.md`。
+- [ ] KRR 0.4.25採用後、KRR #132で期限を定めた図crop・全文書PNGの暫定基準を95へ戻し、現行の描画を照合する。図crop合格、全文書PNGは88/95（1280×19246、参照1280×19282）。同じgraphでsequence SVGだけ過去HTMLに差し替えると91、全15図を差し替えると88。KRRでの寸法調査は [#145](https://github.com/HiroyukiFuruno/katana-render-runtime/issues/145)。各節の見出し座標を照合し、10.2から10.3で32 px、10.4から10.5でさらに4 px上へずれると特定。診断のみでこの2図の外寸・viewBoxに観測差を加えると、同じPNG出力が100/95。詳細は [KRRへの実測引き渡し](https://github.com/HiroyukiFuruno/katana-render-runtime/issues/145#issuecomment-7470549849)。再現ログ `tmp/v0515-release/score95.log`、`tmp/v0515-release/geometry-ab.log`、Cargo.lock SHA-256 `9a3a6eba537207dd407d304a6042dd1bad4ebb94e2d7608e79c3d66172995562`。証跡: https://github.com/HiroyukiFuruno/katana-render-runtime/issues/132。
+- [ ] 現行依存graphでrelease-check、Draftレビュー、required CI、merge、公開、fresh consumer、条件成立IssueのCloseとlocal cleanupを実施する。
 
 ## 制約
 
-KDV-local DoD。下流実アプリ/配布/OS clipboardをKDV完了条件に追加しない。関数/行coverage100%と通常品質ゲートを維持する。ユーザーの明示承認により、今回の公開ではKRRスコア改善を次patchへ送り、現在設定されたscore release thresholdで公開する。私有原本・画像はGitや公開Issueへ載せない。他repo編集・新worktree・stash作成禁止。master cleanとstash 0を維持。作業はrelease/v0.5.14。
+KDV-local DoD。関数/行 coverage 100% と既存品質・score・互換性基準を維持する。私有原本・画像は Git や公開 Issue に載せない。他 repo 編集、新 worktree、stash/autostash、master 直接編集、remote branch 削除、`--no-verify`/`--admin` は行わない。#65 の下流実機観測は証拠として保持するが、KDVの完了条件へ拡張しない。
 
-## 現状
-
-2026-12-04更新: KRR 0.4.24 / KUC 0.7.8 を公開registry版として採用。KDVの直接依存は最新安定版、互換制約内の推移依存とlockfileも更新し、ZIP 9.9・epaint_default_fonts 0.38・windows-sys 0.101等のmajor更新を含む。final2はcoverage-preflightのprocess cleanup回帰で失敗したため、完全coverage成功とは扱わない。再現・修正・focused regressionと44件のcoverage-preflightは成功し、final3の全release-checkが必要。証跡は `openspec/changes/v0-5-13-persistent-document-artifacts/tasks.md` 末尾のv0.5.14節と `tmp/kdv-0514-process-cleanup-repro.md`。
-
-2026-10-22更新: IronCalc0.9.1の公式Releaseとregistry公開、ZIP9.0.5依存を確認し、manifest/lock/release契約へ取り込んだ。Python公開契約と自己検査は成功。office2pdfと派生2packageのZIP修正版、KRR新版は引き続き公開待ち。PR68のtarget pathname差し替え指摘は、POSIX directory FD / Windows pinned HANDLEによる内容整理へ変更して対応中。最新sourceの全ゲートとWindows native回帰を回収するまで、この追加修正を完了扱いしない。
-
-2026-10-20更新: 公開IronCalc0.9.0/office2pdf0.9.1へ先行移行し、結合セルの互換性を維持した。標準coverageは3839関数/31593行100%、通常検査も成功。最新の追跡は `changes/v0-5-13-persistent-document-artifacts/tasks.md` の「2026-10-20 公開エンジン0.9系の先行準備」を参照する。ZIP修正PRはIronCalcを含め対象owner側でマージ済みだが、公式修正版のregistry公開は未確認で、KRR新版も未公開。旧ZIPを含む現公開版を最終リリースに使用しない。追加のclean/sweep使用中保護と最新HEADのpush/review/CI/公開前検査を先行して完了する。
-
-master 99371a97からrelease/v0.5.13を作成。stash 0、worktreeは現checkoutのみ。KRRの既存担当はHTML画像99の修正と品質検査を継続中。永続cache API・実独立process回帰・PDF段階traceを追加。release-target-check、AST、semver-check（196 PASS）、公開APIエラー経路を含む限定回帰はPASS。coverageは全体実行に追加integration profileを合算してfunctions/lines 100%。現在の公開KRR 0.4.23を使うrelease-checkは終了コード0でPASS（最新sourceの3776関数/31090行100%、package/dry-run含む）。Draftレビューへ進む。これは最終KRR取り込み・公開完了の証跡とは扱わず、新版公開後に同じ最終source/graphでrelease-checkとcurrent HEAD reviewを再確認する。
-
-私有DOCX/PDF6件の取得からRGBA artifactまでをcold/restart/warmで実測し、全12process成功、restartの変換/raster省略を確認。DOCX cold最大3.753秒は当時のcycle値であり、初回frame単独の値ではない。目安未達として記録する。#67の歴史的エラーはPNG内の過去表示と判明し、原本は未入手。合法descriptor回帰と当時の局所検証PPTX3件×2回は成功したが、未再現の歴史的原本を修正済みとは扱わない。KDV #67とKatanA owner #345へ根拠を投稿済み。
-
-2026-10-29更新: office2pdf0.10.0と派生2package0.2.0が公式公開済みとなり、checksum/VCS/修正PR包含を確認してKDVへ採用した。lockから旧ZIP0.6/2.5/8.6が消え、追加互換更新後はZIP9.1.3のみ。ユーザーの既存依存更新を保持し、epaint_default_fonts0.37でfeature化された既存絵文字fontも明示有効化した。採用後の通常check/全品質・公開前検査・レビューは `changes/v0-5-13-persistent-document-artifacts/tasks.md` 末尾で追跡する。KRRは0.4.23のままで、修正版公開・採用後までKDV公開は待つ。
-
-2026-10-29 HEAD `dc8782d0eaeea19208ef8bbea2c21375fcf4b07c` はoffice2pdf 0.10.0/派生2package 0.2.0/ZIP 9.1.3採用後の独立準備として、通常push session 35287 EXIT0、CI 40852797638（Ubuntu/Windows/macOS全成功）、preflight 40852797894成功を回収した。coverageは3843関数/31575行・未カバー0（regions 98.71%）、semverは202 pass/58 applicability skip、962 package files検証とpublish dry-run成功、Codex reviewはexact dc8782d0で重大指摘なし・全36 thread解決済み。これはdc8782d0時点の実績で、文書反映後のHEAD結果はPR68と最新の物理receiptへ別途記録する。未回収の結果は成功と扱わない。v0.5.13は未公開で、fresh registry consumerも未実施。KRR 0.4.23のまま公開せず、公式修正版の公開・採用を待つ。証跡: `tmp/kdv-dc8782d0-preparation-receipt.json`。
+今後の v0.6.0 PDF pagination は openspec/release-targets.json の延期対象で、v0.5.15 の公開対象外。

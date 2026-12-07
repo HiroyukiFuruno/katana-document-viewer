@@ -487,25 +487,27 @@ def terminate_process_tree(process: subprocess.Popen[str], timeout: float = 5.0)
     """Stop a coverage command and its descendants before releasing the lock."""
     if os.name == "posix":
         process_group = process.pid
-        if process.poll() is None:
-            try:
-                os.killpg(process_group, signal.SIGTERM)
-            except ProcessLookupError:
-                pass
+        # 直下の子が終了しても孫がstdoutを保持するため、同じprocess groupを終了する。
+        try:
+            os.killpg(process_group, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
+        except PermissionError:
+            if process_group_is_alive(process_group):
+                raise
         try:
             process.wait(timeout=timeout)
         except subprocess.TimeoutExpired:
             pass
-        # The wrapper may exit while a descendant ignores SIGTERM.  The child
-        # was launched in a new session, so its process group is an exact
-        # coverage tree and can be checked and then force-collected safely.
-        try:
-            os.killpg(process_group, 0)
-        except ProcessLookupError:
+        if not process_group_is_alive(process_group):
             return
         try:
             os.killpg(process_group, signal.SIGKILL)
         except ProcessLookupError:
+            return
+        except PermissionError:
+            if process_group_is_alive(process_group):
+                raise
             return
         if process.poll() is None:
             process.wait(timeout=timeout)
@@ -640,7 +642,7 @@ def run_stage(
                     else execute(command, repo)
                 )
         except BaseException as error:
-            if process is not None and process.poll() is None:
+            if process is not None and (os.name == "posix" or process.poll() is None):
                 terminate_process_tree(process)
             stage = stages[stage_name]
             assert isinstance(stage, dict)

@@ -215,7 +215,18 @@ storybook-window-sidebar-narrow-screenshot-smoke:
     {{RTK_CMD}}{{CARGO}} run --release --locked -p kdv-storybook -- --window-sidebar-screenshot-smoke --width 816 --height 518 --screenshot-output target/kdv-storybook-window-sidebar-narrow-smoke.png; test -s target/kdv-storybook-window-sidebar-narrow-smoke.png; test -s target/kdv-storybook-window-sidebar-narrow-smoke-file-hover.png; test -s target/kdv-storybook-window-sidebar-narrow-smoke-file-click.png; test -s target/kdv-storybook-window-sidebar-narrow-smoke-settings-hover.png; test -s target/kdv-storybook-window-sidebar-narrow-smoke-settings-click.png
 
 storybook-window-sidebar-large-screenshot-smoke:
-    {{RTK_CMD}}{{CARGO}} run --release --locked -p kdv-storybook -- --window-sidebar-screenshot-smoke --width 2048 --height 1496 --screenshot-output target/kdv-storybook-window-sidebar-large-smoke.png; test -s target/kdv-storybook-window-sidebar-large-smoke.png; test -s target/kdv-storybook-window-sidebar-large-smoke-file-hover.png; test -s target/kdv-storybook-window-sidebar-large-smoke-file-click.png; test -s target/kdv-storybook-window-sidebar-large-smoke-settings-hover.png; test -s target/kdv-storybook-window-sidebar-large-smoke-settings-click.png
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [[ -n "${KDV_SIDEBAR_FILE_TRACE:-}" ]]; then
+        host="$(rustc -vV | sed -n 's/^host: //p' | tr '[:lower:]-' '[:upper:]_')"
+        export "CARGO_TARGET_${host}_RUNNER=strace -f -e trace=%file -o $KDV_SIDEBAR_FILE_TRACE"
+    fi
+    {{RTK_CMD}}{{CARGO}} run --release --locked -p kdv-storybook -- --window-sidebar-screenshot-smoke --width 2048 --height 1496 --screenshot-output target/kdv-storybook-window-sidebar-large-smoke.png
+    test -s target/kdv-storybook-window-sidebar-large-smoke.png
+    test -s target/kdv-storybook-window-sidebar-large-smoke-file-hover.png
+    test -s target/kdv-storybook-window-sidebar-large-smoke-file-click.png
+    test -s target/kdv-storybook-window-sidebar-large-smoke-settings-hover.png
+    test -s target/kdv-storybook-window-sidebar-large-smoke-settings-click.png
 
 storybook-window-diagram-screenshot-smoke:
     {{RTK_CMD}}{{CARGO}} run --release --locked -p kdv-storybook -- --window-diagram-screenshot-smoke --screenshot-output target/kdv-storybook-window-diagram-smoke.png && test -s target/kdv-storybook-window-diagram-smoke.png && test -s target/kdv-storybook-window-diagram-smoke-hover-zoom-in.png && test -s target/kdv-storybook-window-diagram-smoke-zoom-in.png && test -s target/kdv-storybook-window-diagram-smoke-hover-pan-right.png && test -s target/kdv-storybook-window-diagram-smoke-pan-right.png && test -s target/kdv-storybook-window-diagram-smoke-hover-pan-down.png && test -s target/kdv-storybook-window-diagram-smoke-pan-down.png && test -s target/kdv-storybook-window-diagram-smoke-hover-reset-view.png && test -s target/kdv-storybook-window-diagram-smoke-reset-view.png && test -s target/kdv-storybook-window-diagram-smoke-hover-pan-left.png && test -s target/kdv-storybook-window-diagram-smoke-pan-left.png && test -s target/kdv-storybook-window-diagram-smoke-hover-pan-up.png && test -s target/kdv-storybook-window-diagram-smoke-pan-up.png && test -s target/kdv-storybook-window-diagram-smoke-hover-zoom-out.png && test -s target/kdv-storybook-window-diagram-smoke-zoom-out.png && test -s target/kdv-storybook-window-diagram-smoke-hover-trackpad-help.png && test -s target/kdv-storybook-window-diagram-smoke-trackpad-help.png && test -s target/kdv-storybook-window-diagram-smoke-hover-fullscreen.png && test -s target/kdv-storybook-window-diagram-smoke-fullscreen.png

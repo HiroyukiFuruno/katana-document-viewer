@@ -27,7 +27,7 @@ KDV v0.2.0 は現時点で DoD 未達である。
 
 ## ユーザー実機指摘の台帳
 
-最新の未対応指摘は `openspec/changes/v0-2-0-markdown-viewer-kuc-integration/user-feedback-todo.md` を正本にする。
+当時の指摘と検証記録は [v0.2.0 のフィードバック台帳](../openspec/changes/archive/2026-09-28-v0-2-0-markdown-viewer-kuc-integration/user-feedback-todo.md) に保存している。現在の残作業は [Issue・リリース台帳](../openspec/issue-release-tasks.md) で追跡する。
 
 この recovery plan は設計と DoD の正本であり、実機確認で出た個別不備の消し込みは user feedback TODO 台帳で管理する。台帳に `[ ]` が残る間、v0.2.0 viewer parity は完了扱いにしない。
 

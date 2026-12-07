@@ -116,16 +116,8 @@ jobs:
       - name: Release check
         if: github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'release/v')
         run: |
-          if xvfb-run -a just storybook-release-acceptance-artifacts; then
-            :
-          else
-            acceptance_status=$?
-            # 通常検査の終了コードを保持し、追加採取の成功で失敗を消さない。
-            strace -f -e trace=%file -o "$RUNNER_TEMP/storybook-sidebar-files.trace" \
-              xvfb-run -a just storybook-window-sidebar-large-screenshot-smoke \
-              || printf '%s\n' 'sidebar diagnostic reproduction failed; see file trace'
-            exit "$acceptance_status"
-          fi
+          KDV_SIDEBAR_FILE_TRACE="$RUNNER_TEMP/storybook-sidebar-files.trace" \
+            xvfb-run -a just storybook-release-acceptance-artifacts
           mkdir -p "$RUNNER_TEMP/storybook-preview-crop-diagnostics"
           cp -a target/acceptance/preview-crop-reference/. "$RUNNER_TEMP/storybook-preview-crop-diagnostics/"
           cargo clean
