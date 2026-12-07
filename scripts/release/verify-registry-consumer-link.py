@@ -172,6 +172,18 @@ def tree_errors(tree: str, inverse: str) -> list[str]:
     return errors
 
 
+def office_conversion_marker_errors(output: str, mode: str) -> list[str]:
+    marker = "stage=office.conversion "
+    observed = output.count(marker)
+    expected = 1 if mode == "cold" else 0
+    if observed == expected:
+        return []
+    return [
+        f"fresh consumer Office conversion marker mismatch for {mode}: "
+        f"expected {expected}, observed {observed}."
+    ]
+
+
 def validate(version: str) -> list[str]:
     if VERSION_RE.fullmatch(version) is None:
         return [f"invalid published KDV version: {version}"]
@@ -208,11 +220,14 @@ def validate(version: str) -> list[str]:
             environment=environment,
         )
         for mode in ("cold", "restart"):
-            run(
+            output = run(
                 ["cargo", "run", "--manifest-path", str(manifest_path), "--locked", "--", mode],
                 cwd=consumer,
-                environment=environment,
+                environment={**environment, "DEBUG": "true"},
             )
+            errors.extend(office_conversion_marker_errors(output, mode))
+        if errors:
+            return errors
         duplicates = run(
             [
                 "cargo",
@@ -304,6 +319,11 @@ def self_test() -> None:
     )
     assert tree_errors("katana-document-viewer v0.5.6\n", "") == []
     assert tree_errors("v8 v150.0.0\n", "v8 v150.0.0\n")
+    marker = "stage=office.conversion "
+    assert office_conversion_marker_errors(marker, "cold") == []
+    assert office_conversion_marker_errors("", "restart") == []
+    assert office_conversion_marker_errors("", "cold")
+    assert office_conversion_marker_errors(marker, "restart")
 
 
 
