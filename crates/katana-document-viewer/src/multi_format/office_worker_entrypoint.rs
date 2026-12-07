@@ -1,6 +1,6 @@
 use super::OfficeDocumentFormat;
 use super::office_worker_constraints::OfficeWorkerConstraints;
-use super::office_worker_fonts::stage_deterministic_fonts;
+use super::office_worker_fonts::deterministic_font_bytes;
 use super::office_worker_protocol::{INPUT_NAME, OUTPUT_NAME, OfficeWorkerResponse};
 use super::spreadsheet_worker_entrypoint::SpreadsheetWorkerEntrypoint;
 use super::spreadsheet_worker_protocol::SPREADSHEET_MODE;
@@ -99,11 +99,11 @@ fn execute_with_constraints(
         let _read = super::debug_trace::DebugTrace::start("office.worker_input");
         std::fs::read(arguments.workspace.join(INPUT_NAME)).map_err(input_failure)?
     };
-    let font_path = {
+    let font_bytes = {
         let _fonts = super::debug_trace::DebugTrace::start("office.worker_fonts");
-        stage_deterministic_fonts(&arguments.workspace)?
+        deterministic_font_bytes()
     };
-    let result = convert_document(arguments, &input, font_path)?;
+    let result = convert_document(arguments, &input, font_bytes)?;
     validate_output_size(arguments, result.pdf.len())?;
     write_pdf(arguments, result.pdf)?;
     Ok(OfficeWorkerResponse::Completed {
@@ -123,10 +123,10 @@ fn write_pdf(arguments: &WorkerArguments, pdf: Vec<u8>) -> Result<(), (String, S
 fn convert_document(
     arguments: &WorkerArguments,
     input: &[u8],
-    font_path: PathBuf,
+    font_bytes: Vec<Vec<u8>>,
 ) -> Result<office2pdf::error::ConvertResult, (String, String)> {
     let _engine = super::debug_trace::DebugTrace::start("office.parse_layout");
-    let options = conversion_options(font_path);
+    let options = conversion_options(font_bytes);
     office2pdf::convert_bytes(input, engine_format(arguments.format), &options)
         .map_err(engine_failure)
 }
