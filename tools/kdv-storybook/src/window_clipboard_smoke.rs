@@ -241,9 +241,10 @@ pub(super) fn write_canvas_png(path: &Path, canvas: &crate::canvas::Canvas) -> s
     if let Some(parent) = path.parent()
         && !parent.as_os_str().is_empty()
     {
-        std::fs::create_dir_all(parent)?;
+        std::fs::create_dir_all(parent).map_err(|error| io_context("create-dir", parent, error))?;
     }
-    let file = std::fs::File::create(path)?;
+    let file =
+        std::fs::File::create(path).map_err(|error| io_context("create-png", path, error))?;
     let encoder = image::codecs::png::PngEncoder::new(file);
     encoder
         .write_image(
@@ -252,7 +253,21 @@ pub(super) fn write_canvas_png(path: &Path, canvas: &crate::canvas::Canvas) -> s
             canvas.height() as u32,
             image::ColorType::Rgba8.into(),
         )
-        .map_err(|error| std::io::Error::other(format!("png encode failed: {error}")))
+        .map_err(|error| match error {
+            image::ImageError::IoError(source) => io_context("encode-png", path, source),
+            error => io_context("encode-png", path, std::io::Error::other(error.to_string())),
+        })
+}
+
+fn io_context(operation: &str, path: &Path, error: std::io::Error) -> std::io::Error {
+    let kind = error.kind();
+    std::io::Error::new(
+        kind,
+        format!(
+            "stage=canvas-png operation={operation} output_path={} source={error}",
+            path.display()
+        ),
+    )
 }
 
 pub(super) fn write_canvas_png_with_current_alias(
@@ -300,7 +315,8 @@ pub(super) fn pixel_diff_count(
 
 #[cfg(test)]
 mod tests {
-    use super::current_alias_path;
+    use super::{current_alias_path, write_canvas_png};
+    use crate::canvas::Canvas;
     use std::path::Path;
 
     #[test]
@@ -309,5 +325,18 @@ mod tests {
             Path::new("target/kdv-storybook-window-diagram-smoke-current.png"),
             current_alias_path(Path::new("target/kdv-storybook-window-diagram-smoke.png"))
         );
+    }
+
+    #[test]
+    fn canvas_png_io_failure_keeps_stage_operation_and_path() {
+        let directory = tempfile::tempdir().expect("temporary directory");
+        let blocked_parent = directory.path().join("blocked-parent");
+        std::fs::write(&blocked_parent, b"file").expect("blocked parent file");
+        let output = blocked_parent.join("sidebar.png");
+        let error = write_canvas_png(&output, &Canvas::new(1, 1, 0)).expect_err("I/O must fail");
+        let message = error.to_string();
+        assert!(message.contains("stage=canvas-png"), "{message}");
+        assert!(message.contains("operation=create-dir"), "{message}");
+        assert!(message.contains("blocked-parent"), "{message}");
     }
 }
