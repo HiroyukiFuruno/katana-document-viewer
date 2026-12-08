@@ -92,7 +92,6 @@ jobs:
         run: rustup toolchain install 1.97.1 --profile minimal --component llvm-tools-preview
 
       - name: Install just
-        if: steps.docs_scope.outputs.docs_only != 'true'
         uses: taiki-e/install-action@just
 
       - name: Verify Windows process liveness check
@@ -125,7 +124,6 @@ jobs:
         run: just build-cache-script-test
 
       - name: Run subagent/Spark harness check
-        if: steps.docs_scope.outputs.docs_only != 'true'
         run: just check-subagent-harness
 
       - name: Check types
