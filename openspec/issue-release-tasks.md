@@ -13,6 +13,7 @@
 - [x] v0.5.14 の squash merge 後 Release workflow 監査失敗は公開失敗と混同しない。Issue #78へ分離し、修正 PR #79 の HEAD で監査修正を取り込み済み。Issue #78 は CLOSED。<https://github.com/HiroyukiFuruno/katana-document-viewer/issues/78>。
 - [x] 上流 office2pdf 修正 `5459b19ea1422826840e4b4cdb89b807996679ca` と KDV採用版 office2pdf 0.11.1 の封入コード（内部連番生成、`create_new`）を確認した。v0.5.14 の registry worker で DOCX/PPTX を検証し、[Issue #71 をClose](https://github.com/HiroyukiFuruno/katana-document-viewer/issues/71#issuecomment-7469494577)。v0.5.14 の squash merge tree 一致は確認済み。ローカル branch は整理済みだが、remote `release/v0.5.14` は現行確認時点で保持されているため、remote削除済みとは扱わない。
 - [ ] #65 の遅延改善、根拠付き Issue 整理、次回公開時の最新 graph 検査。現行測定では通常API DOCX新プロセス中央値3,724.4ms、永続API再起動後cache hit中央値258.3ms、office2pdf `convert_bytes` が診断総時間の約97%を占める。下流の実アプリ/配布/OS clipboard は KDV完了条件に追加しない。
+  - 2026-12-09: `e530528b` の KRR 0.4.26 / resvg 0.51 graph、macOS、代表 DOCX SHA-256 `ce8ec76f77935e63824331f783bbb73f086333c6b331dda5a6d01c1e5f69d0dc` で既存手順の5試行×3モード・計30 frameを再測定。未キャッシュ初回の中央値 1657.2 ms、範囲 1591.1–2850.5 ms。cache 空の初回中央値 1808.7 ms、再起動 cache hit 初回中央値 191.1 ms。入力・worker・lock の SHA は `tmp/v0515-release/measurement-current-inputs.json`、生データは `measurements-current.jsonl`、実行コードは `measure-frame-current.py`。別時刻・異なる負荷の旧計測との性能差は断定しない。約2秒を超える回が残るため #65 は継続。
 
 ## 現行 Issue（OPEN 6件、今回のClose 2件）
 
