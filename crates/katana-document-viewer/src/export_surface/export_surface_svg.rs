@@ -127,6 +127,10 @@ fn parse_svg_tree(svg_text: &str, root_font_size: Option<f32>) -> Option<usvg::T
     usvg::Tree::from_str(
         &compatible_svg,
         &export_surface_svg_raster::rasterizer_options(),
+        &usvg::Resolvers {
+            font: export_surface_svg_raster::font_resolver(),
+            ..usvg::Resolvers::default()
+        },
     )
     .ok()
 }

@@ -98,12 +98,16 @@ impl RasterTarget {
     }
 }
 
-pub(super) fn rasterizer_options() -> usvg::Options<'static> {
+pub(super) fn rasterizer_options() -> usvg::Options {
     usvg::Options {
-        fontdb: font_db(),
         font_family: FALLBACK_PROPORTIONAL_FONT_FAMILY.to_string(),
         ..usvg::Options::default()
     }
+}
+
+pub(super) fn font_resolver() -> &'static usvg::FontdbResolver {
+    static RESOLVER: std::sync::OnceLock<usvg::FontdbResolver> = std::sync::OnceLock::new();
+    RESOLVER.get_or_init(|| usvg::FontdbResolver::new(font_db))
 }
 
 fn font_db() -> std::sync::Arc<usvg::fontdb::Database> {

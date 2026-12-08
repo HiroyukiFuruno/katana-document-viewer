@@ -39,7 +39,7 @@ libc = "=0.2.191"
 minifb = "0.29"
 office2pdf = { package = "office2pdf", version = "=0.11.1" }
 process_control = "5.2"
-resvg = "0.50"
+resvg = "0.51"
 skarn-sandbox = "=1.0.1"
 seccompiler = "=0.5.0"
 sysinfo = { version = "=0.40.5", default-features = false, features = ["system"] }

@@ -6,7 +6,7 @@ use super::{
 };
 
 fn parse_tree(svg: &str) -> Result<usvg::Tree, usvg::Error> {
-    usvg::Tree::from_str(svg, &rasterizer_options())
+    usvg::Tree::from_str(svg, &rasterizer_options(), &usvg::Resolvers::default())
 }
 
 #[test]
@@ -15,14 +15,14 @@ fn rasterizer_options_match_katana_embedded_font_fallbacks() {
 
     assert_eq!(FALLBACK_PROPORTIONAL_FONT_FAMILY, options.font_family);
     assert!(has_font_family(
-        &options.fontdb,
+        &super::font_db(),
         FALLBACK_PROPORTIONAL_FONT_FAMILY
     ));
     assert!(has_font_family(
-        &options.fontdb,
+        &super::font_db(),
         FALLBACK_MONOSPACE_FONT_FAMILY
     ));
-    assert!(has_font_family(&options.fontdb, "Noto Emoji"));
+    assert!(has_font_family(&super::font_db(), "Noto Emoji"));
 }
 
 #[test]
