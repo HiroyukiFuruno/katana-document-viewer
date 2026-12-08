@@ -192,12 +192,21 @@ def full_push(updates):
             raise ValueError("Full validation requires a clean checkout")
         for update in updates:
             fields = update.split()
-            if len(fields) != 4 or fields[1] != head:
+            if len(fields) != 4 or ZERO.fullmatch(fields[1]):
+                raise ValueError("Full validation requires a buildable incoming tip")
+            tip = git("rev-parse", "--verify", f"{fields[1]}^{{commit}}").decode().strip()
+            if tip != head:
                 raise ValueError("Full validation requires pushing only the checked-out HEAD")
     except (ValueError, subprocess.CalledProcessError) as error:
         print(error, file=sys.stderr)
         return 1
-    return hook_full(["just", "JOBS=2", "check"])
+    result = hook_full(["just", "JOBS=2", "check"])
+    if result:
+        return result
+    if git("rev-parse", "HEAD").decode().strip() != head or git("status", "--porcelain"):
+        print("Full validation changed the checkout", file=sys.stderr)
+        return 1
+    return 0
 
 
 def branch_is_release(ref):

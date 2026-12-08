@@ -125,6 +125,17 @@ class GateTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(output, 'docs_only=true\n')
 
+    def test_full_push_rejects_unchecked_tip(self):
+        self.docs()
+        self.git('checkout','-b','docs/update')
+        self.git('commit','-m','docs')
+        tip = self.git('rev-parse','HEAD')
+        self.git('checkout','master')
+        update = f'refs/heads/docs/update {tip} refs/heads/release/v1.0.0 {self.base}\n'
+        result = self.run_gate('push','unused',input=update)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('checked-out HEAD', result.stderr)
+
     def test_existing_push_and_new_branch(self):
         self.docs()
         self.git('checkout','-b','docs/update')
