@@ -3,9 +3,11 @@ use resvg::usvg;
 
 mod export_surface_svg_preprocess;
 mod export_surface_svg_raster;
+mod export_surface_svg_width;
 
 use export_surface_svg_preprocess::preprocess_for_rasterizer;
 use export_surface_svg_raster::RasterTarget;
+use export_surface_svg_width::percentage_svg_css_max_width;
 
 pub(crate) struct SurfaceSvgImage {
     pub(crate) image: RgbaImage,
@@ -93,7 +95,13 @@ impl SurfaceSvgRasterizer {
     ) -> Option<SurfaceSvgImage> {
         let tree = parse_svg_tree(svg_text, root_font_size)?;
         let size = tree.size();
-        let target = raster_target(size, max_width, content_scale, preserve_layout_width);
+        let target = match preserve_layout_width
+            .then(|| percentage_svg_css_max_width(svg_text, max_width))
+            .flatten()
+        {
+            Some(width) => RasterTarget::new_export_percentage(size, width, content_scale),
+            None => raster_target(size, max_width, content_scale, preserve_layout_width),
+        };
         let pixmap = target.render(&tree)?;
         let image = RgbaImage::from_raw(target.width(), target.height(), pixmap.take())?;
         let (display_width, display_height) = display_extent(size, &target, preserve_layout_width);

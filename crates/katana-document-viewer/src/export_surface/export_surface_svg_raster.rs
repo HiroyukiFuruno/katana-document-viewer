@@ -32,6 +32,20 @@ impl RasterTarget {
         Self::new_with_content_scale_and_layout(size, max_width, content_scale, true)
     }
 
+    pub(super) fn new_export_percentage(size: usvg::Size, width: f32, content_scale: u32) -> Self {
+        let scale = width / size.width();
+        let effective_scale = (scale * content_scale.max(1) as f32 / 100.0)
+            .min(MAX_RASTERIZED_SVG_EDGE / size.width())
+            .min(MAX_RASTERIZED_SVG_EDGE / size.height());
+        Self {
+            display_width: width.ceil().max(1.0) as u32,
+            display_height: (size.height() * scale).ceil().max(1.0) as u32,
+            effective_scale,
+            width: (size.width() * effective_scale).ceil().max(1.0) as u32,
+            height: (size.height() * effective_scale).ceil().max(1.0) as u32,
+        }
+    }
+
     fn new_with_content_scale_and_layout(
         size: usvg::Size,
         max_width: u32,
