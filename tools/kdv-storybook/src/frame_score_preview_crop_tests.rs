@@ -283,6 +283,105 @@ fn storybook_score_visual_uses_katana_sample_diagrams_crop_reference()
 }
 
 #[test]
+fn heading_before_table_preserves_the_planned_vertical_spacing()
+-> Result<(), Box<dyn std::error::Error>> {
+    let scene = PreviewCrop::render_score_scene_for_viewport(
+        "katana/sample.md",
+        KATANA_PREVIEW_CONTENT_LOGICAL_WIDTH,
+        KATANA_PREVIEW_CONTENT_LOGICAL_HEIGHT,
+        false,
+    )?;
+    let table_y = |needle: &str| {
+        scene
+            .targets
+            .iter()
+            .find(|target| target.source.raw.text.contains(needle))
+            .map(|target| target.rect.y)
+            .ok_or_else(|| format!("table target missing: {needle}"))
+    };
+    let basic = table_y("Feature | Status | Notes")?;
+    let single = table_y("| Header |")?;
+    assert_eq!(
+        556.0,
+        single - basic,
+        "heading layout must preserve the planned spacing"
+    );
+    Ok(())
+}
+
+#[test]
+fn wrapped_heading_before_table_keeps_all_rendered_lines() -> Result<(), Box<dyn std::error::Error>>
+{
+    let dir = tempfile::tempdir()?;
+    let heading = "A long heading with several words that wraps across several lines when the viewport is narrow";
+    let measure = |filename: &str, with_table: bool| -> Result<f32, Box<dyn std::error::Error>> {
+        let path = dir.path().join(filename);
+        let contents = if with_table {
+            format!("## {heading}\n\n| Name |\n| --- |\n| Value |\n")
+        } else {
+            format!("## {heading}\n\nParagraph.\n")
+        };
+        std::fs::write(&path, contents)?;
+        let fixture = StorybookFixture {
+            label: filename.to_owned(),
+            path,
+        };
+        let scene = PreviewBuilder::default().build_with_typography_and_interaction(
+            &fixture,
+            ViewerViewport {
+                width: 240.0,
+                height: 600.0,
+            },
+            false,
+            ViewerTypographyConfig {
+                preview_font_size: PREVIEW_FONT_SIZE,
+            },
+            score_visual_interaction(),
+        )?;
+        let target = scene
+            .targets
+            .iter()
+            .find(|target| target.source.raw.text.contains(heading))
+            .ok_or("heading target missing")?;
+        if with_table {
+            let table = scene
+                .targets
+                .iter()
+                .find(|item| item.source.raw.text.contains("| Name |"))
+                .ok_or("table target missing")?;
+            assert!(
+                table.rect.y >= target.rect.y + target.rect.height,
+                "table must follow all wrapped heading lines"
+            );
+            fn find_scroll(node: &UiNode) -> Option<&UiNode> {
+                if node.kind() == katana_ui_core::render_model::UiNodeKind::ScrollArea {
+                    return Some(node);
+                }
+                node.children().iter().find_map(find_scroll)
+            }
+            let scroll = find_scroll(scene.tree.root()).ok_or("scroll area missing")?;
+            assert!(
+                scroll.props().scroll_area.content_height as f32
+                    >= table.rect.y + table.rect.height,
+                "scroll extent must include the final table"
+            );
+        }
+        Ok(target.rect.height)
+    };
+    let natural_height = measure("without-table.md", false)?;
+    let before_table_height = measure("with-table.md", true)?;
+    assert!(
+        natural_height > 50.0,
+        "fixture must produce a multiline heading"
+    );
+    assert_eq!(
+        natural_height, before_table_height,
+        "table must not clip the preceding heading"
+    );
+    Ok(())
+}
+
+#[test]
 fn storybook_heading_targets_and_hits_share_document_host_geometry()
 -> Result<(), Box<dyn std::error::Error>> {
     let scene = PreviewCrop::render_score_scene_for_viewport(

@@ -72,6 +72,9 @@ v0.5.13 の検証値は関数3,848/3,848、行31,603/31,603。各版の詳細は
 - [ ] #76 の面積差は、Grid下端の物理1画素欠落と隣接列の二重縦罫線に分解できた。KUC 0.7.10の公開crateで実測した下端2×2画素は RGB60×2・背景RGB30×2、提示後RGB45。[KUC #214](https://github.com/HiroyukiFuruno/katana-ui-core/issues/214)。縦境界を1列にし下端を復元する試作を /tmp のKUCに適用して同じKDV実文書を撮影すると、面積は5360/3504/2374で既存基準内。縦共有・露出辺の実画素回帰は倍率1・2で修正前失敗、修正後成功、既存Grid関連18件も成功。[KUC #215](https://github.com/HiroyukiFuruno/katana-ui-core/issues/215)。clip拡張は親領域の外に描くリスクがある検証用試作であり、そのまま採用しない。証跡 tmp/v0515-release/kuc-grid-both-fixed-crop.png、kuc-grid-vertical-red.log、kuc-grid-vertical-regression.log、issue76-plan-bottom.log。
 - [ ] #76 の単行表Yは653のまま。配置計画は基本表y=4771、単行表y=5323で差552、撮影画像も101→653で差552。checkerの範囲は654–660。KDV配置計画と描画のどちらかを1px動かす根拠はまだなく、独立した基準との照合と修正が必要。
 
+- [x] #76 の単行表Y差は、表直前の見出しで自然高が計画高より2 px小さく、以後の表が2箇所分前倒しになることが原因。過去版 3b4ecb13 の同一文書・固定cropを再描画すると表の開始Yは100/430/656、面積5360/3504/2374。現在は101/429/653。表直前の見出しの自然高と計画高を比較し大きい方を確保、超過分をスクロール範囲へ反映した。短い見出しでは表間隔の回帰が修正前失敗・修正後成功、長い折返しでは表重なりとスクロール範囲不足を防止。heading関連15件、参照crop2件、clippy成功。公開KUC 0.7.10では単行表Y=657（既存654–660）。証跡 tmp/v0515-release/issue76-pre29-table-crop.png、issue76-actual-node-plan.log、issue76-heading-final-scoped.log、issue76-final-crop-suite.log。
+- [ ] KUC #214 と #215 の修正版公開後に、公開crateを取り込んで正式検証する。KUC試作とKDVの位置修正を組み合わせた同一実文書では、表3種の x/y/幅/高さ/面積について既存checkerがエラー0件。試作は親clip外へ描画する懸念があり製品依存にはしない。証跡 tmp/v0515-release/issue76-final-combined-crop.png。
+
 ## 制約
 
 KDV-local DoD。関数/行 coverage 100% と既存品質・score・互換性基準を維持する。私有原本・画像は Git や公開 Issue に載せない。他 repo 編集、新 worktree、stash/autostash、master 直接編集、remote branch 削除、`--no-verify`/`--admin` は行わない。#65 の下流実機観測は証拠として保持するが、KDVの完了条件へ拡張しない。
