@@ -101,13 +101,33 @@ mod tests {
             .source_for_fixture(&fixture)
             .err()
             .ok_or("invalid UTF-8 was accepted")?;
-        for (error, operation, kind) in [
-            (missing_metadata, "metadata", std::io::ErrorKind::NotFound),
-            (missing_path, "canonicalize", std::io::ErrorKind::NotFound),
-            (unreadable, "read", std::io::ErrorKind::InvalidData),
+        let canonical_path = path.canonicalize()?;
+        for (error, operation, expected_path, kind) in [
+            (
+                missing_metadata,
+                "metadata",
+                &path,
+                std::io::ErrorKind::NotFound,
+            ),
+            (
+                missing_path,
+                "canonicalize",
+                &path,
+                std::io::ErrorKind::NotFound,
+            ),
+            (
+                unreadable,
+                "read",
+                &canonical_path,
+                std::io::ErrorKind::InvalidData,
+            ),
         ] {
             assert!(error.to_string().contains(operation));
-            assert!(error.to_string().contains(path.to_string_lossy().as_ref()));
+            assert!(
+                error
+                    .to_string()
+                    .contains(expected_path.to_string_lossy().as_ref())
+            );
             let source = error
                 .source()
                 .ok_or("missing I/O cause")?
