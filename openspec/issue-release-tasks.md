@@ -63,6 +63,8 @@ v0.5.13 の検証値は関数3,848/3,848、行31,603/31,603。各版の詳細は
 
 - [x] #76 の通常プレビューでMarkdown見出し・段落に配置計画の左位置を反映した。同一cropで本文先頭が x=16 から旧版と同じ x=28 に戻り、本文は2行、表の開始位置は y=4771。通常・余白ゼロ・exportの回帰と既存preview crop 2件が成功。[実測と残る縦位置差分](https://github.com/HiroyukiFuruno/katana-document-viewer/issues/76#issuecomment-7478410187)。
 
+- [ ] KUC 0.7.9を公開registryから取り込み実ウィンドウで表を再撮影。既存checkerの同一cropでは幅724 px、罫線面積は基本8016（期待5300–5600）、配置4520（期待3300–3700）、単行2372（期待2200–2500）。単行のYは653（期待654–660）。表の受入基準は未達。ログと画像は tmp/v0515-release/kuc079-table.log および kuc079-table-crop.png。
+
 ## 制約
 
 KDV-local DoD。関数/行 coverage 100% と既存品質・score・互換性基準を維持する。私有原本・画像は Git や公開 Issue に載せない。他 repo 編集、新 worktree、stash/autostash、master 直接編集、remote branch 削除、`--no-verify`/`--admin` は行わない。#65 の下流実機観測は証拠として保持するが、KDVの完了条件へ拡張しない。
