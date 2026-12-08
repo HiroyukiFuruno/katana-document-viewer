@@ -90,10 +90,10 @@ def changed_files(local_sha: str, remote_sha: str) -> set[str]:
     return {line for line in run(["git", "diff", "--name-only", f"{remote_sha}..{local_sha}"]).splitlines() if line}
 
 
-def commit_text(local_sha: str, remote_sha: str) -> str:
+def commit_text(local_sha: str, remote_sha: str, default: str = "master") -> str:
     if remote_sha == ZERO_SHA:
         return run(["git", "log", "--format=%B", local_sha, "--not", "--remotes=origin"])
-    return run(["git", "log", "--format=%B", f"{remote_sha}..{local_sha}"])
+    return run(["git", "log", "--format=%B", local_sha, "--not", f"refs/remotes/origin/{default}"])
 
 
 def dependency_change(files: Iterable[str]) -> bool:
@@ -266,7 +266,7 @@ def validate_update(
         return []
     files = changed_files(local_sha, remote_sha)
     errors = manifest_override_errors(files, local_sha)
-    reference_errors, number = issue_reference_errors(commit_text(local_sha, remote_sha), repository)
+    reference_errors, number = issue_reference_errors(commit_text(local_sha, remote_sha, default), repository)
     errors.extend(reference_errors)
     if number is not None:
         errors.extend(issue_evidence_errors(issue_payload(repository, number), dependency_change(files)))
@@ -367,6 +367,7 @@ def self_test() -> None:
         raise AssertionError("malformed pre-push input must be rejected")
     _self_test_validate_update(issue)
     _self_test_new_branch_range()
+    _self_test_master_merge_reference()
     _self_test_workspace_dependencies()
     _self_test_delegate_failure()
     _self_test_delegate_replays_updates()
@@ -380,7 +381,7 @@ def _self_test_validate_update(issue: dict[str, object]) -> None:
     original_overrides = manifest_override_errors
     try:
         globals()["changed_files"] = lambda _local, _remote: {"README.md"}
-        globals()["commit_text"] = lambda _local, _remote: (
+        globals()["commit_text"] = lambda _local, _remote, _default: (
             "Refs https://github.com/HiroyukiFuruno/katana-document-viewer/issues/43"
         )
         globals()["issue_payload"] = lambda _repository, _number: issue
@@ -426,7 +427,7 @@ def _self_test_validate_update(issue: dict[str, object]) -> None:
             repository="HiroyukiFuruno/katana-document-viewer",
             default="master",
         )[0]
-        globals()["commit_text"] = lambda _local, _remote: "no issue reference"
+        globals()["commit_text"] = lambda _local, _remote, _default: "no issue reference"
         assert "Open Issue URL" in validate_update(
             local_ref="refs/heads/release/v0.5.6",
             local_sha="a" * 40,
@@ -471,6 +472,36 @@ def _self_test_new_branch_range() -> None:
                 "Cargo.toml declares a path or git dependency override."
             ]
             assert manifest_override_errors({"Cargo.toml"}, base) == []
+        finally:
+            os.chdir(previous)
+
+
+def _self_test_master_merge_reference() -> None:
+    with tempfile.TemporaryDirectory() as directory:
+        previous = Path.cwd()
+        try:
+            os.chdir(directory)
+            run(["git", "init", "--initial-branch=master", "--quiet"])
+            run(["git", "config", "user.name", "KDV Self Test"])
+            run(["git", "config", "user.email", "kdv-self-test@example.invalid"])
+            run(["git", "commit", "--allow-empty", "--quiet", "-m", "base"])
+            run(["git", "switch", "--quiet", "-c", "release/test"])
+            run(["git", "commit", "--allow-empty", "--quiet", "-m", "Refs https://github.com/owner/repo/issues/87"])
+            remote_tip = run(["git", "rev-parse", "HEAD"]).strip()
+            run(["git", "switch", "--quiet", "master"])
+            run(["git", "commit", "--allow-empty", "--quiet", "-m", "Refs https://github.com/owner/repo/issues/83"])
+            master = run(["git", "rev-parse", "HEAD"]).strip()
+            run(["git", "update-ref", "refs/remotes/origin/master", master])
+            run(["git", "switch", "--quiet", "release/test"])
+            run(["git", "merge", "--quiet", "--no-edit", "master"])
+            tip = run(["git", "rev-parse", "HEAD"]).strip()
+            errors, number = issue_reference_errors(commit_text(tip, remote_tip), "owner/repo")
+            assert not errors and number == 87, "master Issue must not replace the branch Issue"
+            run(["git", "switch", "--quiet", "-c", "release/untracked", "master"])
+            run(["git", "commit", "--allow-empty", "--quiet", "-m", "no issue"])
+            untracked = run(["git", "rev-parse", "HEAD"]).strip()
+            errors, _ = issue_reference_errors(commit_text(untracked, master), "owner/repo")
+            assert errors, "master Issue must not satisfy a branch without its own Issue"
         finally:
             os.chdir(previous)
 
