@@ -93,7 +93,7 @@ def changed_files(local_sha: str, remote_sha: str) -> set[str]:
 def commit_text(local_sha: str, remote_sha: str, default: str = "master") -> str:
     if remote_sha == ZERO_SHA:
         return run(["git", "log", "--format=%B", local_sha, "--not", "--remotes=origin"])
-    return run(["git", "log", "--format=%B", local_sha, "--not", f"refs/remotes/origin/{default}"])
+    return run(["git", "log", "--format=%B", f"{remote_sha}..{local_sha}", "--not", f"refs/remotes/origin/{default}"])
 
 
 def dependency_change(files: Iterable[str]) -> bool:
@@ -493,10 +493,14 @@ def _self_test_master_merge_reference() -> None:
             master = run(["git", "rev-parse", "HEAD"]).strip()
             run(["git", "update-ref", "refs/remotes/origin/master", master])
             run(["git", "switch", "--quiet", "release/test"])
-            run(["git", "merge", "--quiet", "--no-edit", "master"])
+            run(["git", "merge", "--quiet", "--no-ff", "-m", "Refs https://github.com/owner/repo/issues/87", "master"])
             tip = run(["git", "rev-parse", "HEAD"]).strip()
             errors, number = issue_reference_errors(commit_text(tip, remote_tip), "owner/repo")
             assert not errors and number == 87, "master Issue must not replace the branch Issue"
+            run(["git", "commit", "--allow-empty", "--quiet", "-m", "no issue"])
+            later_tip = run(["git", "rev-parse", "HEAD"]).strip()
+            errors, _ = issue_reference_errors(commit_text(later_tip, tip), "owner/repo")
+            assert errors, "an earlier branch Issue must not authorize a later push"
             run(["git", "switch", "--quiet", "-c", "release/untracked", "master"])
             run(["git", "commit", "--allow-empty", "--quiet", "-m", "no issue"])
             untracked = run(["git", "rev-parse", "HEAD"]).strip()
