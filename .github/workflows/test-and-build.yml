@@ -3,8 +3,16 @@ name: CI
 on:
   push:
     branches: [master]
+    paths:
+      # All changes must reach the required scope gate; retain explicit font contract evidence.
+      - '**'
+      - 'crates/katana-document-viewer/assets/fonts/**'
   pull_request:
     branches: [master]
+    paths:
+      # All changes must reach the required scope gate; retain explicit font contract evidence.
+      - '**'
+      - 'crates/katana-document-viewer/assets/fonts/**'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}

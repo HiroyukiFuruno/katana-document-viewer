@@ -3,6 +3,10 @@ name: release-preflight
 on:
   pull_request:
     branches: [master]
+    paths:
+      # All changes must reach the required scope gate; retain explicit font contract evidence.
+      - '**'
+      - 'crates/katana-document-viewer/assets/fonts/**'
   workflow_dispatch:
     inputs:
       verify_platform:
@@ -147,7 +151,7 @@ jobs:
           xvfb-run -a just VERSION="${{ steps.version.outputs.version }}" release-check
 
       - name: Upload Storybook preview-crop diagnostics on failure
-        if: steps.docs_scope.outputs.docs_only != 'true' && (failure())
+        if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: storybook-preview-crop-diagnostics
