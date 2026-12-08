@@ -211,7 +211,18 @@ fn viewer_text_node_exposes_stable_id_for_host_hover() {
 #[test]
 fn hover_surface_preserves_natural_host_geometry_and_semantic_id()
 -> Result<(), Box<dyn std::error::Error>> {
-    let mut node = viewer_node(ViewerNodeKind::Paragraph, "Body");
+    for kind in [
+        ViewerNodeKind::Paragraph,
+        ViewerNodeKind::Heading { level: 3 },
+    ] {
+        assert_hover_origin(kind)?;
+    }
+    Ok(())
+}
+
+fn assert_hover_origin(kind: ViewerNodeKind) -> Result<(), Box<dyn std::error::Error>> {
+    let mut node = viewer_node(kind, "Body");
+    node.rect.x = 12.0;
     node.rect.width = 184.0;
     node.rect.height = 36.0;
     let interaction = ViewerInteractionConfig {
@@ -263,7 +274,38 @@ fn hover_surface_preserves_natural_host_geometry_and_semantic_id()
         normal_hit.rect, hovered_hit.rect,
         "hover must retain normal natural Text geometry"
     );
-    assert_eq!(240, hovered_hit.rect.width);
+    assert_eq!(228, hovered_hit.rect.width);
+    let mut normal_canvas = crate::canvas::Canvas::new(240, 36, 0xffffff);
+    let mut hovered_canvas = crate::canvas::Canvas::new(240, 36, 0xffffff);
+    host.render(&mut normal_canvas, &normal_node, area);
+    host.render(&mut hovered_canvas, &hovered_node, area);
+    let ink_mask = |pixel: &u32| {
+        let red = (pixel >> 16) & 255;
+        let green = (pixel >> 8) & 255;
+        let blue = pixel & 255;
+        red < 100 && green < 100 && blue < 100
+    };
+    let normal_ink: Vec<_> = normal_canvas.pixels().iter().map(ink_mask).collect();
+    let hovered_ink: Vec<_> = hovered_canvas.pixels().iter().map(ink_mask).collect();
+    assert!(normal_ink.iter().filter(|pixel| **pixel).count() > 20);
+    let missing_ink = normal_ink
+        .iter()
+        .zip(&hovered_ink)
+        .filter(|(normal, hovered)| **normal && !**hovered)
+        .count();
+    assert_eq!(
+        missing_ink,
+        0,
+        "hover must retain the original text pixels; normal={} hovered={}",
+        normal_ink.iter().filter(|pixel| **pixel).count(),
+        hovered_ink.iter().filter(|pixel| **pixel).count()
+    );
+    let missing_if_shifted = normal_ink
+        .iter()
+        .enumerate()
+        .filter(|(index, normal)| **normal && (index % 240 < 12 || !hovered_ink[index - 12]))
+        .count();
+    assert!(missing_if_shifted > 20, "test must detect a 12px shift");
     let following = UiNode::new(UiNodeKind::Text, "Following").stable_node_id("following");
     let normal_row = UiNode::new(UiNodeKind::Column, "")
         .child(normal_node)
