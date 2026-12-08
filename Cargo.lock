@@ -2835,9 +2835,9 @@ dependencies = [
 
 [[package]]
 name = "katana-render-runtime"
-version = "0.4.25"
+version = "0.4.26"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8bd205432cb0383b9da9206aed846e45872e38b9981f0264c4f70ed20bc09283"
+checksum = "040b3018f02ac8892bbee331ccda2e870bec51d933c39034fe412513b6ad6ab6"
 dependencies = [
  "anyhow",
  "base64 0.23.1",
@@ -2857,6 +2857,7 @@ dependencies = [
  "home",
  "html5ever 0.40.1",
  "icu_properties",
+ "icu_segmenter",
  "image",
  "image-webp",
  "imagesize 0.15.0",
@@ -2887,7 +2888,7 @@ dependencies = [
  "simplecss",
  "siphasher",
  "skia-safe",
- "skrifa 0.49.0",
+ "skrifa 0.50.0",
  "strict-num 0.2.0",
  "svgtypes",
  "taffy",
@@ -2915,9 +2916,9 @@ dependencies = [
 
 [[package]]
 name = "katana-render-runtime-assets"
-version = "0.4.25"
+version = "0.4.26"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f04d5f9c35a3fefd7526954d5e64a986b4ece74298b4d0e5ca37c765b61ea458"
+checksum = "cc7e5d560e16d2b9dcc26c30eebb1f6fe7f5e43ebdfaded7d84019ee43babc44"
 
 [[package]]
 name = "katana-ui-core"
@@ -4493,14 +4494,14 @@ dependencies = [
 
 [[package]]
 name = "reflink-copy"
-version = "0.1.33"
+version = "0.1.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "20d23b61573e4e96a48e3196327eedc4d50e30ba1ea1eae3f08187b44542e642"
+checksum = "667833429ba2d8b9127d5055883ca41a217bf65e23defcd552e33919919f3af6"
 dependencies = [
  "cfg-if",
  "libc",
  "rustix",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
