@@ -4,30 +4,15 @@ on:
   push:
     branches: [master]
     paths:
-      - '**.rs'
-      - 'Cargo.toml'
-      - 'Cargo.lock'
+      # All changes must reach the required scope gate; retain explicit font contract evidence.
+      - '**'
       - 'crates/katana-document-viewer/assets/fonts/**'
-      - 'Justfile'
-      - '.codex/**'
-      - '.github/workflows/**'
-      - 'README.md'
-      - 'docs/**'
-      - 'openspec/**'
-      - 'scripts/**'
   pull_request:
     branches: [master]
     paths:
-      - '**.rs'
-      - 'Cargo.toml'
-      - 'Cargo.lock'
-      - 'Justfile'
-      - '.codex/**'
-      - '.github/workflows/**'
-      - 'README.md'
-      - 'docs/**'
-      - 'openspec/**'
-      - 'scripts/**'
+      # All changes must reach the required scope gate; retain explicit font contract evidence.
+      - '**'
+      - 'crates/katana-document-viewer/assets/fonts/**'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -44,12 +29,6 @@ env:
 jobs:
   test:
     name: Test and Build
-    # WHY: master merge commits already passed PR checks; direct pushes still run the matrix.
-    if: >-
-      github.event_name != 'push' || (
-        !startsWith(github.event.head_commit.message, 'Merge pull request ') &&
-        !contains(github.event.head_commit.message, '(#')
-      )
     strategy:
       fail-fast: false
       matrix:
@@ -58,45 +37,73 @@ jobs:
     runs-on: ${{ matrix.os == 'ubuntu-latest' && 'ubuntu-24.04' || matrix.os }}
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+
+      - name: Install documentation lint
+        run: npm install --global markdownlint-cli@0.48.0
+
+      - name: Validate documentation-only scope and content
+        id: docs_scope
+        if: github.event_name == 'pull_request' || github.event_name == 'push'
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          TIP_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          HEAD_REF: ${{ github.event_name == 'pull_request' && format('refs/heads/{0}', github.head_ref) || github.ref }}
+        run: |
+          # Use the baseline policy, never policy modified by the change itself.
+          if git show "$BASE_SHA:scripts/docs_gate.py" > "$RUNNER_TEMP/docs_gate.py" 2>/dev/null; then
+            python "$RUNNER_TEMP/docs_gate.py" ci "$BASE_SHA" "$TIP_SHA" "$HEAD_REF"
+          else
+            echo "Full validation required (baseline policy unavailable)."
+          fi
+
+      - name: Test documentation gate
+        if: steps.docs_scope.outputs.docs_only != 'true'
+        run: python -m unittest discover -s scripts -p test_docs_gate.py
 
       - name: Install Rust toolchain
+        if: steps.docs_scope.outputs.docs_only != 'true'
         uses: dtolnay/rust-toolchain@3c5f7ea28cd621ae0bf5283f0e981fb97b8a7af9 # master
         with:
           toolchain: stable
           components: clippy, rustfmt, llvm-tools-preview
 
       - name: Cache Rust build outputs
+        if: steps.docs_scope.outputs.docs_only != 'true'
         uses: Swatinem/rust-cache@v2
         with:
           shared-key: ci-${{ matrix.os }}-stable-default-nobin
           cache-bin: false
 
       - name: Refresh V8 link artifact after cache restore
+        if: steps.docs_scope.outputs.docs_only != 'true'
         run: cargo clean
 
       - name: Install cargo-llvm-cov
-        if: matrix.os == 'ubuntu-latest'
+        if: steps.docs_scope.outputs.docs_only != 'true' && (matrix.os == 'ubuntu-latest')
         uses: taiki-e/install-action@ab49d3c64680143e184118bed66a46419fc15519 # v2.90.5
         with:
           tool: cargo-llvm-cov@0.9.2
 
       - name: Install coverage toolchain
-        if: matrix.os == 'ubuntu-latest'
+        if: steps.docs_scope.outputs.docs_only != 'true' && (matrix.os == 'ubuntu-latest')
         run: rustup toolchain install 1.97.1 --profile minimal --component llvm-tools-preview
 
       - name: Install just
         uses: taiki-e/install-action@just
 
       - name: Verify Windows process liveness check
-        if: matrix.os == 'windows-latest'
+        if: steps.docs_scope.outputs.docs_only != 'true' && (matrix.os == 'windows-latest')
         run: python -m unittest scripts.coverage.test_verification_state.VerificationStateTests.test_process_liveness_check_does_not_terminate_a_live_process
 
       - name: Install Graphviz (Ubuntu)
-        if: matrix.os == 'ubuntu-latest'
+        if: steps.docs_scope.outputs.docs_only != 'true' && (matrix.os == 'ubuntu-latest')
         run: .github/scripts/install-linux-render-dependencies.sh
 
       - name: Install Graphviz (macOS)
-        if: matrix.os == 'macos-latest'
+        if: steps.docs_scope.outputs.docs_only != 'true' && (matrix.os == 'macos-latest')
         run: |
           if ! command -v dot >/dev/null 2>&1; then
             brew install graphviz
@@ -106,54 +113,59 @@ jobs:
           echo "GRAPHVIZ_DOT=/opt/local/bin/dot" >> "$GITHUB_ENV"
 
       - name: Install Graphviz (Windows)
-        if: matrix.os == 'windows-latest'
+        if: steps.docs_scope.outputs.docs_only != 'true' && (matrix.os == 'windows-latest')
         shell: pwsh
         run: |
           choco install graphviz --no-progress -y
           "GRAPHVIZ_DOT=C:\Program Files\Graphviz\bin\dot.exe" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
       - name: Verify build cache capacity guard
+        if: steps.docs_scope.outputs.docs_only != 'true'
         run: just build-cache-script-test
 
       - name: Run subagent/Spark harness check
         run: just check-subagent-harness
 
       - name: Check types
+        if: steps.docs_scope.outputs.docs_only != 'true'
         run: cargo check --workspace --locked
 
       - name: Check formatting
-        if: matrix.os != 'windows-latest'
+        if: steps.docs_scope.outputs.docs_only != 'true' && (matrix.os != 'windows-latest')
         run: just fmt-check
 
       - name: Run Windows format check
-        if: matrix.os == 'windows-latest'
+        if: steps.docs_scope.outputs.docs_only != 'true' && (matrix.os == 'windows-latest')
         run: cargo fmt --all -- --check
 
       - name: Run linter
-        if: matrix.os != 'windows-latest'
+        if: steps.docs_scope.outputs.docs_only != 'true' && (matrix.os != 'windows-latest')
         run: just lint
 
       - name: Run AST linter
-        if: matrix.os != 'windows-latest'
+        if: steps.docs_scope.outputs.docs_only != 'true' && (matrix.os != 'windows-latest')
         run: just ast-lint
 
       - name: Run Windows AppContainer worker acceptance
-        if: matrix.os == 'windows-latest'
+        if: steps.docs_scope.outputs.docs_only != 'true' && (matrix.os == 'windows-latest')
         env:
           RAPPCT_DEBUG_LAUNCH: "1"
         run: cargo test -p katana-document-viewer --test multi_format_xlsx_contract windows_appcontainer_stages_an_external_worker_before_launch --locked -- --exact
 
       - name: Run workspace tests
+        if: steps.docs_scope.outputs.docs_only != 'true'
         env:
           RAPPCT_DEBUG_LAUNCH: "1"
         run: cargo test --workspace --locked --exclude kdv-storybook
 
       - name: Run Storybook tests
+        if: steps.docs_scope.outputs.docs_only != 'true'
         run: cargo test -p kdv-storybook --locked -- --test-threads=1 --skip katana_intro_text_keeps_readable_frame_band_heights --skip katana_language_link_underline_reaches_frame_pixels --skip direct_html_margin_left_fixture_reaches_frame_pixels --skip storybook_score_visual_ --skip storybook_sample_ --skip storybook_preview_crop_score_ --skip storybook_score_export_surface_excludes_overlay_controls --skip mouse_click_uses_external_scroll_for_scroll_independent_scene
 
       - name: Run isolated Storybook mouse test
+        if: steps.docs_scope.outputs.docs_only != 'true'
         run: cargo test -p kdv-storybook --locked mouse_click_uses_external_scroll_for_scroll_independent_scene -- --test-threads=1
 
       - name: Run coverage
-        if: matrix.os == 'ubuntu-latest'
+        if: steps.docs_scope.outputs.docs_only != 'true' && (matrix.os == 'ubuntu-latest')
         run: just coverage
