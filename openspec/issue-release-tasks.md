@@ -69,6 +69,9 @@ v0.5.13 の検証値は関数3,848/3,848、行31,603/31,603。各版の詳細は
 
 - [ ] KUC 0.7.10の表下端は3表ともRGB45の横線（crop内y=360/584/756）で、RGB60のみを対象とする面積検査から外れている。下端の直前・直後は背景RGB30。grid viewportと高さを1 px広げた実験では値が変わらなかった。仮に下端724 pxを全て加算しても面積は5868/3808/2374で前2表は上限超過。原因の切り分けと既存品質基準を満たす修正は未完了。実験ログ・画像 tmp/v0515-release/kuc0710-heightplus.log と kuc0710-heightplus.png。
 
+- [ ] #76 の面積差は、Grid下端の物理1画素欠落と隣接列の二重縦罫線に分解できた。KUC 0.7.10の公開crateで実測した下端2×2画素は RGB60×2・背景RGB30×2、提示後RGB45。[KUC #214](https://github.com/HiroyukiFuruno/katana-ui-core/issues/214)。縦境界を1列にし下端を復元する試作を /tmp のKUCに適用して同じKDV実文書を撮影すると、面積は5360/3504/2374で既存基準内。縦共有・露出辺の実画素回帰は倍率1・2で修正前失敗、修正後成功、既存Grid関連18件も成功。[KUC #215](https://github.com/HiroyukiFuruno/katana-ui-core/issues/215)。clip拡張は親領域の外に描くリスクがある検証用試作であり、そのまま採用しない。証跡 tmp/v0515-release/kuc-grid-both-fixed-crop.png、kuc-grid-vertical-red.log、kuc-grid-vertical-regression.log、issue76-plan-bottom.log。
+- [ ] #76 の単行表Yは653のまま。配置計画は基本表y=4771、単行表y=5323で差552、撮影画像も101→653で差552。checkerの範囲は654–660。KDV配置計画と描画のどちらかを1px動かす根拠はまだなく、独立した基準との照合と修正が必要。
+
 ## 制約
 
 KDV-local DoD。関数/行 coverage 100% と既存品質・score・互換性基準を維持する。私有原本・画像は Git や公開 Issue に載せない。他 repo 編集、新 worktree、stash/autostash、master 直接編集、remote branch 削除、`--no-verify`/`--admin` は行わない。#65 の下流実機観測は証拠として保持するが、KDVの完了条件へ拡張しない。
