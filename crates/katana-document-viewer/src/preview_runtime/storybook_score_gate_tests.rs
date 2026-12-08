@@ -1864,9 +1864,9 @@ fn assert_ci_ubuntu_contract(ci: &str) {
             "os: [macos-latest, ubuntu-latest, windows-latest]",
             "ubuntu-24.04",
             "runs-on: ${{ matrix.os == 'ubuntu-latest' && 'ubuntu-24.04' || matrix.os }}",
-            "Install cargo-llvm-cov\n        if: matrix.os == 'ubuntu-latest'",
-            "Install Graphviz (Ubuntu)\n        if: matrix.os == 'ubuntu-latest'",
-            "Run coverage\n        if: matrix.os == 'ubuntu-latest'",
+            "Install cargo-llvm-cov\n        if: steps.docs_scope.outputs.docs_only != 'true' && (matrix.os == 'ubuntu-latest')",
+            "Install Graphviz (Ubuntu)\n        if: steps.docs_scope.outputs.docs_only != 'true' && (matrix.os == 'ubuntu-latest')",
+            "Run coverage\n        if: steps.docs_scope.outputs.docs_only != 'true' && (matrix.os == 'ubuntu-latest')",
         ],
     );
     assert!(!ci.contains("runs-on: ${{ matrix.os }}"));
