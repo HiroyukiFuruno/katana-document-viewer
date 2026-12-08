@@ -104,6 +104,18 @@ fn execute_with_constraints(
         stage_fallback_font(&arguments.workspace)?
     };
     let result = convert_document(arguments, &input, font_path)?;
+    if let Some(metrics) = &result.metrics {
+        super::debug_trace::DebugTrace::event(
+            "office.engine_metrics",
+            format_args!(
+                "parse_ms={} codegen_ms={} compile_ms={} total_ms={}",
+                metrics.parse_duration.as_millis(),
+                metrics.codegen_duration.as_millis(),
+                metrics.compile_duration.as_millis(),
+                metrics.total_duration.as_millis()
+            ),
+        );
+    }
     validate_output_size(arguments, result.pdf.len())?;
     write_pdf(arguments, result.pdf)?;
     Ok(OfficeWorkerResponse::Completed {
