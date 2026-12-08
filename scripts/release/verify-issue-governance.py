@@ -93,7 +93,12 @@ def changed_files(local_sha: str, remote_sha: str) -> set[str]:
 def commit_text(local_sha: str, remote_sha: str, default: str = "master") -> str:
     if remote_sha == ZERO_SHA:
         return run(["git", "log", "--format=%B", local_sha, "--not", "--remotes=origin"])
-    return run(["git", "log", "--format=%B", f"{remote_sha}..{local_sha}", "--not", f"refs/remotes/origin/{default}"])
+    reference = f"refs/remotes/origin/{default}"
+    try:
+        run(["git", "rev-parse", "--verify", "--quiet", reference])
+    except RuntimeError:
+        run(["git", "fetch", "--no-tags", "origin", f"refs/heads/{default}:{reference}"])
+    return run(["git", "log", "--format=%B", f"{remote_sha}..{local_sha}", "--not", reference])
 
 
 def dependency_change(files: Iterable[str]) -> bool:
@@ -497,6 +502,10 @@ def _self_test_master_merge_reference() -> None:
             tip = run(["git", "rev-parse", "HEAD"]).strip()
             errors, number = issue_reference_errors(commit_text(tip, remote_tip), "owner/repo")
             assert not errors and number == 87, "master Issue must not replace the branch Issue"
+            run(["git", "remote", "add", "origin", directory])
+            run(["git", "update-ref", "-d", "refs/remotes/origin/master"])
+            errors, number = issue_reference_errors(commit_text(tip, remote_tip), "owner/repo")
+            assert not errors and number == 87, "missing default reference must be fetched"
             run(["git", "commit", "--allow-empty", "--quiet", "-m", "no issue"])
             later_tip = run(["git", "rev-parse", "HEAD"]).strip()
             errors, _ = issue_reference_errors(commit_text(later_tip, tip), "owner/repo")
