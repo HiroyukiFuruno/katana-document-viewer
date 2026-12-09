@@ -83,6 +83,7 @@ v0.5.13 の検証値は関数3,848/3,848、行31,603/31,603。各版の詳細は
 
 - [x] #76 の単行表Y差は、表直前の見出しで自然高が計画高より2 px小さく、以後の表が2箇所分前倒しになることが原因。過去版 3b4ecb13 の同一文書・固定cropを再描画すると表の開始Yは100/430/656、面積5360/3504/2374。現在は101/429/653。表直前の見出しの自然高と計画高を比較し大きい方を確保、超過分をスクロール範囲へ反映した。短い見出しでは表間隔の回帰が修正前失敗・修正後成功、長い折返しでは表重なりとスクロール範囲不足を防止。heading関連15件、参照crop2件、clippy成功。公開KUC 0.7.10では単行表Y=657（既存654–660）。証跡 tmp/v0515-release/issue76-pre29-table-crop.png、issue76-actual-node-plan.log、issue76-heading-final-scoped.log、issue76-final-crop-suite.log。
 - [ ] KUC #214 と #215 の修正版公開後に、公開crateを取り込んで正式検証する。KUC試作とKDVの位置修正を組み合わせた同一実文書では、表3種の x/y/幅/高さ/面積について既存checkerがエラー0件。試作は親clip外へ描画する懸念があり製品依存にはしない。証跡 tmp/v0515-release/issue76-final-combined-crop.png。
+  - 公開版 KUC 0.7.11 を registry から採用し、KRR 0.4.26 を維持。表の構造テスト、実画素の罫線13本、既存の位置・幅・高さ・面積条件はすべて成功。本文 crop 99/95、図 crop 95/95、全文書画像テストを含む3試験と Linux の連続描画19試験も成功。正式な release-check と公開後検証は未完。証跡: `tmp/v0515-release/kuc0711-table-{minimal,smoke,geometry,area,acceptance}.log`、`tmp/v0515-release/kuc0711-table-provenance.json`、`tmp/v0515-release/kuc0711-linux-direct.log`、`tmp/v0515-release/kuc0711-crop-scores.log`。
 
 ## 制約
 
