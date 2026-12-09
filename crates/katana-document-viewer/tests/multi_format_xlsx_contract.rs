@@ -104,6 +104,12 @@ fn worker_config() -> OfficeWorkerConfig {
 }
 
 fn external_worker_config() -> TestResult<(tempfile::TempDir, OfficeWorkerConfig)> {
+    let source = PathBuf::from(env!("CARGO_BIN_EXE_kdv-office-worker"));
+    #[cfg(unix)]
+    let directory = tempfile::tempdir_in(source.parent().ok_or_else(|| {
+        std::io::Error::other("office worker executable has no parent directory")
+    })?)?;
+    #[cfg(not(unix))]
     let directory = tempfile::tempdir()?;
     let nested = directory.path().join("external").join("release");
     std::fs::create_dir_all(&nested)?;
@@ -112,12 +118,18 @@ fn external_worker_config() -> TestResult<(tempfile::TempDir, OfficeWorkerConfig
     } else {
         "kdv-office-worker"
     });
+    // 並列 fork 時にコピー先の書込ハンドルが継承されると、Linux で起動が ETXTBSY になる。
+    #[cfg(unix)]
+    std::fs::hard_link(&source, &executable)?;
+    #[cfg(not(unix))]
     let staged_executable = nested.join(if cfg!(windows) {
         "kdv-office-worker.staged.exe"
     } else {
         "kdv-office-worker.staged"
     });
-    std::fs::copy(env!("CARGO_BIN_EXE_kdv-office-worker"), &staged_executable)?;
+    #[cfg(not(unix))]
+    std::fs::copy(&source, &staged_executable)?;
+    #[cfg(not(unix))]
     std::fs::rename(&staged_executable, &executable)?;
     Ok((directory, OfficeWorkerConfig::new(executable)))
 }
