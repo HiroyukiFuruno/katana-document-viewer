@@ -107,3 +107,5 @@ KDV-local DoD。関数/行 coverage 100% と既存品質・score・互換性基�
 - [x] Markdown の横位置を補正した [PR #82](https://github.com/HiroyukiFuruno/katana-document-viewer/pull/82) は `5ba8e037dce0007d8d28fe287986d0bab20283b0` で master へマージ。macOS・Linux・Windows の CI と preflight はすべて成功。図の実行失敗診断 [PR #89](https://github.com/HiroyukiFuruno/katana-document-viewer/pull/89) もマージ済み。
 
   - 同条件の本文2行目の面積は、KDV の1倍PNGで1583、KatanAの2倍PNGを box 縮小して1677、2倍の閾値処理後に面積を4で割ると1490.5。旧固定閾値の下限1750は、どの観測値より大きい。ただし異なるラスタ化・縮小処理を同等の合否証拠とはせず、位置・折返し・参照条件を継続調査する。証跡 `tmp/v0515-release/title-second-line-area-analysis.json`、`katana-narrow-native2x-bands.json`。
+
+  - 過去版 `3b4ecb13` の同一文書・固定 crop を現行 checker にかけると、縦位置は基準内だが、タイトル幅325（基準380–480）、本文2行目幅364（基準560–740）・面積1425（基準1750–2400）、本文の高さ13（基準14–20）で不合格。旧版へ戻すだけでは全条件を満たせない。証跡 `tmp/v0515-release/issue76-old-native-title-check.json` と `tmp/v0515-release/issue76-pre29-evidence/title-body.png`。
