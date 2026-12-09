@@ -30,8 +30,11 @@ fn katana_markdown_fixtures_reach_kuc_feature_matrix() -> Result<(), Box<dyn std
 #[test]
 fn katana_markdown_bundled_js_loads_from_an_empty_runtime_directory()
 -> Result<(), Box<dyn std::error::Error>> {
-    let directory = tempfile::tempdir()?;
-    let executable = std::env::current_exe()?;
+    let directory = tempfile::tempdir().map_err(|error| {
+        std::io::Error::other(format!("cold asset temporary directory: {error}"))
+    })?;
+    let executable = std::env::current_exe()
+        .map_err(|error| std::io::Error::other(format!("cold asset test executable: {error}")))?;
     let (first, second) = std::thread::scope(|scope| {
         let first = scope.spawn(|| run_cold_asset_matrix(&executable, directory.path()));
         let second = scope.spawn(|| run_cold_asset_matrix(&executable, directory.path()));
@@ -71,6 +74,7 @@ fn run_cold_asset_matrix(
         .env_remove("DRAWIO_JS")
         .env_remove("MATHJAX_JS")
         .output()
+        .map_err(|error| std::io::Error::other(format!("cold asset subprocess {}: {error}", executable.display())))
 }
 
 #[derive(Clone, Copy)]
