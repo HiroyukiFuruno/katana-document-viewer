@@ -40,7 +40,7 @@ fn render_math_tex(
     math_mode: KrrMathMode,
     theme: Option<RenderThemeSnapshot>,
 ) -> KrrRenderOutput {
-    let runtime_path = match super::resolve_runtime_path(RenderKind::MathJax) {
+    let runtime_path = match super::KrrRuntimePath::resolve(RenderKind::MathJax) {
         Ok(path) => path,
         Err(error) => return raw_error(source, error),
     };
