@@ -96,6 +96,7 @@ _check: release-contract-source-check fmt-check build-cache-script-test lint ast
 
 build-cache-script-test:
     python3 -m unittest discover -s scripts/maintenance/tests -p 'test_build_cache_simple.py'
+    python3 -m unittest discover -s scripts/maintenance/tests -p 'test_screenshot_failure_propagation.py'
 
 current-preview-crop-verifier-test:
     python3 -B scripts/feasibility/verify-current-preview-crop.py --self-test
@@ -185,16 +186,16 @@ storybook-window-selection-screenshot-smoke:
     old_clip=$(bash scripts/clipboard-read.sh 2>/dev/null || true); restore_clipboard() { printf "%s" "$old_clip" | bash scripts/clipboard-write.sh; }; trap restore_clipboard EXIT; {{RTK_CMD}}{{CARGO}} run --release --locked -p kdv-storybook -- --window-selection-screenshot-smoke --screenshot-output target/kdv-storybook-window-selection-smoke.png; test -s target/kdv-storybook-window-selection-smoke.png
 
 storybook-window-hover-screenshot-smoke:
-    {{RTK_CMD}}{{CARGO}} run --release --locked -p kdv-storybook -- --window-hover-screenshot-smoke --screenshot-output target/kdv-storybook-window-hover-smoke.png; test -s target/kdv-storybook-window-hover-smoke.png; test -s target/kdv-storybook-window-hover-smoke-hover.png
+    {{RTK_CMD}}{{CARGO}} run --release --locked -p kdv-storybook -- --window-hover-screenshot-smoke --screenshot-output target/kdv-storybook-window-hover-smoke.png && test -s target/kdv-storybook-window-hover-smoke.png && test -s target/kdv-storybook-window-hover-smoke-hover.png
 
 storybook-window-hover-wide-screenshot-smoke:
-    {{RTK_CMD}}{{CARGO}} run --release --locked -p kdv-storybook -- --window-hover-screenshot-smoke --width 2048 --height 1291 --screenshot-output target/kdv-storybook-window-hover-wide-smoke.png; test -s target/kdv-storybook-window-hover-wide-smoke.png; test -s target/kdv-storybook-window-hover-wide-smoke-hover.png
+    {{RTK_CMD}}{{CARGO}} run --release --locked -p kdv-storybook -- --window-hover-screenshot-smoke --width 2048 --height 1291 --screenshot-output target/kdv-storybook-window-hover-wide-smoke.png && test -s target/kdv-storybook-window-hover-wide-smoke.png && test -s target/kdv-storybook-window-hover-wide-smoke-hover.png
 
 storybook-window-footnote-screenshot-smoke:
     {{RTK_CMD}}{{CARGO}} run --release --locked -p kdv-storybook -- --window-footnote-screenshot-smoke --screenshot-output target/kdv-storybook-window-footnote-smoke.png; test -s target/kdv-storybook-window-footnote-smoke.png; test -s target/kdv-storybook-window-footnote-smoke-reference.png; test -s target/kdv-storybook-window-footnote-smoke-definition.png
 
 storybook-window-table-screenshot-smoke:
-    {{RTK_CMD}}{{CARGO}} run --release --locked -p kdv-storybook -- --window-table-screenshot-smoke --screenshot-output target/kdv-storybook-window-table-smoke.png; test -s target/kdv-storybook-window-table-smoke.png
+    {{RTK_CMD}}{{CARGO}} run --release --locked -p kdv-storybook -- --window-table-screenshot-smoke --screenshot-output target/kdv-storybook-window-table-smoke.png && test -s target/kdv-storybook-window-table-smoke.png
 
 storybook-window-code-copy-screenshot-smoke:
     old_clip=$(bash scripts/clipboard-read.sh 2>/dev/null || true); restore_clipboard() { printf "%s" "$old_clip" | bash scripts/clipboard-write.sh; }; trap restore_clipboard EXIT; {{RTK_CMD}}{{CARGO}} run --release --locked -p kdv-storybook -- --window-code-copy-screenshot-smoke --screenshot-output target/kdv-storybook-window-code-copy-smoke.png; test -s target/kdv-storybook-window-code-copy-smoke.png; test -s target/kdv-storybook-window-code-copy-smoke-hover.png; test -s target/kdv-storybook-window-code-copy-smoke-copied.png; payload=$(bash scripts/clipboard-read.sh); case "$payload" in *"fn main"*) printf "window-code-copy-screenshot-smoke: ok bytes=%s\n" "${#payload}" ;; *) printf "window-code-copy-screenshot-smoke: missing expected code payload\n" >&2; exit 1 ;; esac
