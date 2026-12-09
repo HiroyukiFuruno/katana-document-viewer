@@ -425,14 +425,23 @@ mod tests {
             host.document_node_hits(tree, area)
                 .into_iter()
                 .find(|hit| hit.node_id.as_str() == id)
-                .unwrap_or_else(|| panic!("missing hit: {id}"))
         };
         let normal_heading_hit = hit(&normal_tree, "heading");
         let hovered_heading_hit = hit(&hovered_tree, "heading");
         let normal_following_hit = hit(&normal_tree, "following");
         let hovered_following_hit = hit(&hovered_tree, "following");
-        assert_eq!(12, normal_heading_hit.rect.x);
-        assert_eq!(normal_heading_hit.rect, hovered_heading_hit.rect);
-        assert_eq!(normal_following_hit.rect.y, hovered_following_hit.rect.y);
+        assert!(normal_heading_hit.is_some());
+        assert!(hovered_heading_hit.is_some());
+        assert!(normal_following_hit.is_some());
+        assert!(hovered_following_hit.is_some());
+        assert_eq!(Some(12), normal_heading_hit.as_ref().map(|hit| hit.rect.x));
+        assert_eq!(
+            normal_heading_hit.map(|hit| hit.rect),
+            hovered_heading_hit.map(|hit| hit.rect)
+        );
+        assert_eq!(
+            normal_following_hit.map(|hit| hit.rect.y),
+            hovered_following_hit.map(|hit| hit.rect.y)
+        );
     }
 }
