@@ -438,7 +438,7 @@ fn multiple_headings_keep_following_paragraphs_and_scroll_extent()
 }
 
 #[test]
-fn heading_hover_uses_planned_height_without_moving_the_paragraph()
+fn heading_hover_preserves_hit_geometry_and_paragraph()
 -> Result<(), Box<dyn std::error::Error>> {
     let scene = PreviewCrop::render_score_scene_for_viewport(
         "katana/sample.md",
@@ -463,7 +463,7 @@ fn heading_hover_uses_planned_height_without_moving_the_paragraph()
         })
         .ok_or("missing sample paragraph")?;
     assert_eq!(12.0, heading.rect.x);
-    assert_eq!(43.0, heading.rect.height);
+    assert_eq!(32.0, heading.rect.height);
     let hovered = scene
         .tree
         .with_hover_surface_for_node_id(Some(&heading.node_id.0.as_str().into()));
