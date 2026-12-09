@@ -28,7 +28,7 @@ fn katana_markdown_fixtures_reach_kuc_feature_matrix() -> Result<(), Box<dyn std
 }
 
 #[test]
-fn katana_markdown_assets_load_from_an_empty_runtime_directory()
+fn katana_markdown_bundled_js_loads_from_an_empty_runtime_directory()
 -> Result<(), Box<dyn std::error::Error>> {
     let directory = tempfile::tempdir()?;
     let executable = std::env::current_exe()?;
