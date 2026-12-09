@@ -104,6 +104,19 @@ fn execute_with_constraints(
         stage_fallback_font(&arguments.workspace)?
     };
     let result = convert_document(arguments, &input, font_path)?;
+    trace_engine_metrics(&result);
+    validate_output_size(arguments, result.pdf.len())?;
+    write_pdf(arguments, result.pdf)?;
+    Ok(OfficeWorkerResponse::Completed {
+        warnings: result
+            .warnings
+            .into_iter()
+            .map(|warning| warning.to_string())
+            .collect(),
+    })
+}
+
+fn trace_engine_metrics(result: &office2pdf::error::ConvertResult) {
     if let Some(metrics) = &result.metrics {
         super::debug_trace::DebugTrace::event(
             "office.engine_metrics",
@@ -116,15 +129,6 @@ fn execute_with_constraints(
             ),
         );
     }
-    validate_output_size(arguments, result.pdf.len())?;
-    write_pdf(arguments, result.pdf)?;
-    Ok(OfficeWorkerResponse::Completed {
-        warnings: result
-            .warnings
-            .into_iter()
-            .map(|warning| warning.to_string())
-            .collect(),
-    })
 }
 
 fn write_pdf(arguments: &WorkerArguments, pdf: Vec<u8>) -> Result<(), (String, String)> {
