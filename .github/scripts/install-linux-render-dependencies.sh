@@ -29,3 +29,12 @@ java_executable="$(readlink -f "$(command -v java)")"
 java_home_dir="$(dirname "$(dirname "${java_executable}")")"
 test -r "${java_home_dir}/lib/server/libjvm.so"
 echo "JAVA_HOME=${java_home_dir}" >> "${GITHUB_ENV}"
+
+# KRR の初回実行を配布元の一時的なレート制限に依存させない。
+plantuml_version='1.2026.10'
+plantuml_sha256='fb9e2711a860400317106bcbeb37f57595e7d1803af3b9d7892241fa3d2bddb8'
+plantuml_jar="${RUNNER_TEMP:?RUNNER_TEMP must be set by GitHub Actions}/plantuml-${plantuml_version}.jar"
+plantuml_url="https://repo.maven.apache.org/maven2/net/sourceforge/plantuml/plantuml-lgpl/${plantuml_version}/plantuml-lgpl-${plantuml_version}.jar"
+curl --fail --location --silent --show-error --retry 3 "${plantuml_url}" --output "${plantuml_jar}"
+test "$(sha256sum "${plantuml_jar}" | cut -d ' ' -f 1)" = "${plantuml_sha256}"
+echo "KRR_PLANTUML_JAR=${plantuml_jar}" >> "${GITHUB_ENV}"
