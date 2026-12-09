@@ -6,6 +6,7 @@
 
 - [ ] #65: cold/warm/独立プロセス再起動で取得・変換・decode・raster・初回frameを計測し、KDVが所有する遅延を改善する。匿名入力の再現入口は公開済み。v0.5.14公開後も公開fixtureのDOCX cold初回frameは2.427–2.506秒で暫定約2秒目安未達のため、性能改善完了とは扱わない。Issue: <https://github.com/HiroyukiFuruno/katana-document-viewer/issues/65>。
   - 現行候補で追加採取した3回のtrace（各2変換）は、変換全体の中央値1592.5 msに対し `office2pdf::convert_bytes` の中央値が1560.5 ms、rasterが25.5 msだった。DOCXには初回ページに限定する変換オプションはない。5回の初回frame計測には2851 msの外れ値が残るため、性能目標の達成とは判定しない。証跡: `tmp/v0515-release/office-trace-trial-{1,2,3}.log`、`tmp/v0515-release/measurements-current.jsonl`、`tmp/v0515-release/measurement-current-inputs.json`。
+  - KUC 0.7.11 / KRR 0.4.26 更新後に同じ公開 DOCX を5回測定。キャッシュ無効の各試行1回目の初回frameは中央値1428.0 ms、範囲1401.8–3236.7 msだった。2秒を超える試行が残るため未完とする。証跡: `tmp/v0515-release/measurements-kuc0711.jsonl`、`tmp/v0515-release/measurement-kuc0711-inputs.json`、`tmp/v0515-release/measure-frame-kuc0711.py`。
   - 追加したDEBUG traceでライブラリの内訳を取得した別の3回（各2変換）では中央値が解析16 ms、コード生成875 ms、PDF出力76.5 ms、変換全体1920 msだった。各処理の計測区間は変換全体を網羅しないため、その差は未分類とする。証跡: `tmp/v0515-release/office-engine-trial-{1,2,3}.log`、`tmp/v0515-release/measurement-engine-inputs.json`。
   - macOS の実 worker を変換開始直後に短時間サンプリングしたところ、収集した497サンプルすべてがフォント検索コンテキストの構築中で、そのうち451サンプルがフォント探索に入っていた。これはその区間に限る観察であり、変換全体に占める比率ではない。office2pdf 0.11.1 の該当処理は既定・指定・統合検索パスをそれぞれ走査する。証跡: `tmp/v0515-release/office-worker-sample.txt`、`tmp/v0515-release/measurement-sample-inputs.json`。
 - [x] #66: host所有の保存場所、clear、内容/版/config依存の無効化、安全制約、破損/欠損/原子書込、独立process hit/miss の公開契約と回帰。v0.5.13で公開済み、Issue CLOSED。<https://github.com/HiroyukiFuruno/katana-document-viewer/issues/66>。
