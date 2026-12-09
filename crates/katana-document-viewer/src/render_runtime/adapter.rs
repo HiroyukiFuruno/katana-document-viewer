@@ -4,7 +4,7 @@ use super::types::{
 };
 use katana_render_runtime::{
     MathJaxRenderer, RenderConfig, RenderContext, RenderError, RenderInput, RenderKind,
-    RenderPolicy, RenderThemeSnapshot, Renderer, RuntimePathResolver,
+    RenderPolicy, RenderThemeSnapshot, Renderer,
 };
 
 #[derive(Default)]
@@ -40,7 +40,7 @@ fn render_math_tex(
     math_mode: KrrMathMode,
     theme: Option<RenderThemeSnapshot>,
 ) -> KrrRenderOutput {
-    let runtime_path = match RuntimePathResolver::resolve(RenderKind::MathJax, None) {
+    let runtime_path = match super::resolve_runtime_path(RenderKind::MathJax) {
         Ok(path) => path,
         Err(error) => return raw_error(source, error),
     };

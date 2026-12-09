@@ -17,7 +17,7 @@ use katana_render_runtime::markdown::{
     plantuml_renderer::{PLANTUML_JAR_CHECKSUM, PLANTUML_JAR_VERSION},
 };
 use katana_render_runtime::{
-    DrawioRenderer, MermaidRenderer, PlantUmlRenderer, RenderContext, Renderer, RuntimePathResolver,
+    DrawioRenderer, MermaidRenderer, PlantUmlRenderer, RenderContext, Renderer,
 };
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Mutex, MutexGuard};
@@ -170,7 +170,7 @@ impl DiagramRenderEngine for KrrDiagramRenderEngine {
         };
         let input =
             KrrDiagramInputFactory::create(request.kind.clone(), request.source.clone(), context);
-        match RuntimePathResolver::resolve(input.kind, None) {
+        match crate::render_runtime::resolve_runtime_path(input.kind) {
             Ok(runtime_path) => {
                 let rendered = match request.kind {
                     DiagramKind::Mermaid => {
