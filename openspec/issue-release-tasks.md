@@ -99,3 +99,5 @@ KDV-local DoD。関数/行 coverage 100% と既存品質・score・互換性基�
 今後の v0.6.0 PDF pagination は openspec/release-targets.json の延期対象で、v0.5.15 の公開対象外。
 
 - [ ] hover・表の撮影レシピが、ビルド失敗を既存PNGで隠していたため修正。古いPNGを置いた再現で修正前は3件とも誤成功、修正後は失敗を伝播。回帰試験を追加。証跡 `tmp/v0515-release/screenshot-stale-failure-test.log`。誤成功の画像評価 `heading-separate-native-*` は無効。修正済みレシピで撮り直した hover と表は `heading-rechecked-native-check.json` と `table-rechecked-native-check.json`。
+
+- [ ] 見出し hover と本文位置を両立する KUC 試作を `/tmp` で作り、KDV の本文位置、hover 実画面、表、画質 score 3 件、hover 中の後続位置、KUC 単体描画テストを確認して [KUC #223](https://github.com/HiroyukiFuruno/katana-ui-core/issues/223) に引き継いだ。未公開の path 依存は取り除き、KDV の固定高ラッパー候補も本文位置をずらすため除去。KUC 公開後に registry 版で再検証する。試作差分 `tmp/v0515-release/kuc-hover-fork-issue223.patch`、実測 `tmp/v0515-release/kuc-hover-fork-final-check.json`、本文回帰 `tmp/v0515-release/kuc-hover-fork-final-repro.log`。
