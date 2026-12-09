@@ -27,6 +27,52 @@ fn katana_markdown_fixtures_reach_kuc_feature_matrix() -> Result<(), Box<dyn std
     Ok(())
 }
 
+#[test]
+fn katana_markdown_assets_load_from_an_empty_runtime_directory()
+-> Result<(), Box<dyn std::error::Error>> {
+    let directory = tempfile::tempdir()?;
+    let executable = std::env::current_exe()?;
+    let (first, second) = std::thread::scope(|scope| {
+        let first = scope.spawn(|| run_cold_asset_matrix(&executable, directory.path()));
+        let second = scope.spawn(|| run_cold_asset_matrix(&executable, directory.path()));
+        (first.join(), second.join())
+    });
+    for result in [first, second] {
+        let output =
+            result.map_err(|_| std::io::Error::other("cold asset subprocess panicked"))??;
+        assert!(
+            output.status.success(),
+            "cold asset rendering failed: stdout={} stderr={}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert!(
+            String::from_utf8_lossy(&output.stdout).contains("1 passed; 0 failed"),
+            "cold asset subprocess did not run the expected test"
+        );
+    }
+    Ok(())
+}
+
+fn run_cold_asset_matrix(
+    executable: &std::path::Path,
+    directory: &std::path::Path,
+) -> std::io::Result<std::process::Output> {
+    std::process::Command::new(executable)
+        .args([
+            "--exact",
+            "preview_katana_markdown_matrix_tests::katana_markdown_fixtures_reach_kuc_feature_matrix",
+            "--test-threads=1",
+        ])
+        .env("TMPDIR", directory)
+        .env("TMP", directory)
+        .env("TEMP", directory)
+        .env_remove("MERMAID_JS")
+        .env_remove("DRAWIO_JS")
+        .env_remove("MATHJAX_JS")
+        .output()
+}
+
 #[derive(Clone, Copy)]
 struct MatrixCase {
     fixture: &'static str,
