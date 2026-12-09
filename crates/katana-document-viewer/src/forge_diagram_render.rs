@@ -209,6 +209,26 @@ impl KrrDiagramRenderEngine {
         rendered: Result<katana_render_runtime::RenderOutput, katana_render_runtime::RenderError>,
     ) -> Result<RenderedDiagram, String> {
         match rendered {
+            Ok(output)
+                if !output.width.is_finite()
+                    || !output.height.is_finite()
+                    || output.width <= 0.0
+                    || output.height <= 0.0 =>
+            {
+                let detail = output
+                    .diagnostics
+                    .errors
+                    .iter()
+                    .chain(output.diagnostics.warnings.iter())
+                    .cloned()
+                    .collect::<Vec<_>>()
+                    .join("; ");
+                if detail.is_empty() {
+                    Err("diagram renderer returned no SVG dimensions".to_string())
+                } else {
+                    Err(detail)
+                }
+            }
             Ok(output) => Ok(RenderedDiagram {
                 node_id: request.node_id.to_string(),
                 kind: ExportHtmlOps::diagram_kind_label(&request.kind).to_string(),

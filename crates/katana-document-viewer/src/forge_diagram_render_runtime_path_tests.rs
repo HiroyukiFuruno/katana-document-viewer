@@ -4,6 +4,41 @@ use crate::KdvThemeSnapshot;
 use katana_markdown_model::DiagramKind;
 
 #[test]
+fn diagram_render_engine_rejects_raw_code_fallback_with_runtime_warning() {
+    use katana_render_runtime::{RenderDiagnostics, RenderOutput, RendererProfile, RuntimeVersion};
+    let theme = KdvThemeSnapshot::katana_light();
+    let request = DiagramRenderRequest {
+        node_id: "node-fallback",
+        document_id: "doc-fallback",
+        kind: DiagramKind::PlantUml,
+        source: "@startuml\nAlice -> Bob\n@enduml".to_string(),
+        theme: &theme,
+    };
+    let output = RenderOutput {
+        svg: "```plantuml\n@startuml\nAlice -> Bob\n@enduml\n```".to_string(),
+        width: 0.0,
+        height: 0.0,
+        view_box: String::new(),
+        runtime: RuntimeVersion {
+            name: "plantuml".into(),
+            version: "test".into(),
+            checksum: None,
+        },
+        profile: RendererProfile {
+            id: "test".into(),
+            description: None,
+        },
+        diagnostics: RenderDiagnostics {
+            warnings: vec!["libjvm was not found".into()],
+            errors: vec![],
+        },
+        cache_fingerprint: "test".into(),
+    };
+    let result = KrrDiagramRenderEngine::rendered_diagram_from_output(request, Ok(output));
+    assert_eq!(result.err().as_deref(), Some("libjvm was not found"));
+}
+
+#[test]
 fn diagram_render_engine_mermaid_requests_pass_through_renderer_path() -> Result<(), String> {
     with_runtime_env("MERMAID_JS", Some("/tmp/does-not-exist-mermaid.js"), || {
         let engine = KrrDiagramRenderEngine;
