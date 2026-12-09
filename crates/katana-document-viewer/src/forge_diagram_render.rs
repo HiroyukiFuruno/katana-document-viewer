@@ -209,13 +209,39 @@ impl KrrDiagramRenderEngine {
         rendered: Result<katana_render_runtime::RenderOutput, katana_render_runtime::RenderError>,
     ) -> Result<RenderedDiagram, String> {
         match rendered {
-            Ok(output) => Ok(RenderedDiagram {
-                node_id: request.node_id.to_string(),
-                kind: ExportHtmlOps::diagram_kind_label(&request.kind).to_string(),
-                svg: output.svg,
-            }),
+            Ok(output) => {
+                Self::validate_render_output(&output)?;
+                Ok(RenderedDiagram {
+                    node_id: request.node_id.to_string(),
+                    kind: ExportHtmlOps::diagram_kind_label(&request.kind).to_string(),
+                    svg: output.svg,
+                })
+            }
             Err(error) => Err(krr_error_message(error)),
         }
+    }
+
+    fn validate_render_output(output: &katana_render_runtime::RenderOutput) -> Result<(), String> {
+        if output.diagnostics.errors.is_empty()
+            && output.width.is_finite()
+            && output.height.is_finite()
+            && output.width > 0.0
+            && output.height > 0.0
+        {
+            return Ok(());
+        }
+        let diagnostics = output
+            .diagnostics
+            .errors
+            .iter()
+            .chain(&output.diagnostics.warnings)
+            .cloned()
+            .collect::<Vec<_>>();
+        Err(if diagnostics.is_empty() {
+            "diagram renderer returned output without positive dimensions".to_string()
+        } else {
+            diagnostics.join("; ")
+        })
     }
 }
 
