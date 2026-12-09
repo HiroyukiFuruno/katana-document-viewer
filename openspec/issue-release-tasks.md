@@ -109,3 +109,5 @@ KDV-local DoD。関数/行 coverage 100% と既存品質・score・互換性基�
   - 同条件の本文2行目の面積は、KDV の1倍PNGで1583、KatanAの2倍PNGを box 縮小して1677、2倍の閾値処理後に面積を4で割ると1490.5。旧固定閾値の下限1750は、どの観測値より大きい。ただし異なるラスタ化・縮小処理を同等の合否証拠とはせず、位置・折返し・参照条件を継続調査する。証跡 `tmp/v0515-release/title-second-line-area-analysis.json`、`katana-narrow-native2x-bands.json`。
 
   - 過去版 `3b4ecb13` の同一文書・固定 crop を現行 checker にかけると、縦位置は基準内だが、タイトル幅325（基準380–480）、本文2行目幅364（基準560–740）・面積1425（基準1750–2400）、本文の高さ13（基準14–20）で不合格。旧版へ戻すだけでは全条件を満たせない。証跡 `tmp/v0515-release/issue76-old-native-title-check.json` と `tmp/v0515-release/issue76-pre29-evidence/title-body.png`。
+
+- [ ] #73 の Windows CI でパス表示の assertion が失敗した件は、Unix の symlink を使い正規化前後の表記が異なる入力を再現。修正前は同じ assertion で失敗、修正後は成功。Windows の実結果は CI で確認する。元の一時 ENOENT の原因とは区別し、未特定のまま追跡。証跡 `tmp/v0515-release/pr81-canonical-symlink-before.log`、`pr81-canonical-symlink-after.log`、`pr81-windows-failure.log`。
