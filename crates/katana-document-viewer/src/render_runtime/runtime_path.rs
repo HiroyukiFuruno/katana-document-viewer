@@ -5,17 +5,21 @@ use std::sync::{Mutex, MutexGuard};
 
 static RUNTIME_PATH_LOCK: Mutex<()> = Mutex::new(());
 
-pub(crate) fn resolve_runtime_path(kind: RenderKind) -> Result<PathBuf, RenderError> {
-    let Some(env_name) = runtime_asset_override(kind) else {
-        return RuntimePathResolver::resolve(kind, None);
-    };
-    if std::env::var_os(env_name).is_some() {
-        return RuntimePathResolver::resolve(kind, None);
+pub(crate) struct KrrRuntimePath;
+
+impl KrrRuntimePath {
+    pub(crate) fn resolve(kind: RenderKind) -> Result<PathBuf, RenderError> {
+        let Some(env_name) = runtime_asset_override(kind) else {
+            return RuntimePathResolver::resolve(kind, None);
+        };
+        if std::env::var_os(env_name).is_some() {
+            return RuntimePathResolver::resolve(kind, None);
+        }
+        // 複数の初回描画が同じ KRR 埋込 asset を同時に展開すると、読込中のファイルが更新される。
+        let _guard = runtime_path_guard(&RUNTIME_PATH_LOCK)?;
+        let _file_guard = runtime_file_lock(&std::env::temp_dir())?;
+        RuntimePathResolver::resolve(kind, None)
     }
-    // 複数の初回描画が同じ KRR 埋込 asset を同時に展開すると、読込中のファイルが更新される。
-    let _guard = runtime_path_guard(&RUNTIME_PATH_LOCK)?;
-    let _file_guard = runtime_file_lock(&std::env::temp_dir())?;
-    RuntimePathResolver::resolve(kind, None)
 }
 
 fn runtime_asset_override(kind: RenderKind) -> Option<&'static str> {

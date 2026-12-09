@@ -170,7 +170,7 @@ impl DiagramRenderEngine for KrrDiagramRenderEngine {
         };
         let input =
             KrrDiagramInputFactory::create(request.kind.clone(), request.source.clone(), context);
-        match crate::render_runtime::resolve_runtime_path(input.kind) {
+        match crate::render_runtime::KrrRuntimePath::resolve(input.kind) {
             Ok(runtime_path) => {
                 let rendered = match request.kind {
                     DiagramKind::Mermaid => {
