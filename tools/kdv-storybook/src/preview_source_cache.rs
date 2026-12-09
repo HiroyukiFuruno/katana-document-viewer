@@ -83,6 +83,15 @@ mod tests {
     #[test]
     fn fixture_io_reports_path_operation_and_os_cause() -> Result<(), Box<dyn std::error::Error>> {
         let dir = tempfile::tempdir()?;
+        #[cfg(unix)]
+        let path = {
+            let actual = dir.path().join("actual");
+            std::fs::create_dir(&actual)?;
+            let alias = dir.path().join("alias");
+            std::os::unix::fs::symlink(&actual, &alias)?;
+            alias.join("missing.md")
+        };
+        #[cfg(not(unix))]
         let path = dir.path().join("missing.md");
         let fixture = StorybookFixture {
             label: "missing".into(),
