@@ -34,7 +34,13 @@ echo "JAVA_HOME=${java_home_dir}" >> "${GITHUB_ENV}"
 plantuml_version='1.2026.10'
 plantuml_sha256='fb9e2711a860400317106bcbeb37f57595e7d1803af3b9d7892241fa3d2bddb8'
 plantuml_jar="${RUNNER_TEMP:?RUNNER_TEMP must be set by GitHub Actions}/plantuml-${plantuml_version}.jar"
-plantuml_url="https://repo.maven.apache.org/maven2/net/sourceforge/plantuml/plantuml-lgpl/${plantuml_version}/plantuml-lgpl-${plantuml_version}.jar"
-curl --fail --location --silent --show-error --retry 3 "${plantuml_url}" --output "${plantuml_jar}"
+plantuml_path="net/sourceforge/plantuml/plantuml-lgpl/${plantuml_version}/plantuml-lgpl-${plantuml_version}.jar"
+plantuml_url="https://maven-central.storage-download.googleapis.com/maven2/${plantuml_path}"
+plantuml_fallback_url="https://repo.maven.apache.org/maven2/${plantuml_path}"
+if ! curl --fail --location --silent --show-error --retry 3 "${plantuml_url}" --output "${plantuml_jar}"; then
+  if ! curl --fail --location --silent --show-error --retry 3 "${plantuml_fallback_url}" --output "${plantuml_jar}"; then
+    curl --fail --location --silent --show-error --retry 3 "https://repo1.maven.org/maven2/${plantuml_path}" --output "${plantuml_jar}"
+  fi
+fi
 test "$(sha256sum "${plantuml_jar}" | cut -d ' ' -f 1)" = "${plantuml_sha256}"
 echo "KRR_PLANTUML_JAR=${plantuml_jar}" >> "${GITHUB_ENV}"
