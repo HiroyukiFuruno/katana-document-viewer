@@ -438,8 +438,7 @@ fn multiple_headings_keep_following_paragraphs_and_scroll_extent()
 }
 
 #[test]
-fn heading_hover_preserves_hit_geometry_and_paragraph()
--> Result<(), Box<dyn std::error::Error>> {
+fn heading_hover_preserves_hit_geometry_and_paragraph() -> Result<(), Box<dyn std::error::Error>> {
     let scene = PreviewCrop::render_score_scene_for_viewport(
         "katana/sample.md",
         KATANA_PREVIEW_CONTENT_LOGICAL_WIDTH,
