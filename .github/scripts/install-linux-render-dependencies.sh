@@ -24,3 +24,8 @@ echo "KUC_PINNED_LINUX_EMOJI_SHA256=${emoji_font_sha256}" >> "${GITHUB_ENV:?GITH
 sudo mkdir -p /opt/local/bin
 sudo ln -sf /usr/bin/dot /opt/local/bin/dot
 echo 'GRAPHVIZ_DOT=/opt/local/bin/dot' >> "${GITHUB_ENV}"
+
+java_executable="$(readlink -f "$(command -v java)")"
+java_home_dir="$(dirname "$(dirname "${java_executable}")")"
+test -r "${java_home_dir}/lib/server/libjvm.so"
+echo "JAVA_HOME=${java_home_dir}" >> "${GITHUB_ENV}"

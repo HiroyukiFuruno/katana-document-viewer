@@ -61,6 +61,8 @@ v0.5.13 の検証値は関数3,848/3,848、行31,603/31,603。各版の詳細は
 - [ ] KRR 0.4.25採用後、KRR #132で期限を定めた図crop・全文書PNGの暫定基準を95へ戻し、現行の描画を照合する。図crop合格、全文書PNGは88/95（1280×19246、参照1280×19282）。同じgraphでsequence SVGだけ過去HTMLに差し替えると91、全15図を差し替えると88。KRRでの寸法調査は [#145](https://github.com/HiroyukiFuruno/katana-render-runtime/issues/145)。各節の見出し座標を照合し、10.2から10.3で32 px、10.4から10.5でさらに4 px上へずれると特定。診断のみでこの2図の外寸・viewBoxに観測差を加えると、同じPNG出力が100/95。詳細は [KRRへの実測引き渡し](https://github.com/HiroyukiFuruno/katana-render-runtime/issues/145#issuecomment-7470549849)。再現ログ `tmp/v0515-release/score95.log`、`tmp/v0515-release/geometry-ab.log`、Cargo.lock SHA-256 `9a3a6eba537207dd407d304a6042dd1bad4ebb94e2d7608e79c3d66172995562`。証跡: https://github.com/HiroyukiFuruno/katana-render-runtime/issues/132。
 - [ ] 現行依存graphでrelease-check、Draftレビュー、required CI、merge、公開、fresh consumer、条件成立IssueのCloseとlocal cleanupを実施する。
 
+- [x] #76 の通常プレビューでMarkdown見出し・段落に配置計画の左位置を反映した。同一cropで本文先頭が x=16 から旧版と同じ x=28 に戻り、本文は2行、表の開始位置は y=4771。通常・余白ゼロ・exportの回帰と既存preview crop 2件が成功。[実測と残る縦位置差分](https://github.com/HiroyukiFuruno/katana-document-viewer/issues/76#issuecomment-7478410187)。
+
 ## 制約
 
 KDV-local DoD。関数/行 coverage 100% と既存品質・score・互換性基準を維持する。私有原本・画像は Git や公開 Issue に載せない。他 repo 編集、新 worktree、stash/autostash、master 直接編集、remote branch 削除、`--no-verify`/`--admin` は行わない。#65 の下流実機観測は証拠として保持するが、KDVの完了条件へ拡張しない。

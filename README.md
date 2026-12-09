@@ -10,6 +10,10 @@
 </p>
 
 <p align="center">
+  <a href="https://katana-series.katana-projects.org/series/document-viewer/">Official website · kdv</a>
+</p>
+
+<p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
   <a href="https://github.com/HiroyukiFuruno/katana-document-viewer/actions/workflows/test-and-build.yml"><img src="https://github.com/HiroyukiFuruno/katana-document-viewer/actions/workflows/test-and-build.yml/badge.svg" alt="CI"></a>
   <img src="https://img.shields.io/badge/status-scaffolding-orange" alt="Status: scaffolding">

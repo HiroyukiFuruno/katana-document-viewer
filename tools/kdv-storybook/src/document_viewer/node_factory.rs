@@ -231,6 +231,7 @@ impl<'a> KucNodeFactory<'a> {
         }
         let rendered: UiNode = text.into();
         let rendered = self.html_margin_node(rendered, node);
+        let rendered = self.markdown_content_origin_node(rendered, node);
         let rendered = self.centered_link_row_node(rendered, node);
         if node.spans.iter().any(|span| !span.link_target.is_empty()) {
             return rendered
@@ -238,6 +239,21 @@ impl<'a> KucNodeFactory<'a> {
                 .stable_state_id(node.node_id.0.clone());
         }
         rendered
+    }
+
+    fn markdown_content_origin_node(&self, ui_node: UiNode, node: &ViewerNode) -> UiNode {
+        if self.export_surface
+            || !matches!(
+                node.kind,
+                ViewerNodeKind::Heading { .. } | ViewerNodeKind::Paragraph
+            )
+        {
+            return ui_node;
+        }
+        ui_node.margin(UiEdgeInsets {
+            left: UiDimension::Px(node.rect.x.round().max(0.0) as u16),
+            ..UiEdgeInsets::default()
+        })
     }
 
     fn centered_link_row_node(&self, ui_node: UiNode, node: &ViewerNode) -> UiNode {
