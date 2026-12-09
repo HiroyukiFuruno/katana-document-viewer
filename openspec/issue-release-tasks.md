@@ -57,6 +57,8 @@ v0.5.13 の検証値は関数3,848/3,848、行31,603/31,603。各版の詳細は
 
 ## v0.5.15 の作業
 
+- [x] 互換範囲内の推移依存 `unicode-segmentation` を 1.13.3 から 1.14.0 へ更新。更新後の `cargo update --dry-run` は0件。KatanA画像スコア3件、同条件文字位置1件、Office実worker文字レイアウト7件、実画面の表位置・面積・罫線検査が成功。証跡: `tmp/v0515-release/unicode114-{score,text-metrics,office,table-check,table-geometry}.log`。
+
 - [x] #65 の変換キャッシュを通常ビューアに接続し、640×480の同一DOCXで各5試行。新プロセス初回frame中央値は通常3,757.5 ms、空cache 3,931.0 ms、再起動後hit 215.5 ms。初見の性能未達を継続追跡する。[実workerのCPUサンプル](https://github.com/HiroyukiFuruno/katana-document-viewer/issues/65#issuecomment-7470659421)で変換時のフォント探索とTTF解析を確認した。証跡: file: `tmp/v0515-release/measurement-report.md`。
 - [x] #65 の変換時にCarlito 4書体をメモリから渡し、Noto Sans JPは従来の探索順を維持した。5書体をメモリ登録する案はLinuxでチェックマークの書体と位置が変わるため不採用。最終候補はLinuxの代表DOCX・PPTX・埋込フォントDOCXで従来とPDF・初頁PNGが一致し、macOSの代表DOCX変換単体は各4試行の中央値2,050 → 1,822 ms。独立PR候補のmacOS通常API（test profile、640×480、各5新規プロセス）では、ファイル読込から初回frameまでDOCX中央値1,625 ms（1,596–1,638）、PDF中央値6.84 ms。代表DOCXの5試行は約2秒以内、close後の資源は全てゼロ。公開版確認は継続する。[候補の比較と描画検証](https://github.com/HiroyukiFuruno/katana-document-viewer/issues/65#issuecomment-7476279295)。
 - [x] #70/#72 の文書単位キャンセル、子プロセス終了、別文書への非干渉をDOCX/PPTX/XLSXの実workerで確認。macOS・Linuxでの結果に加え、コミット `208c6d8a` で [Windowsの取消試験](https://github.com/HiroyukiFuruno/katana-document-viewer/actions/runs/47755212546/job/146416890808) と [別プロセスでの変換キャッシュ再利用](https://github.com/HiroyukiFuruno/katana-document-viewer/actions/runs/47755215925/job/146416902039) が各1件成功。公開・公開crateでの検証は下記リリース工程に残る。
