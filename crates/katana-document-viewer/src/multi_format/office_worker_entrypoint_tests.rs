@@ -135,10 +135,13 @@ fn constraints_output_and_engine_format_failures_are_typed() {
     assert_eq!(Format::Pptx, engine_format(OfficeDocumentFormat::Pptx));
     assert_eq!(Format::Xlsx, engine_format(OfficeDocumentFormat::Xlsx));
     let font_path = std::path::PathBuf::from("fonts");
+    #[cfg(not(target_os = "macos"))]
     assert_eq!(
         vec![font_path.clone()],
         conversion_options(font_path).font_paths
     );
+    #[cfg(target_os = "macos")]
+    assert!(conversion_options(font_path).font_paths.is_empty());
 }
 
 #[test]
