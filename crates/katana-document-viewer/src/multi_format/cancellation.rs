@@ -58,6 +58,12 @@ mod tests {
     use super::{OfficeWorkerCancellation, OfficeWorkerError};
 
     #[test]
+    fn successful_wait_remains_successful_without_cancellation() {
+        let token = OfficeWorkerCancellation::new();
+        assert_eq!(token.check_after_wait(Ok(42)), Ok(42));
+    }
+
+    #[test]
     fn cancelled_open_preserves_worker_wait_failure() {
         let token = OfficeWorkerCancellation::new();
         token.cancel();

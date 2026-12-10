@@ -43,6 +43,19 @@ mod tests {
     use super::SpreadsheetProcessOwner;
     use std::time::Duration;
 
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn owner_reports_error_for_externally_reaped_child() -> Result<(), Box<dyn std::error::Error>> {
+        let child = std::process::Command::new("/usr/bin/true").spawn()?;
+        let pid = i32::try_from(child.id())?;
+        let mut status = 0;
+        // SAFETY: pid は直前に起動した子で、status は有効な書込み先。
+        assert_eq!(unsafe { libc::waitpid(pid, &mut status, 0) }, pid);
+        let mut owner = SpreadsheetProcessOwner { child: Some(child) };
+        assert!(owner.terminate().is_err());
+        Ok(())
+    }
+
     #[test]
     fn owner_finishes_exited_and_forcibly_terminated_processes()
     -> Result<(), Box<dyn std::error::Error>> {
