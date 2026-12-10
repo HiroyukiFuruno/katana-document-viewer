@@ -1,3 +1,6 @@
+#[cfg(not(windows))]
+#[path = "office_worker_wait_cancellable.rs"]
+mod cancellable;
 #[cfg(target_os = "macos")]
 use super::office_worker_monitor::MacOsMemoryMonitor;
 #[path = "office_worker_process_command_config.rs"]
@@ -25,21 +28,23 @@ use std::process::Command;
 pub(crate) struct OfficeWorkerProcess;
 
 impl OfficeWorkerProcess {
-    #[cfg(not(windows))]
     pub(crate) fn run(
         workspace: &Path,
         format: OfficeDocumentFormat,
         config: &OfficeWorkerConfig,
+        cancellation: Option<&super::OfficeWorkerCancellation>,
     ) -> Result<Option<i64>, OfficeWorkerError> {
-        Self::run_mode(workspace, format_argument(format), config)
+        if let Some(token) = cancellation {
+            token.check()?;
+        }
+        Self::run_mode(workspace, format_argument(format), config, cancellation)
     }
 
-    #[cfg(not(windows))]
     pub(crate) fn run_pdf_raster(
         workspace: &Path,
         config: &OfficeWorkerConfig,
     ) -> Result<Option<i64>, OfficeWorkerError> {
-        Self::run_mode(workspace, "pdf-raster", config)
+        Self::run_mode(workspace, "pdf-raster", config, None)
     }
 
     #[cfg(not(windows))]
@@ -47,6 +52,7 @@ impl OfficeWorkerProcess {
         workspace: &Path,
         format_argument: &str,
         config: &OfficeWorkerConfig,
+        cancellation: Option<&super::OfficeWorkerCancellation>,
     ) -> Result<Option<i64>, OfficeWorkerError> {
         let mut command = configured_command(workspace, format_argument, config);
         #[cfg(coverage)]
@@ -59,37 +65,33 @@ impl OfficeWorkerProcess {
             let _spawn = super::debug_trace::DebugTrace::start("office.worker_spawn");
             spawn_worker(&mut command, config)?
         };
-        #[cfg(target_os = "macos")]
-        let memory_monitor = start_memory_monitor(&mut child, config)?;
-        let result = wait_for_worker(&mut child, config);
-        #[cfg(target_os = "macos")]
-        let memory_monitor_result = finish_memory_monitor(memory_monitor, config.max_memory_bytes);
-        let result = result?;
-        #[cfg(target_os = "macos")]
-        memory_monitor_result?;
+        let result = wait_with_monitor(&mut child, config, cancellation)?;
         #[cfg(coverage)]
         if let Some(profile) = coverage_profile {
             let _ = profile.collect();
         }
         Ok(result)
     }
+}
 
-    #[cfg(windows)]
-    pub(crate) fn run(
-        workspace: &Path,
-        format: OfficeDocumentFormat,
-        config: &OfficeWorkerConfig,
-    ) -> Result<Option<i64>, OfficeWorkerError> {
-        windows::OfficeWorkerWindowsProcess::run(workspace, format, config)
-    }
-
-    #[cfg(windows)]
-    pub(crate) fn run_pdf_raster(
-        workspace: &Path,
-        config: &OfficeWorkerConfig,
-    ) -> Result<Option<i64>, OfficeWorkerError> {
-        windows::OfficeWorkerWindowsProcess::run_pdf_raster(workspace, config)
-    }
+#[cfg(not(windows))]
+fn wait_with_monitor(
+    child: &mut std::process::Child,
+    config: &OfficeWorkerConfig,
+    cancellation: Option<&super::OfficeWorkerCancellation>,
+) -> Result<Option<i64>, OfficeWorkerError> {
+    #[cfg(target_os = "macos")]
+    let memory_monitor = start_memory_monitor(child, config)?;
+    let result = match cancellation {
+        Some(token) => cancellable::wait(child, config, token),
+        None => wait_for_worker(child, config),
+    };
+    #[cfg(target_os = "macos")]
+    let memory_monitor_result = finish_memory_monitor(memory_monitor, config.max_memory_bytes);
+    let status = result?;
+    #[cfg(target_os = "macos")]
+    memory_monitor_result?;
+    Ok(status)
 }
 
 #[cfg(target_os = "macos")]

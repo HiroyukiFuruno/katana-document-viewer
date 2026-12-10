@@ -15,10 +15,11 @@ impl SpreadsheetProcessOwner {
             .map(i64::from)
     }
 
-    pub(crate) fn terminate(&mut self) {
+    pub(crate) fn terminate(&mut self) -> Result<(), String> {
         if let Some(child) = self.child.as_mut() {
-            let _ = child.kill();
+            child.kill().map_err(|error| error.to_string())?;
         }
+        Ok(())
     }
 
     pub(crate) fn finish(&mut self, timeout: Duration) {
@@ -30,7 +31,7 @@ impl SpreadsheetProcessOwner {
             }
             std::thread::sleep(Duration::from_millis(10));
         }
-        self.terminate();
+        let _ = self.terminate();
         if let Some(mut child) = self.child.take() {
             let _ = child.wait();
         }
@@ -69,8 +70,13 @@ impl SpreadsheetProcessOwner {
         None
     }
 
-    pub(crate) fn terminate(&mut self) {
-        self.child = None;
+    pub(crate) fn terminate(&mut self) -> Result<(), String> {
+        if let Some(mut child) = self.child.take() {
+            // jobを閉じてからprocess handleで終了を待ち、workspaceの削除と競合させない。
+            drop(child.job_guard.take());
+            child.wait(None).map_err(|error| error.to_string())?;
+        }
+        Ok(())
     }
 
     pub(crate) fn finish(&mut self, timeout: Duration) {

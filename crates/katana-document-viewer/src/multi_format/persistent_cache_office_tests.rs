@@ -72,7 +72,7 @@ fn cached_conversion_exceeding_output_limit_is_rejected() -> Result<(), Box<dyn 
     cache.save(&key, &bytes)?;
 
     assert!(matches!(
-        super::ConversionArtifact::output(&cache, &key, &source, &config),
+        super::ConversionArtifact::output(&cache, &key, &source, &config, None),
         Err(PersistentCacheError::Capacity)
     ));
     Ok(())
@@ -87,7 +87,7 @@ fn malformed_cached_conversion_is_reported_as_corrupt() -> Result<(), Box<dyn st
     cache.save(&key, b"not-json")?;
 
     assert!(matches!(
-        super::ConversionArtifact::output(&cache, &key, &source, &config),
+        super::ConversionArtifact::output(&cache, &key, &source, &config, None),
         Err(PersistentCacheError::Corrupt)
     ));
     Ok(())
@@ -160,7 +160,7 @@ fn validated_conversion_is_persisted_and_cache_hits_do_not_write_again() -> Test
     )?;
     assert!(!session.conversion_cache_hit());
     let stored = cache.load(&key)?.ok_or("validated conversion absent")?;
-    let (output, hit) = ConversionArtifact::output(&cache, &key, &source, &config)?;
+    let (output, hit) = ConversionArtifact::output(&cache, &key, &source, &config, None)?;
     let session = PersistentOfficeViewerSession::validated_session(
         source,
         config,

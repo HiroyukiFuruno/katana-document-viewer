@@ -46,15 +46,19 @@ impl PagedDocumentSession {
         worker: OfficeWorkerConfig,
         viewport: DocumentViewport,
     ) -> Result<Self, DocumentSessionError> {
-        let format = ViewerDocumentFormat::from(source.format);
         let session = OfficeStaticViewerSession::open(source, worker)?;
-        let metadata = office_metadata(&session, format);
-        Ok(Self::new(
-            PagedEngine::Office(Box::new(session)),
-            metadata,
-            viewport,
-        ))
+        Ok(Self::from_office_session(session, viewport))
     }
+
+    pub(super) fn from_office_session(
+        session: OfficeStaticViewerSession,
+        viewport: DocumentViewport,
+    ) -> Self {
+        let format = ViewerDocumentFormat::from(session.artifact().format);
+        let metadata = office_metadata(&session, format);
+        Self::new(PagedEngine::Office(Box::new(session)), metadata, viewport)
+    }
+
     fn new(
         engine: PagedEngine,
         metadata: super::document_session_paged_metadata::PagedDocumentMetadata,

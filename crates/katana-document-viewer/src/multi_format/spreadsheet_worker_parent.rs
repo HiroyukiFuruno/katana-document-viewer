@@ -35,15 +35,24 @@ impl SpreadsheetViewerSession {
         source: OfficeDocumentSource,
         config: OfficeWorkerConfig,
     ) -> Result<Self, OfficeWorkerError> {
+        Self::open_cancellable(source, config, None)
+    }
+
+    pub(super) fn open_cancellable(
+        source: OfficeDocumentSource,
+        config: OfficeWorkerConfig,
+        cancellation: Option<&super::OfficeWorkerCancellation>,
+    ) -> Result<Self, OfficeWorkerError> {
         if source.format != OfficeDocumentFormat::Xlsx {
             return Err(OfficeWorkerError::UnsupportedFormat(source.format));
         }
-        Self::open_xlsx(source, config)
+        Self::open_xlsx(source, config, cancellation)
     }
 
     fn open_xlsx(
         source: OfficeDocumentSource,
         config: OfficeWorkerConfig,
+        cancellation: Option<&super::OfficeWorkerCancellation>,
     ) -> Result<Self, OfficeWorkerError> {
         let trace_session =
             super::office_worker_parent::trace::start_trace_session(&source.identity);
@@ -51,10 +60,10 @@ impl SpreadsheetViewerSession {
         let _open = super::debug_trace::DebugTrace::start("spreadsheet.session_open");
         let (_, preflight_diagnostics) =
             OfficePackagePreflight::inspect_with_diagnostics(&source, config.preflight_limits)?;
-        let mut worker = SpreadsheetWorkerProcess::spawn(&source, &config)?;
+        let mut worker = SpreadsheetWorkerProcess::spawn(&source, &config, cancellation)?;
         let opened_sheets = {
             let _engine = super::debug_trace::DebugTrace::start("spreadsheet.engine_open");
-            opened_sheets(worker.receive()?)?
+            opened_sheets(worker.receive_during_open(cancellation)?)?
         };
         let materialized_cell_limit = config.spreadsheet_limits.max_materialized_cells;
         let (sheets, filters) = split_opened_sheets(opened_sheets);

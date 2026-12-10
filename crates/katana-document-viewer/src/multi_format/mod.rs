@@ -102,6 +102,7 @@ pub use artifact::{
     OfficeStaticDocumentArtifact, OfficeStaticItemArtifact, PdfDocumentArtifact, PdfPageArtifact,
     PdfPageRenderRequest, PdfPageRotation, PdfRenderedPage, PdfResourceLimitKind, PdfViewerLimits,
 };
+pub use cancellation::OfficeWorkerCancellation;
 pub use capability::{
     ViewerCapabilities, ViewerFeature, ViewerFeatureStatus, ViewerQualityProfile,
     ViewerQualityProfileKind,
@@ -123,6 +124,7 @@ pub use office_preflight::{
 pub use office_static_adapter::OfficeStaticViewerSession;
 pub use office_worker_entrypoint::OfficeWorkerEntrypoint;
 pub use office_worker_parent::{OfficeWorkerConfig, OfficeWorkerError};
+mod cancellation;
 pub use pdf_adapter::PdfViewerSession;
 pub use pdf_error::PdfViewerError;
 pub use persistent_cache::{
