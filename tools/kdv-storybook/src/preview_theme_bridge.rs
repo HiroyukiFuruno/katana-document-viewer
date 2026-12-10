@@ -3,7 +3,7 @@ use katana_ui_core::raster_host::{UiTreeDocumentTypography, UiTreeTextRoleBaseli
 use katana_ui_core::text_raster::{PlatformTextFaceSelection, PlatformTextRasterConfig};
 use katana_ui_core::theme::{ColorToken, Rgba, ThemeId, ThemeSnapshot};
 use katana_ui_core_storybook::UiTreeSurfaceHost;
-#[cfg(target_os = "windows")]
+#[cfg(any(target_os = "windows", target_os = "linux"))]
 use std::path::PathBuf;
 
 const KATANA_HEADING_1_SIZE_RATIO: f32 = 1.5;
@@ -110,8 +110,7 @@ impl KucThemeBridge {
     fn katana_text_raster_config() -> PlatformTextRasterConfig {
         let default = PlatformTextRasterConfig::default();
 
-        // KUCの既定候補はmacOS/Linuxのcanonical artifactと一致する。WindowsだけはSegoe UIを
-        // 選ぶため、KatanAのYu Gothic/Meiryo優先順へ明示的に合わせる。
+        // KUCの既定候補と異なるOSでは、KatanAのフォント優先順を使う。
         #[cfg(target_os = "windows")]
         {
             return PlatformTextRasterConfig {
@@ -121,7 +120,25 @@ impl KucThemeBridge {
             };
         }
 
-        #[cfg(not(target_os = "windows"))]
+        #[cfg(target_os = "linux")]
+        {
+            return PlatformTextRasterConfig {
+                proportional_candidates: Self::font_paths(&[
+                    "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
+                    "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+                    "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",
+                    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+                ]),
+                monospace_candidates: Self::font_paths(&[
+                    "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
+                    "/usr/share/fonts/truetype/ubuntu/UbuntuMono-R.ttf",
+                    "/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf",
+                ]),
+                ..default
+            };
+        }
+
+        #[cfg(not(any(target_os = "windows", target_os = "linux")))]
         default
     }
 
@@ -140,7 +157,7 @@ impl KucThemeBridge {
         Self::font_paths(&["C:/Windows/Fonts/consola.ttf", "C:/Windows/Fonts/cour.ttf"])
     }
 
-    #[cfg(target_os = "windows")]
+    #[cfg(any(target_os = "windows", target_os = "linux"))]
     fn font_paths(paths: &[&str]) -> Vec<PathBuf> {
         paths.iter().map(PathBuf::from).collect()
     }
@@ -282,7 +299,7 @@ mod tests {
     use super::KucThemeBridge;
     use katana_document_viewer::KdvThemeSnapshot;
     use katana_ui_core::text_raster::PlatformTextFaceSelection;
-    #[cfg(not(target_os = "windows"))]
+    #[cfg(not(any(target_os = "windows", target_os = "linux")))]
     use katana_ui_core::text_raster::PlatformTextRasterConfig;
 
     #[test]
@@ -376,6 +393,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(not(target_os = "linux"))]
     fn bridge_uses_katana_windows_font_priority_without_overriding_canonical_profiles() {
         let config = KucThemeBridge::katana_text_raster_config();
 
@@ -387,8 +405,41 @@ mod tests {
                 .first()
                 .and_then(|path| path.to_str())
         );
-        #[cfg(not(target_os = "windows"))]
+        #[cfg(not(any(target_os = "windows", target_os = "linux")))]
         assert_eq!(PlatformTextRasterConfig::default(), config);
+    }
+
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn bridge_uses_katana_linux_font_priority() {
+        let config = KucThemeBridge::katana_text_raster_config();
+        let proportional: Vec<_> = config
+            .proportional_candidates
+            .iter()
+            .map(|path| path.to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(
+            proportional,
+            [
+                "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
+                "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+                "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",
+                "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+            ]
+        );
+        let monospace: Vec<_> = config
+            .monospace_candidates
+            .iter()
+            .map(|path| path.to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(
+            monospace,
+            [
+                "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
+                "/usr/share/fonts/truetype/ubuntu/UbuntuMono-R.ttf",
+                "/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf",
+            ]
+        );
     }
 
     #[test]
