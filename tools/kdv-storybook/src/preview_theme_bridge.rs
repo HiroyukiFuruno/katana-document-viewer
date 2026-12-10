@@ -113,16 +113,16 @@ impl KucThemeBridge {
         // KUCの既定候補と異なるOSでは、KatanAのフォント優先順を使う。
         #[cfg(target_os = "windows")]
         {
-            return PlatformTextRasterConfig {
+            PlatformTextRasterConfig {
                 proportional_candidates: Self::katana_windows_proportional_font_candidates(),
                 monospace_candidates: Self::katana_windows_monospace_font_candidates(),
                 ..default
-            };
+            }
         }
 
         #[cfg(target_os = "linux")]
         {
-            return PlatformTextRasterConfig {
+            PlatformTextRasterConfig {
                 proportional_candidates: Self::font_paths(&[
                     "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
                     "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
@@ -135,7 +135,7 @@ impl KucThemeBridge {
                     "/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf",
                 ]),
                 ..default
-            };
+            }
         }
 
         #[cfg(not(any(target_os = "windows", target_os = "linux")))]
