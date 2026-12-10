@@ -89,7 +89,7 @@ fn parent_monitor_reports_worker_memory_limit() {
         config.timeout = Duration::from_secs(2);
         config.max_memory_bytes = 0;
         assert_eq!(
-            OfficeWorkerProcess::run(workspace.path(), OfficeDocumentFormat::Docx, &config),
+            OfficeWorkerProcess::run(workspace.path(), OfficeDocumentFormat::Docx, &config, None),
             Err(OfficeWorkerError::WorkerMemoryLimitExceeded { limit: 0 })
         );
     }

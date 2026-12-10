@@ -44,7 +44,11 @@ impl SpreadsheetWorkerProcess {
     pub(crate) fn spawn(
         source: &OfficeDocumentSource,
         config: &OfficeWorkerConfig,
+        cancellation: Option<&crate::OfficeWorkerCancellation>,
     ) -> Result<Self, OfficeWorkerError> {
+        if let Some(token) = cancellation {
+            token.check()?;
+        }
         let _spawn = super::debug_trace::DebugTrace::start("spreadsheet.spawn");
         let (workspace, spawned) = prepare_worker_process(source, config)?;
         Self::from_spawned(workspace, spawned, config)
@@ -90,15 +94,7 @@ impl SpreadsheetWorkerProcess {
     }
 
     pub(crate) fn receive(&mut self) -> Result<SpreadsheetWorkerResponse, OfficeWorkerError> {
-        match self.responses.recv_timeout(self.timeout) {
-            Ok(Ok(response)) => Self::response_or_error(response),
-            Ok(Err(message)) => Err(OfficeWorkerError::protocol(message)),
-            Err(RecvTimeoutError::Timeout) => {
-                self.owner.terminate();
-                Err(OfficeWorkerError::WorkerTimedOut)
-            }
-            Err(RecvTimeoutError::Disconnected) => Err(self.disconnected_error()),
-        }
+        self.receive_during_open(None)
     }
 
     fn response_or_error(
@@ -188,3 +184,6 @@ impl Drop for SpreadsheetWorkerProcess {
 #[cfg(test)]
 #[path = "spreadsheet_worker_process_tests.rs"]
 mod tests;
+
+#[path = "spreadsheet_worker_receive.rs"]
+mod receive;

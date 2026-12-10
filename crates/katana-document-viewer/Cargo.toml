@@ -61,6 +61,7 @@ windows-sys = { version = "0.101", features = ["Win32_Storage_FileSystem"] }
 rappct = { workspace = true }
 
 [dev-dependencies]
+sysinfo = { workspace = true }
 pdf-extract = "0.12.1"
 rappct = { workspace = true }
 toml = { workspace = true }

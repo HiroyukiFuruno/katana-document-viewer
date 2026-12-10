@@ -28,12 +28,20 @@ impl DocumentSession {
         let identity = source.identity().clone();
         let mime = source.mime().to_owned();
         let runtime = open_runtime(source, &config)?;
+        Ok(Self::from_runtime(identity, mime, runtime))
+    }
+
+    fn from_runtime(
+        identity: super::ViewerSourceIdentity,
+        mime: String,
+        runtime: DocumentSessionRuntime,
+    ) -> Self {
         let info = session_info(identity, mime, &runtime);
-        Ok(Self {
+        Self {
             runtime: Some(runtime),
             info,
             resource_lease: Some(super::resource_metrics::DocumentSessionLease::acquire()),
-        })
+        }
     }
 
     pub fn apply(
@@ -147,3 +155,6 @@ mod support;
 #[cfg(test)]
 #[path = "document_session_tests.rs"]
 mod tests;
+
+#[path = "document_session_office.rs"]
+mod office;

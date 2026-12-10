@@ -31,6 +31,13 @@ impl OfficeStaticViewerSession {
         source: OfficeDocumentSource,
         config: OfficeWorkerConfig,
     ) -> Result<Self, OfficeWorkerError> {
+        Self::open_with_cancellation(source, config, None)
+    }
+    pub(super) fn open_with_cancellation(
+        source: OfficeDocumentSource,
+        config: OfficeWorkerConfig,
+        cancellation: Option<&super::OfficeWorkerCancellation>,
+    ) -> Result<Self, OfficeWorkerError> {
         let trace_session =
             super::office_worker_parent::trace::start_trace_session(&source.identity);
         let _trace_scope = trace_session.map(super::debug_trace::DebugTrace::session);
@@ -38,7 +45,7 @@ impl OfficeStaticViewerSession {
         let conversion_key =
             super::office_conversion_key::OfficeConversionKey::new(&source, &config);
         static_profile(source.format)?;
-        let output = OfficeWorkerRunner::convert(&source, &config)?;
+        let output = OfficeWorkerRunner::convert(&source, &config, cancellation)?;
         Self::from_output(source, config, output, conversion_key, trace_session)
     }
 
@@ -90,15 +97,19 @@ impl OfficeStaticViewerSession {
     ) -> Result<PdfRenderedPage, PdfViewerError> {
         let _trace_scope = self.trace_scope();
         let _render = super::debug_trace::DebugTrace::start("office.raster");
+        self.trace_frame(request.page_index);
+        self.pdf.render_page(request)
+    }
+
+    fn trace_frame(&self, page_index: usize) {
         super::debug_trace::DebugTrace::event(
             "office.frame_artifact",
             format_args!(
                 "page_index={} content_bytes={}",
-                request.page_index,
+                page_index,
                 self.conversion_key.content_bytes()
             ),
         );
-        self.pdf.render_page(request)
     }
 
     pub(super) fn trace_scope(&self) -> Option<super::debug_trace::TraceCorrelationGuard> {
@@ -116,14 +127,7 @@ impl OfficeStaticViewerSession {
     ) -> Result<PdfRenderedPage, OfficeWorkerError> {
         let _trace_scope = self.trace_scope();
         let _render = super::debug_trace::DebugTrace::start("office.raster");
-        super::debug_trace::DebugTrace::event(
-            "office.frame_artifact",
-            format_args!(
-                "page_index={} content_bytes={}",
-                request.page_index,
-                self.conversion_key.content_bytes()
-            ),
-        );
+        self.trace_frame(request.page_index);
         self.pdf
             .render_page_with_worker(request, &self.worker_config)
     }

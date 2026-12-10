@@ -1,4 +1,4 @@
-use super::{OfficeDocumentFormat, OfficeWorkerConfig, OfficeWorkerError};
+use super::{OfficeWorkerConfig, OfficeWorkerError};
 use crate::multi_format::office_worker_protocol::INPUT_NAME;
 use crate::multi_format::windows_command_line::WindowsCommandLine;
 use crate::multi_format::windows_worker_executable::stage_windows_worker;
@@ -9,28 +9,12 @@ use rappct::acl::{AccessMask, ResourcePath, grant_to_package};
 use rappct::{AppContainerProfile, SecurityCapabilitiesBuilder};
 use std::path::Path;
 
-pub(super) struct OfficeWorkerWindowsProcess;
-
-impl OfficeWorkerWindowsProcess {
-    pub(super) fn run(
-        workspace: &Path,
-        format: OfficeDocumentFormat,
-        config: &OfficeWorkerConfig,
-    ) -> Result<Option<i64>, OfficeWorkerError> {
-        Self::run_mode(workspace, super::format_argument(format), config)
-    }
-
-    pub(super) fn run_pdf_raster(
-        workspace: &Path,
-        config: &OfficeWorkerConfig,
-    ) -> Result<Option<i64>, OfficeWorkerError> {
-        Self::run_mode(workspace, "pdf-raster", config)
-    }
-
-    fn run_mode(
+impl super::OfficeWorkerProcess {
+    pub(super) fn run_mode(
         workspace: &Path,
         format_argument: &str,
         config: &OfficeWorkerConfig,
+        token: Option<&crate::multi_format::OfficeWorkerCancellation>,
     ) -> Result<Option<i64>, OfficeWorkerError> {
         let staged_executable = stage_windows_worker(workspace, config)?;
         let capabilities = windows_capabilities(workspace, &staged_executable, config)?;
@@ -40,11 +24,40 @@ impl OfficeWorkerWindowsProcess {
             rappct::launch::launch_in_container_with_io(&capabilities, &options)
         }
         .map_err(|error| launch_error(config, &staged_executable, error))?;
-        child
-            .wait(Some(config.timeout))
-            .map(|status| Some(i64::from(status)))
-            .map_err(|error| map_wait_error(config, error))
+        let status = match token {
+            Some(token) => wait_with_cancellation(child, config, token)?,
+            None => child
+                .wait(Some(config.timeout))
+                .map_err(|error| map_wait_error(config, error))?,
+        };
+        Ok(Some(i64::from(status)))
     }
+}
+
+fn wait_with_cancellation(
+    mut child: rappct::LaunchedIo,
+    config: &OfficeWorkerConfig,
+    token: &crate::multi_format::OfficeWorkerCancellation,
+) -> Result<u32, OfficeWorkerError> {
+    // 取消時はこのworkerのjobだけを閉じ、process handleで終了を回収する。
+    let job = child.job_guard.take();
+    std::thread::scope(|scope| {
+        let (done, completed) = std::sync::mpsc::channel::<()>();
+        scope.spawn(move || {
+            while !token.is_cancelled() {
+                if completed
+                    .recv_timeout(crate::multi_format::OfficeWorkerCancellation::POLL_INTERVAL)
+                    != Err(std::sync::mpsc::RecvTimeoutError::Timeout)
+                {
+                    break;
+                }
+            }
+            drop(job);
+        });
+        let status = child.wait(Some(config.timeout));
+        drop(done);
+        token.check_after_wait(status.map_err(|error| map_wait_error(config, error)))
+    })
 }
 
 fn windows_capabilities(
@@ -161,13 +174,5 @@ fn map_wait_error(config: &OfficeWorkerConfig, error: rappct::AcError) -> Office
 }
 
 #[cfg(test)]
-mod tests {
-    use super::worker_stdio_config;
-    use rappct::StdioConfig;
-
-    #[test]
-    fn debug_worker_stdio_is_inherited() {
-        assert!(matches!(worker_stdio_config(true), StdioConfig::Inherit));
-        assert!(matches!(worker_stdio_config(false), StdioConfig::Null));
-    }
-}
+#[path = "office_worker_process_windows_tests.rs"]
+mod tests;
