@@ -34,11 +34,37 @@ impl OfficeWorkerCancellation {
         }
         Ok(())
     }
+
+    #[cfg(any(windows, test))]
+    pub(super) fn check_after_wait<T>(
+        &self,
+        result: Result<T, OfficeWorkerError>,
+    ) -> Result<T, OfficeWorkerError> {
+        let value = result?;
+        self.check()?;
+        Ok(value)
+    }
 }
 
 impl OfficeWorkerError {
     #[must_use]
     pub fn is_open_cancelled(&self) -> bool {
         matches!(self, Self::EngineFailure { stage, .. } if stage == "open_cancelled")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{OfficeWorkerCancellation, OfficeWorkerError};
+
+    #[test]
+    fn cancelled_open_preserves_worker_wait_failure() {
+        let token = OfficeWorkerCancellation::new();
+        token.cancel();
+        assert_eq!(
+            token.check_after_wait::<u32>(Err(OfficeWorkerError::WorkerTimedOut)),
+            Err(OfficeWorkerError::WorkerTimedOut)
+        );
+        assert!(matches!(token.check_after_wait(Ok(0)), Err(error) if error.is_open_cancelled()));
     }
 }
