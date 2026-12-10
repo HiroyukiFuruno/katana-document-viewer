@@ -209,6 +209,10 @@ impl KucViewerAdapter {
             .accordion_open_overrides(&config.accordion_open_overrides)
             .hovered_node_id(config.hovered_node_id.as_deref())
             .viewer_background(config.theme.color("background"))
+            .table_backgrounds(
+                config.theme.color("table-header-background"),
+                config.theme.color("table-even-row-background"),
+            )
             .export_surface(config.export_surface)
     }
 }

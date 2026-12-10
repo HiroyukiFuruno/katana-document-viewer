@@ -34,6 +34,13 @@ impl KucNodeFactory<'_> {
                         )
                         .appearance(GridCellAppearance {
                             font_size_px: self.typography.preview_font_size,
+                            fill_color: if row_index == 0 {
+                                self.table_backgrounds[0].clone()
+                            } else if row_index % 2 == 0 {
+                                self.table_backgrounds[1].clone()
+                            } else {
+                                None
+                            },
                             bold: row_index == 0,
                             horizontal_alignment: grid_alignment(cell.alignment),
                             vertical_alignment: grid_vertical_alignment(cell.vertical_alignment),
