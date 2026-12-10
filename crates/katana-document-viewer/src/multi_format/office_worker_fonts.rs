@@ -15,7 +15,8 @@ pub(super) fn carlito_font_bytes() -> Vec<Vec<u8>> {
 }
 
 const NOTO_FILENAME: &str = "NotoSansJP-VariableFont_wght.ttf";
-const NOTO_BYTES: &[u8] = include_bytes!("../../assets/fonts/NotoSansJP-VariableFont_wght.ttf");
+pub(super) const NOTO_BYTES: &[u8] =
+    include_bytes!("../../assets/fonts/NotoSansJP-VariableFont_wght.ttf");
 
 // Linuxでも記号のフォールバックにNotoを選べるよう、office2pdfのディレクトリ探索に登録する。
 pub(super) fn stage_fallback_font(workspace: &Path) -> Result<PathBuf, (String, String)> {
