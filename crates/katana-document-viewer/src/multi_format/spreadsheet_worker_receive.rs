@@ -20,7 +20,7 @@ impl SpreadsheetWorkerProcess {
             Ok(Ok(response)) => Self::response_or_error(response),
             Ok(Err(message)) => Err(OfficeWorkerError::protocol(message)),
             Err(RecvTimeoutError::Timeout) => {
-                self.owner.terminate();
+                self.terminate_during_open()?;
                 Err(OfficeWorkerError::WorkerTimedOut)
             }
             Err(RecvTimeoutError::Disconnected) => Err(self.disconnected_error()),
@@ -34,7 +34,7 @@ impl SpreadsheetWorkerProcess {
     ) -> Result<Duration, OfficeWorkerError> {
         let wait = if let Some(token) = cancellation {
             if let Err(error) = token.check() {
-                self.owner.terminate();
+                self.terminate_during_open()?;
                 return Err(error);
             }
             remaining.min(crate::OfficeWorkerCancellation::POLL_INTERVAL)
@@ -42,5 +42,31 @@ impl SpreadsheetWorkerProcess {
             remaining
         };
         Ok(wait)
+    }
+
+    fn terminate_during_open(&mut self) -> Result<(), OfficeWorkerError> {
+        self.owner.terminate().map_err(termination_failure)
+    }
+}
+
+fn termination_failure(message: String) -> OfficeWorkerError {
+    OfficeWorkerError::EngineFailure {
+        stage: "worker_termination".to_owned(),
+        message,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::termination_failure;
+    use crate::OfficeWorkerError;
+
+    #[test]
+    fn termination_failure_preserves_the_worker_error() {
+        let error = termination_failure("wait failed".to_owned());
+        assert!(
+            matches!(error, OfficeWorkerError::EngineFailure { stage, message }
+            if stage == "worker_termination" && message == "wait failed")
+        );
     }
 }

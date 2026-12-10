@@ -56,8 +56,7 @@ fn wait_with_cancellation(
         });
         let status = child.wait(Some(config.timeout));
         drop(done);
-        token.check()?;
-        status.map_err(|error| map_wait_error(config, error))
+        token.check_after_wait(status.map_err(|error| map_wait_error(config, error)))
     })
 }
 
