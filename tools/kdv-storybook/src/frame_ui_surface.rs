@@ -5,6 +5,7 @@ use crate::layout::{
 };
 use crate::preview_theme_bridge::KucThemeBridge;
 use katana_document_viewer::ViewerTypographyConfig;
+use katana_ui_core::raster_host::UiTreeDocumentTypography;
 use katana_ui_core::render_model::UiNode;
 use katana_ui_core::theme::ThemeSnapshot;
 use katana_ui_core_storybook::UiTreeSurfaceHost;
@@ -60,10 +61,17 @@ pub(crate) fn render_document_ui_tree_with_theme(
     theme: &ThemeSnapshot,
     typography: ViewerTypographyConfig,
     export_surface: bool,
+    document_typography: UiTreeDocumentTypography,
 ) {
     DOCUMENT_RENDERERS.with(|renderers| {
         let mut renderers = renderers.borrow_mut();
-        let index = document_renderer_index(&mut renderers, theme, typography, export_surface);
+        let index = document_renderer_index(
+            &mut renderers,
+            theme,
+            typography,
+            export_surface,
+            document_typography,
+        );
         renderers[index].renderer.render(canvas, root, area);
     });
 }
@@ -99,6 +107,7 @@ fn document_renderer_index(
     theme: &ThemeSnapshot,
     typography: ViewerTypographyConfig,
     export_surface: bool,
+    document_typography: UiTreeDocumentTypography,
 ) -> usize {
     if let Some(index) = renderers.iter().position(|cached| {
         cached.theme.eq(theme)
@@ -111,11 +120,11 @@ fn document_renderer_index(
         theme: theme.clone(),
         typography,
         export_surface,
-        renderer: KucThemeBridge::document_host_for_surface(
-            theme.clone(),
-            typography,
-            export_surface,
-        ),
+        renderer: if export_surface {
+            KucThemeBridge::document_host_for_surface(theme.clone(), typography, true)
+        } else {
+            KucThemeBridge::document_host_with_typography(theme.clone(), document_typography)
+        },
     });
     renderers.len() - 1
 }
@@ -139,8 +148,22 @@ mod tests {
         let theme = ThemeSnapshot::dark();
         let typography = ViewerTypographyConfig::default();
 
-        let first = document_renderer_index(&mut renderers, &theme, typography, false);
-        let repeated = document_renderer_index(&mut renderers, &theme, typography, false);
+        let default_doc_typography =
+            katana_ui_core::raster_host::UiTreeDocumentTypography::default();
+        let first = document_renderer_index(
+            &mut renderers,
+            &theme,
+            typography,
+            false,
+            default_doc_typography,
+        );
+        let repeated = document_renderer_index(
+            &mut renderers,
+            &theme,
+            typography,
+            false,
+            default_doc_typography,
+        );
         let other_typography = document_renderer_index(
             &mut renderers,
             &theme,
@@ -148,8 +171,15 @@ mod tests {
                 preview_font_size: typography.preview_font_size + 1,
             },
             false,
+            default_doc_typography,
         );
-        let export = document_renderer_index(&mut renderers, &theme, typography, true);
+        let export = document_renderer_index(
+            &mut renderers,
+            &theme,
+            typography,
+            true,
+            default_doc_typography,
+        );
 
         assert_eq!(first, repeated);
         assert_ne!(first, other_typography);

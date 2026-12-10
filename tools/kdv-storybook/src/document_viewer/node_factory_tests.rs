@@ -77,6 +77,18 @@ fn interactive_text_without_source_line_count_preserves_viewer_height_and_width(
 }
 
 #[test]
+fn interactive_paragraph_uses_measured_body_line_height() {
+    let factory = KucNodeFactory::new(&[], 120).measured_body_line_height(20.0);
+    let mut node = viewer_node(ViewerNodeKind::Paragraph, "Measured body");
+    node.rect.height = 46.0;
+    node.source.line_column_range.end.line = 2;
+
+    let ui_node = factory.viewer_node(&node);
+
+    assert_eq!(UiDimension::Px(40), ui_node.props().common.height);
+}
+
+#[test]
 fn interactive_text_preserves_non_line_quantized_viewer_height() {
     let factory = KucNodeFactory::new(&[], 120);
     let mut node = viewer_node(ViewerNodeKind::Paragraph, "Windows native body");
@@ -157,6 +169,38 @@ fn interactive_paragraph_uses_planned_line_count_with_kuc_body_baseline()
     .ok_or("interactive paragraph row must expose its semantic node hit")?;
     assert_eq!(42, hit.rect.height);
     Ok::<(), Box<dyn std::error::Error>>(())
+}
+
+#[test]
+fn heading_hit_rect_uses_the_same_measured_row_as_the_planner()
+-> Result<(), Box<dyn std::error::Error>> {
+    let typography = ViewerTypographyConfig {
+        preview_font_size: 14,
+    };
+    let metrics = KucThemeBridge::viewer_node_plan_metrics(typography)?;
+    let mut node = viewer_node(ViewerNodeKind::Heading { level: 2 }, "Measured heading");
+    node.rect.height = metrics.heading_row_height(2);
+    let ui_node = KucNodeFactory::new(&[], 400)
+        .typography(typography)
+        .viewer_node(&node);
+
+    let hit = KucThemeBridge::try_document_host(ThemeSnapshot::light(), typography)?
+        .document_node_hits(
+            &ui_node,
+            UiTreeRenderArea {
+                x: 0,
+                y: 0,
+                width: 400,
+                height: node.rect.height.ceil() as usize,
+                scroll_y: 0.0,
+            },
+        )
+        .into_iter()
+        .find(|hit| hit.node_id.as_str() == node.node_id.0)
+        .ok_or("measured heading must expose its semantic node hit")?;
+
+    assert_eq!(node.rect.height.ceil() as usize, hit.rect.height);
+    Ok(())
 }
 
 #[test]

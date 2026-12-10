@@ -1,6 +1,7 @@
 use super::adapter_slideshow;
 use super::adapter_types::{KucViewerAdapter, KucViewerPlan};
 use crate::document_viewer::config::KucViewerConfig;
+use crate::document_viewer::error::KucViewerError;
 use crate::document_viewer::node_factory::KucNodeFactory;
 use crate::preview_theme_bridge::KucThemeBridge;
 use katana_document_viewer::{PreviewOutput, ViewerNode, ViewerNodeKind, ViewerTableProjection};
@@ -14,37 +15,69 @@ use katana_ui_core_storybook::UiTreeRenderArea;
 const EMPTY_VIEWER_TEXT: &str = "empty document";
 
 impl KucViewerAdapter {
-    pub fn render(&self, output: &PreviewOutput, config: &KucViewerConfig) -> KucViewerPlan {
-        let node_plan = Self::node_plan(output, config);
-        let (viewer_child, added_height) = Self::viewer_child(output, &node_plan, config);
+    pub fn render(
+        &self,
+        output: &PreviewOutput,
+        config: &KucViewerConfig,
+    ) -> Result<KucViewerPlan, KucViewerError> {
+        let node_plan = Self::node_plan(output, config)?;
+        let (viewer_child, added_height) = Self::viewer_child(output, &node_plan, config)?;
         let content_height = Self::content_height(output, &node_plan, config) + added_height;
         let paint_request =
             Self::paint_request(config, output, &node_plan, content_height, viewer_child);
-        KucViewerPlan {
+        Ok(KucViewerPlan {
             paint_request,
             node_plan,
             content_height,
-        }
+        })
     }
 
-    fn node_plan(output: &PreviewOutput, config: &KucViewerConfig) -> ViewerNodePlan {
+    fn node_plan(
+        output: &PreviewOutput,
+        config: &KucViewerConfig,
+    ) -> Result<ViewerNodePlan, KucViewerError> {
+        let metrics = if config.export_surface {
+            None
+        } else {
+            Some(
+                KucThemeBridge::viewer_node_plan_metrics(output.input.typography)
+                    .map_err(KucViewerError::ViewerMetrics)?,
+            )
+        };
         if output.input.viewport == config.viewport {
-            return Self::node_plan_for_input(output, &output.input, config.export_surface);
+            return Self::node_plan_for_input(
+                output,
+                &output.input,
+                config.export_surface,
+                metrics,
+            );
         }
         let mut input = output.input.clone();
         input.viewport = config.viewport;
-        Self::node_plan_for_input(output, &input, config.export_surface)
+        Self::node_plan_for_input(output, &input, config.export_surface, metrics)
     }
 
     fn node_plan_for_input(
         output: &PreviewOutput,
         input: &katana_document_viewer::ViewerInput,
         export_surface: bool,
-    ) -> ViewerNodePlan {
+        metrics: Option<katana_document_viewer::ViewerNodePlanMetrics>,
+    ) -> Result<ViewerNodePlan, KucViewerError> {
         if export_surface {
-            return ViewerNodePlanner::create_export_surface(input, output.scroll_offset);
+            return Ok(ViewerNodePlanner::create_export_surface(
+                input,
+                output.scroll_offset,
+            ));
         }
-        ViewerNodePlanner::create(input, output.scroll_offset)
+        Ok(ViewerNodePlanner::create_with_metrics(
+            input,
+            output.scroll_offset,
+            metrics.ok_or_else(|| {
+                KucViewerError::ViewerMetrics(
+                    "interactive viewer metrics were not provided".to_string(),
+                )
+            })?,
+        ))
     }
 
     fn paint_request(
@@ -103,57 +136,114 @@ impl KucViewerAdapter {
         output: &PreviewOutput,
         node_plan: &ViewerNodePlan,
         config: &KucViewerConfig,
-    ) -> (UiNode, f32) {
+    ) -> Result<(UiNode, f32), KucViewerError> {
         if node_plan.nodes.is_empty() {
-            return (Text::new(EMPTY_VIEWER_TEXT).into(), 0.0);
+            return Ok((Text::new(EMPTY_VIEWER_TEXT).into(), 0.0));
         }
+        let measured_metrics = if config.export_surface {
+            None
+        } else {
+            Some(
+                KucThemeBridge::viewer_node_plan_metrics(output.input.typography)
+                    .map_err(KucViewerError::ViewerMetrics)?,
+            )
+        };
         let node_factory = Self::node_factory(
             output,
             config,
             Self::content_width(config.viewport.width, config),
             Self::media_content_width(config.viewport.width, config),
-        );
+        )
+        .viewer_node_plan_metrics(measured_metrics)
+        .measured_body_line_height(if config.export_surface {
+            KucThemeBridge::body_line_height(output.input.typography)
+        } else {
+            measured_metrics
+                .ok_or_else(|| {
+                    KucViewerError::ViewerMetrics(
+                        "interactive viewer metrics were not provided".to_string(),
+                    )
+                })?
+                .body_row_height()
+        });
+        let document_host = if config.export_surface {
+            None
+        } else {
+            Some(
+                KucThemeBridge::try_document_host(config.theme.clone(), output.input.typography)
+                    .map_err(KucViewerError::ViewerMetrics)?,
+            )
+        };
         let mut column = Column::new();
         let mut cursor_y = 0.0;
         let mut added_height = 0.0;
-        for (index, node) in node_plan.nodes.iter().enumerate() {
+        for node in &node_plan.nodes {
             column = Self::append_gap_from_plan(column, node.rect.y - cursor_y);
             let node_ui = node_factory.viewer_node(node);
-            let node_ui = if !config.export_surface
-                && matches!(node.kind, ViewerNodeKind::Heading { .. })
-                && node_plan
-                    .nodes
-                    .get(index + 1)
-                    .is_some_and(|next| matches!(next.kind, ViewerNodeKind::Table))
-            {
-                // 折り返しで自然高が計画高を超える場合も、見出しと表の重なりを防ぐ。
-                let area = UiTreeRenderArea {
-                    x: 0,
-                    y: 0,
-                    width: Self::content_width(config.viewport.width, config) as usize,
-                    height: u16::MAX as usize,
-                    scroll_y: 0.0,
+            let node_ui =
+                if !config.export_surface && matches!(node.kind, ViewerNodeKind::Heading { .. }) {
+                    if node.text.trim().is_empty() {
+                        node_ui
+                    } else {
+                        // 折り返しで自然高が計画高を超える場合も、後続ブロックとの重なりを防ぐ。
+                        let area = UiTreeRenderArea {
+                            x: 0,
+                            y: 0,
+                            width: Self::content_width(config.viewport.width, config) as usize,
+                            height: u16::MAX as usize,
+                            scroll_y: 0.0,
+                        };
+                        // node_factory は通常、計画高でTextを固定する。自然高の測定時だけ
+                        // その制約を外し、実際の折返し行数をhostへ計算させる。
+                        let natural_node = node_ui.clone().height(UiDimension::Auto);
+                        let natural_height = document_host
+                            .as_ref()
+                            .ok_or_else(|| {
+                                KucViewerError::ViewerMetrics(
+                                    "interactive document host was not initialized".to_string(),
+                                )
+                            })?
+                            .document_node_hits(&natural_node, area)
+                            .iter()
+                            .filter(|hit| hit.node_id.as_str() == node.node_id.0)
+                            .map(|hit| hit.rect.height)
+                            .max()
+                            .ok_or_else(|| {
+                                KucViewerError::ViewerMetrics(format!(
+                                    "missing KUC document hit for heading node {}",
+                                    node.node_id.0
+                                ))
+                            })?;
+                        let natural_height = natural_height as f32;
+                        let heading_row_height = measured_metrics
+                            .ok_or_else(|| {
+                                KucViewerError::ViewerMetrics(
+                                "heading metrics were not provided for natural-height measurement"
+                                    .to_string(),
+                            )
+                            })?
+                            .heading_row_height(match &node.kind {
+                                ViewerNodeKind::Heading { level } => *level,
+                                _ => unreachable!("natural-height measurement is heading-only"),
+                            });
+                        if natural_height > heading_row_height * 1.5 {
+                            let height = natural_height.max(node.rect.height);
+                            added_height += height - node.rect.height;
+                            let node_ui = node_ui.height(Self::logical_height(height));
+                            UiNode::new(UiNodeKind::Stack, "")
+                                .height(Self::logical_height(height))
+                                .child(node_ui)
+                        } else {
+                            node_ui
+                        }
+                    }
+                } else {
+                    node_ui
                 };
-                let natural_height =
-                    KucThemeBridge::document_host(config.theme.clone(), output.input.typography)
-                        .document_node_hits(&node_ui, area)
-                        .iter()
-                        .filter(|hit| hit.node_id.as_str() == node.node_id.0)
-                        .map(|hit| hit.rect.height)
-                        .max()
-                        .unwrap_or(0);
-                let height = node.rect.height.max(natural_height as f32);
-                added_height += height - node.rect.height;
-                UiNode::new(UiNodeKind::Stack, "")
-                    .height(Self::logical_height(height))
-                    .child(node_ui)
-            } else {
-                node_ui
-            };
             column = column.child(node_ui);
             cursor_y = node.rect.y + node.rect.height;
         }
-        (Self::viewer_content_node(column, config), added_height)
+        Ok((Self::viewer_content_node(column, config), added_height))
     }
 
     fn fullscreen_diagram_child(

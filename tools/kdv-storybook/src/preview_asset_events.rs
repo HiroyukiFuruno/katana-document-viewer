@@ -40,7 +40,7 @@ impl PreviewBuilder {
         let output = self.render_output(&source, &config)?;
         let mut output =
             self.output_with_cached_artifacts(&source, &config, request.dark, output)?;
-        let requests = PreviewAssetRequestScope::pending_asset_requests(&output);
+        let requests = PreviewAssetRequestScope::pending_asset_requests(&output)?;
         let mut report = PreviewAssetLoadReport::default();
         if requests.is_empty() {
             let scene = self.scene_from_output(&source, &request, output, report)?;

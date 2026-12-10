@@ -4,7 +4,8 @@ use crate::document_viewer::node_labels::{CODE_FONT_ROLE, KucNodeLabels};
 use crate::preview_theme_bridge::KucThemeBridge;
 use katana_document_viewer::{
     Artifact, DiagramViewportState, ViewerHtmlRole, ViewerInteractionConfig, ViewerNode,
-    ViewerNodeKind, ViewerTableProjection, ViewerTaskState, ViewerTypographyConfig,
+    ViewerNodeKind, ViewerNodePlanMetrics, ViewerTableProjection, ViewerTaskState,
+    ViewerTypographyConfig,
 };
 use katana_ui_core::atom::{Divider, Text};
 use katana_ui_core::layout::{Alignment, Row, Stack};
@@ -31,6 +32,8 @@ pub(crate) struct KucNodeFactory<'a> {
     copied_code_node_ids: Option<&'a BTreeSet<String>>,
     media_control_icons: KucMediaControlIconSet,
     typography: ViewerTypographyConfig,
+    viewer_node_plan_metrics: Option<ViewerNodePlanMetrics>,
+    body_line_height: f32,
     export_surface: bool,
     viewer_background: Option<RgbaChannels>,
     table_backgrounds: [Option<String>; 2],
@@ -60,6 +63,8 @@ impl<'a> KucNodeFactory<'a> {
             copied_code_node_ids: None,
             media_control_icons: KucMediaControlIconSet::katana_default(),
             typography: ViewerTypographyConfig::default(),
+            viewer_node_plan_metrics: None,
+            body_line_height: KucThemeBridge::body_line_height(ViewerTypographyConfig::default()),
             export_surface: false,
             viewer_background: None,
             table_backgrounds: [None, None],
@@ -142,6 +147,17 @@ impl<'a> KucNodeFactory<'a> {
 
     pub(crate) fn typography(mut self, value: ViewerTypographyConfig) -> Self {
         self.typography = value;
+        self.body_line_height = KucThemeBridge::body_line_height(value);
+        self
+    }
+
+    pub(crate) fn measured_body_line_height(mut self, value: f32) -> Self {
+        self.body_line_height = value;
+        self
+    }
+
+    pub(crate) fn viewer_node_plan_metrics(mut self, value: Option<ViewerNodePlanMetrics>) -> Self {
+        self.viewer_node_plan_metrics = value;
         self
     }
 
@@ -365,7 +381,7 @@ impl<'a> KucNodeFactory<'a> {
             return None;
         }
         // KDV の確定行数を KUC の本文 baseline へ渡し、OS の font 幅による再折返し差を除く。
-        let height = rounded_lines * KucThemeBridge::body_line_height(self.typography);
+        let height = rounded_lines * self.body_line_height;
         Some(UiDimension::Px(
             height.ceil().min(f32::from(u16::MAX)) as u16
         ))

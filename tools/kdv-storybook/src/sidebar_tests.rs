@@ -169,6 +169,7 @@ fn sidebar_state_shows_mode_and_human_slide_index() {
         node_count: 8,
         mode: ViewerMode::Slideshow,
         typography: Default::default(),
+        document_typography: katana_ui_core::raster_host::UiTreeDocumentTypography::default(),
         export_surface: false,
         asset_request_count: 0,
         asset_request_key: String::new(),

@@ -21,8 +21,26 @@ const LEGACY_SCORE_RENDER_SCALE: f32 =
 const KATANA_PREVIEW_CONTENT_LOGICAL_WIDTH: usize = 1187;
 const KATANA_PREVIEW_CONTENT_LOGICAL_HEIGHT: usize = 2225;
 const KATANA_PREVIEW_CROP_REFERENCE: &str = "assets/reference/katana/preview_crops/sample-top.png";
+#[cfg(not(target_os = "linux"))]
 const KATANA_SAMPLE_DIAGRAMS_CROP_REFERENCE: &str =
     "assets/reference/katana/preview_crops/sample-diagrams-top.png";
+#[cfg(target_os = "linux")]
+const KATANA_SAMPLE_DIAGRAMS_CROP_REFERENCE: &str =
+    "assets/reference/katana/preview_crops/sample-diagrams-top-linux.png";
+#[cfg(not(target_os = "linux"))]
+const KATANA_SAMPLE_DIAGRAMS_TALL_REFERENCE: &str =
+    "assets/reference/katana/preview_crops/sample-diagrams-tall.png";
+#[cfg(target_os = "linux")]
+const KATANA_SAMPLE_DIAGRAMS_TALL_REFERENCE: &str =
+    "assets/reference/katana/preview_crops/sample-diagrams-tall-linux.png";
+#[cfg(not(target_os = "linux"))]
+const GANTT_WINDOW: std::ops::Range<usize> = 2_400..2_630;
+#[cfg(target_os = "linux")]
+const GANTT_WINDOW: std::ops::Range<usize> = 2_350..2_570;
+#[cfg(not(target_os = "linux"))]
+const GANTT_BOTTOM_ROWS: std::ops::Range<usize> = 2_568..2_584;
+#[cfg(target_os = "linux")]
+const GANTT_BOTTOM_ROWS: std::ops::Range<usize> = 2_500..2_516;
 
 // producerの実artifactはCIへ暗黙代入せず、専用入口で四つの入力を必ず指定する。
 #[test]
@@ -315,7 +333,7 @@ fn sample_table_uses_preview_theme_backgrounds() -> Result<(), Box<dyn std::erro
 }
 
 #[test]
-fn table_header_pixels_follow_planned_table_positions() -> Result<(), Box<dyn std::error::Error>> {
+fn table_header_pixels_follow_target_positions() -> Result<(), Box<dyn std::error::Error>> {
     let scene = PreviewCrop::render_score_scene_for_viewport("katana/sample.md", 748, 792, true)?;
     let target = |needle: &str| {
         scene
@@ -326,7 +344,7 @@ fn table_header_pixels_follow_planned_table_positions() -> Result<(), Box<dyn st
     };
     let basic = target("Feature | Status | Notes")?;
     let single = target("| Header |")?;
-    let scroll_y = basic.rect.y + 30.0;
+    let scroll_y = (basic.rect.y - 20.0).max(0.0);
     let mut canvas = Canvas::new_scaled_with_raster_scale(
         748,
         792,
@@ -334,41 +352,57 @@ fn table_header_pixels_follow_planned_table_positions() -> Result<(), Box<dyn st
         2.0,
         StorybookPalette::new(true).preview_background(),
     );
-    KucThemeBridge::document_host(scene.theme.clone(), scene.typography).render(
-        &mut canvas,
-        scene.tree.root(),
-        SurfaceArea {
-            x: 0,
-            y: 0,
-            width: 748,
-            height: 792,
-            scroll_y,
-        },
-    );
+    KucThemeBridge::document_host_with_typography(scene.theme.clone(), scene.document_typography)
+        .render(
+            &mut canvas,
+            scene.tree.root(),
+            SurfaceArea {
+                x: 0,
+                y: 0,
+                width: 748,
+                height: 792,
+                scroll_y,
+            },
+        );
     let [red, green, blue, _] = scene
         .theme
         .color("table-header-background")
         .ok_or("theme missing")?;
     let color = (u32::from(red) << 16) | (u32::from(green) << 8) | u32::from(blue);
     let mut starts = Vec::new();
-    let mut prior = false;
-    for (y, row) in canvas.pixels().chunks(canvas.width()).enumerate() {
+    let mut last_occupied = None;
+    let target_end =
+        ((single.rect.y - scroll_y + single.rect.height).max(0.0) * 2.0).ceil() as usize;
+    for (y, row) in canvas
+        .pixels()
+        .chunks(canvas.width())
+        .take(target_end)
+        .enumerate()
+    {
         let occupied = row
             .iter()
             .filter(|pixel| **pixel & 0x00ff_ffff == color)
             .count()
             > 300;
-        if occupied && !prior {
-            starts.push(y);
+        if occupied {
+            if last_occupied.is_none_or(|last| y - last > 4) {
+                starts.push(y);
+            }
+            last_occupied = Some(y);
         }
-        prior = occupied;
     }
-    assert_eq!(starts.len(), 3, "the three table headers must be visible");
+    assert_eq!(
+        starts.len(),
+        3,
+        "the three table headers must be visible: {starts:?}"
+    );
     let pixel_gap = (starts[2] - starts[0]) as f32;
     let planned_gap = (single.rect.y - basic.rect.y) * 2.0;
     assert!(
         (pixel_gap - planned_gap).abs() <= 2.0,
-        "table header pixels must follow planned positions: {pixel_gap} vs {planned_gap}"
+        "table header pixels must follow target positions: {pixel_gap} vs {planned_gap}, bands={starts:?}, targets=({}, {})",
+        basic.rect.y,
+        single.rect.y
     );
     Ok(())
 }
@@ -382,20 +416,29 @@ fn heading_before_table_preserves_the_planned_vertical_spacing()
         KATANA_PREVIEW_CONTENT_LOGICAL_HEIGHT,
         false,
     )?;
-    let table_y = |needle: &str| {
+    let target = |needle: &str| {
         scene
             .targets
             .iter()
             .find(|target| target.source.raw.text.contains(needle))
-            .map(|target| target.rect.y)
-            .ok_or_else(|| format!("table target missing: {needle}"))
+            .ok_or_else(|| format!("target missing: {needle}"))
     };
-    let basic = table_y("Feature | Status | Notes")?;
-    let single = table_y("| Header |")?;
-    assert_eq!(
-        556.0,
-        single - basic,
-        "heading layout must preserve the planned spacing"
+    let basic_heading = target("5.1 Basic Table")?;
+    let basic_table = target("Feature | Status | Notes")?;
+    let single_heading = target("5.3 Single Row Table")?;
+    let single_table = target("| Header |")?;
+    assert_eq!(556.0, single_table.rect.y - basic_table.rect.y);
+    assert!(
+        basic_heading.rect.y + basic_heading.rect.height <= basic_table.rect.y,
+        "5.1 heading must not overlap its table"
+    );
+    assert!(
+        basic_table.rect.y + basic_table.rect.height <= single_heading.rect.y,
+        "basic table must precede the 5.3 heading"
+    );
+    assert!(
+        single_heading.rect.y + single_heading.rect.height <= single_table.rect.y,
+        "5.3 heading must not overlap its table"
     );
     Ok(())
 }
@@ -405,10 +448,15 @@ fn wrapped_heading_before_table_keeps_all_rendered_lines() -> Result<(), Box<dyn
 {
     let dir = tempfile::tempdir()?;
     let heading = "A long heading with several words that wraps across several lines when the viewport is narrow";
-    let measure = |filename: &str, with_table: bool| -> Result<f32, Box<dyn std::error::Error>> {
+    let measure = |filename: &str,
+                   heading: &str,
+                   with_table: bool|
+     -> Result<f32, Box<dyn std::error::Error>> {
         let path = dir.path().join(filename);
         let contents = if with_table {
-            format!("## {heading}\n\n| Name |\n| --- |\n| Value |\n")
+            format!(
+                "## {heading}\n\n| Name |\n| --- |\n| Value |\n\n```mermaid\ngraph TD\nA --> B\n```\n"
+            )
         } else {
             format!("## {heading}\n\nParagraph.\n")
         };
@@ -440,9 +488,22 @@ fn wrapped_heading_before_table_keeps_all_rendered_lines() -> Result<(), Box<dyn
                 .iter()
                 .find(|item| item.source.raw.text.contains("| Name |"))
                 .ok_or("table target missing")?;
+            let diagram = scene
+                .targets
+                .iter()
+                .find(|item| item.source.raw.text.contains("graph TD"))
+                .ok_or("diagram target missing")?;
             assert!(
                 table.rect.y >= target.rect.y + target.rect.height,
                 "table must follow all wrapped heading lines"
+            );
+            assert!(
+                diagram.rect.y >= table.rect.y + table.rect.height,
+                "diagram must follow the table after heading height correction"
+            );
+            assert!(
+                scene.scroll_redraw_sensitive_rects.contains(&table.rect),
+                "scroll redraw sensitivity must use the rendered table position"
             );
             fn find_scroll(node: &UiNode) -> Option<&UiNode> {
                 if node.kind() == katana_ui_core::render_model::UiNodeKind::ScrollArea {
@@ -456,18 +517,112 @@ fn wrapped_heading_before_table_keeps_all_rendered_lines() -> Result<(), Box<dyn
                     >= table.rect.y + table.rect.height,
                 "scroll extent must include the final table"
             );
+        } else {
+            let paragraph = scene
+                .targets
+                .iter()
+                .find(|item| item.source.raw.text.contains("Paragraph."))
+                .ok_or("paragraph target missing")?;
+            assert!(
+                paragraph.rect.y >= target.rect.y + target.rect.height,
+                "paragraph must follow all wrapped heading lines"
+            );
         }
         Ok(target.rect.height)
     };
-    let natural_height = measure("without-table.md", false)?;
-    let before_table_height = measure("with-table.md", true)?;
+    let single_line_height = measure("single-line.md", "Short heading", false)?;
+    let natural_height = measure("without-table.md", heading, false)?;
+    let before_table_height = measure("with-table.md", heading, true)?;
     assert!(
-        natural_height > 50.0,
-        "fixture must produce a multiline heading"
+        natural_height > single_line_height,
+        "fixture must produce a multiline heading: {natural_height} vs {single_line_height}"
     );
     assert_eq!(
         natural_height, before_table_height,
         "table must not clip the preceding heading"
+    );
+    let short_japanese_heading =
+        "短い日本語見出しでも狭い表示幅なら自然に複数行へ折り返されることを確認する回帰用文言";
+    assert!(short_japanese_heading.chars().count() < 64);
+    let short_japanese_height =
+        measure("short-japanese-heading.md", short_japanese_heading, false)?;
+    assert!(
+        short_japanese_height > single_line_height,
+        "short Japanese heading must wrap at the narrow viewport: {short_japanese_height} vs {single_line_height}"
+    );
+    Ok(())
+}
+
+#[test]
+fn final_wrapped_heading_keeps_its_natural_height() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
+    let build = |filename: &str, heading: &str| {
+        let path = dir.path().join(filename);
+        std::fs::write(&path, format!("## {heading}\n"))?;
+        let fixture = StorybookFixture {
+            label: filename.to_owned(),
+            path,
+        };
+        PreviewBuilder::default().build_with_typography_and_interaction(
+            &fixture,
+            ViewerViewport {
+                width: 240.0,
+                height: 600.0,
+            },
+            false,
+            ViewerTypographyConfig {
+                preview_font_size: PREVIEW_FONT_SIZE,
+            },
+            score_visual_interaction(),
+        )
+    };
+    let short = build("final-short.md", "Short heading")?;
+    let long = build(
+        "final-long.md",
+        "短い日本語見出しでも狭い表示幅なら自然に複数行へ折り返されることを確認する回帰用文言",
+    )?;
+    let short_height = short
+        .targets
+        .first()
+        .ok_or("short heading target missing")?
+        .rect
+        .height;
+    let long_target = long.targets.first().ok_or("long heading target missing")?;
+    assert!(
+        long_target.rect.height > short_height,
+        "final wrapped heading must keep natural height: {} vs {}",
+        long_target.rect.height,
+        short_height
+    );
+    Ok(())
+}
+
+#[test]
+fn empty_heading_does_not_abort_following_content() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("empty-heading.md");
+    std::fs::write(&path, "##\n\nParagraph after an empty heading.\n")?;
+    let fixture = StorybookFixture {
+        label: "empty-heading.md".to_owned(),
+        path,
+    };
+    let scene = PreviewBuilder::default().build_with_typography_and_interaction(
+        &fixture,
+        ViewerViewport {
+            width: 240.0,
+            height: 600.0,
+        },
+        false,
+        ViewerTypographyConfig {
+            preview_font_size: PREVIEW_FONT_SIZE,
+        },
+        score_visual_interaction(),
+    )?;
+    assert!(
+        scene
+            .targets
+            .iter()
+            .any(|target| target.source.raw.text.contains("Paragraph after"))
     );
     Ok(())
 }
@@ -1061,11 +1216,19 @@ fn storybook_sample_diagrams_major_diagram_bboxes_match_katana_reference()
     let reference = PreviewCrop::load(KATANA_SAMPLE_DIAGRAMS_CROP_REFERENCE)?;
     let candidate =
         PreviewCrop::render_storybook_top_score_crop("katana/sample_diagrams.md", true)?;
+    #[cfg(not(target_os = "linux"))]
     let windows = [
-        DiagramBboxWindow::new("flowchart", 300, 800, 250),
-        DiagramBboxWindow::new("sequence", 850, 1_225, 250),
-        DiagramBboxWindow::new("class", 1_300, 1_815, 250),
-        DiagramBboxWindow::new("state", 1_900, 2_225, 250),
+        DiagramBboxWindow::new("flowchart", 300, 850, 250),
+        DiagramBboxWindow::new("sequence", 900, 1_300, 250),
+        DiagramBboxWindow::new("class", 1_350, 1_880, 250),
+        DiagramBboxWindow::new("state", 1_900, 2_390, 250),
+    ];
+    #[cfg(target_os = "linux")]
+    let windows = [
+        DiagramBboxWindow::new("flowchart", 300, 840, 250),
+        DiagramBboxWindow::new("sequence", 850, 1_270, 250),
+        DiagramBboxWindow::new("class", 1_300, 1_850, 250),
+        DiagramBboxWindow::new("state", 1_850, 2_345, 250),
     ];
     let mut mismatches = Vec::new();
     let mut summaries = Vec::new();
@@ -1111,15 +1274,59 @@ fn storybook_sample_diagrams_major_diagram_bboxes_match_katana_reference()
 }
 
 #[test]
+fn diagram_bbox_detects_dark_fill_and_position_changes() -> Result<(), Box<dyn std::error::Error>> {
+    let make_crop = |left: usize, right: usize, top: usize| {
+        let mut rgba = vec![30; 80 * 50 * 4];
+        for pixel in rgba.as_chunks_mut::<4>().0 {
+            pixel[3] = 255;
+        }
+        for y in top..top + 20 {
+            for x in left..right {
+                let offset = (y * 80 + x) * 4;
+                rgba[offset..offset + 3].fill(45);
+            }
+        }
+        PreviewCrop {
+            width: 80,
+            height: 50,
+            rgba,
+        }
+    };
+    let reference = LocalDiagramBbox::collect(&make_crop(20, 60, 10), 0..50, 0)?;
+    let shifted = LocalDiagramBbox::collect(&make_crop(24, 64, 10), 0..50, 0)?;
+    let shifted_down = LocalDiagramBbox::collect(&make_crop(20, 60, 17), 0..50, 0)?;
+    let clipped = LocalDiagramBbox::collect(&make_crop(20, 50, 10), 0..50, 0)?;
+    assert_eq!((reference.min_x, reference.width), (20, 40));
+    assert!(shifted.min_x.abs_diff(reference.min_x) > 2);
+    assert!(shifted_down.min_y.abs_diff(reference.min_y) > 6);
+    assert!(!within_percent(clipped.width, reference.width, 96, 104));
+    Ok(())
+}
+
+#[test]
+fn gantt_reference_window_rejects_a_missing_chart() -> Result<(), Box<dyn std::error::Error>> {
+    let mut crop = PreviewCrop::load(KATANA_SAMPLE_DIAGRAMS_TALL_REFERENCE)?;
+    let reference = LocalDiagramBbox::collect_with_min_row_pixels(&crop, GANTT_WINDOW, 250, 100)?;
+    assert!(reference.max_y >= GANTT_BOTTOM_ROWS.start);
+    for y in GANTT_WINDOW {
+        for x in 250..crop.width {
+            let offset = (y * crop.width + x) * 4;
+            crop.rgba[offset..offset + 3].fill(0);
+        }
+    }
+    assert!(LocalDiagramBbox::collect_with_min_row_pixels(&crop, GANTT_WINDOW, 250, 100).is_err());
+    Ok(())
+}
+
+#[test]
 fn storybook_sample_diagrams_gantt_tail_matches_katana_reference_crop()
 -> Result<(), Box<dyn std::error::Error>> {
-    let reference = PreviewCrop::load(KATANA_SAMPLE_DIAGRAMS_CROP_REFERENCE)?;
-    let candidate =
-        PreviewCrop::render_storybook_top_score_crop("katana/sample_diagrams.md", true)?;
+    let reference = PreviewCrop::load(KATANA_SAMPLE_DIAGRAMS_TALL_REFERENCE)?;
+    let candidate = PreviewCrop::render_storybook_tall_diagram_crop()?;
     let reference_metrics =
-        LocalDiagramBbox::collect_with_min_row_pixels(&reference, 2_100..2_350, 250, 100)?;
+        LocalDiagramBbox::collect_with_min_row_pixels(&reference, GANTT_WINDOW, 250, 100)?;
     let candidate_metrics =
-        LocalDiagramBbox::collect_with_min_row_pixels(&candidate, 2_100..2_350, 250, 100)?;
+        LocalDiagramBbox::collect_with_min_row_pixels(&candidate, GANTT_WINDOW, 250, 100)?;
 
     assert!(
         candidate_metrics.max_y + 6 >= reference_metrics.max_y
@@ -1132,11 +1339,10 @@ fn storybook_sample_diagrams_gantt_tail_matches_katana_reference_crop()
 #[test]
 fn storybook_sample_diagrams_gantt_tail_bottom_block_matches_katana_reference()
 -> Result<(), Box<dyn std::error::Error>> {
-    let reference = PreviewCrop::load(KATANA_SAMPLE_DIAGRAMS_CROP_REFERENCE)?;
-    let candidate =
-        PreviewCrop::render_storybook_top_score_crop("katana/sample_diagrams.md", true)?;
-    let reference_rows = bright_row_counts(&reference, 2_384..2_400, 250);
-    let candidate_rows = bright_row_counts(&candidate, 2_384..2_400, 250);
+    let reference = PreviewCrop::load(KATANA_SAMPLE_DIAGRAMS_TALL_REFERENCE)?;
+    let candidate = PreviewCrop::render_storybook_tall_diagram_crop()?;
+    let reference_rows = bright_row_counts(&reference, GANTT_BOTTOM_ROWS, 250);
+    let candidate_rows = bright_row_counts(&candidate, GANTT_BOTTOM_ROWS, 250);
     let mut mismatches = Vec::new();
 
     for (row, (reference_count, candidate_count)) in
@@ -1152,8 +1358,8 @@ fn storybook_sample_diagrams_gantt_tail_bottom_block_matches_katana_reference()
         max_run < 3,
         "storybook Gantt bottom tail rows disappear relative to KatanA reference: mismatches={:?}; max_run={max_run}; reference={reference_rows:?}; candidate={candidate_rows:?}; reference_profile={:?}; candidate_profile={:?}",
         mismatches,
-        bright_row_profile(&reference, 2_200..2_400, 250),
-        bright_row_profile(&candidate, 2_200..2_400, 250),
+        bright_row_profile(&reference, GANTT_WINDOW, 250),
+        bright_row_profile(&candidate, GANTT_WINDOW, 250),
     );
     Ok(())
 }
@@ -1328,10 +1534,7 @@ impl LocalTextMetrics {
     }
 
     fn collect_dark(crop: &PreviewCrop) -> Result<Self, Box<dyn std::error::Error>> {
-        let bands = dark_content_bands(crop)
-            .into_iter()
-            .filter(|band| band.min_y >= 24)
-            .collect();
+        let bands = dark_content_bands(crop);
         Self::from_bands(crop, bands)
     }
 
@@ -1533,7 +1736,8 @@ impl LocalDiagramBbox {
             let mut row_min_x = usize::MAX;
             let mut row_max_x = 0usize;
             for x in min_x_limit..crop.width {
-                if crop.brightness(x, y) <= 54 {
+                // WHY: 暗色の図形塗りは輝度45前後で、背景30から分離できる。
+                if crop.brightness(x, y) <= 40 {
                     continue;
                 }
                 row_pixels += 1;
@@ -1616,6 +1820,17 @@ impl LocalDiagramMetrics {
 }
 
 impl PreviewCrop {
+    fn render_storybook_tall_diagram_crop() -> Result<Self, Box<dyn std::error::Error>> {
+        Ok(Self::render_storybook_top_with_canvas_scales(
+            "katana/sample_diagrams.md",
+            (KATANA_REFERENCE_DEVICE_SCALE, KATANA_REFERENCE_DEVICE_SCALE),
+            (KATANA_PREVIEW_CONTENT_LOGICAL_WIDTH, 2_680),
+            (SURFACE_WIDTH, 2_890),
+            true,
+        )?
+        .crop)
+    }
+
     fn load(relative_path: &str) -> Result<Self, Box<dyn std::error::Error>> {
         let image = image::open(workspace_root()?.join(relative_path))?.to_rgba8();
         Ok(Self {
@@ -1666,7 +1881,11 @@ impl PreviewCrop {
             background,
         )
         .with_reference_capture_image_surface_extents();
-        KucThemeBridge::document_host(scene.theme.clone(), scene.typography).render(
+        KucThemeBridge::document_host_with_typography(
+            scene.theme.clone(),
+            scene.document_typography,
+        )
+        .render(
             &mut canvas,
             scene.tree.root(),
             SurfaceArea {

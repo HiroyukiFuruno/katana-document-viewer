@@ -44,6 +44,11 @@ impl PreviewBuilder {
             KucThemeBridge::from_kdv(&theme_snapshot)?
         };
         let theme = PreviewBuildSupport::with_document_typography(kuc_theme, request.typography);
+        let document_typography = if request.export_surface {
+            katana_ui_core::raster_host::UiTreeDocumentTypography::new()
+        } else {
+            KucThemeBridge::try_document_typography(request.typography)?
+        };
         let KucViewerPlan {
             paint_request,
             node_plan,
@@ -73,11 +78,10 @@ impl PreviewBuilder {
             &node_plan,
             &tree,
             &theme,
-            request.typography,
-            request.export_surface,
             config.viewport.width,
             content_height,
-        );
+            document_typography,
+        )?;
         let content_height = Self::content_height_for_targets(
             content_height,
             &targets,
@@ -86,7 +90,7 @@ impl PreviewBuilder {
         );
         let target_lookup = viewer_target_lookup(&targets);
         let internal_anchor_lookup = viewer_internal_anchor_lookup(&node_plan, &targets);
-        let scroll_redraw_sensitive_rects = scroll_redraw_sensitive_rects(&node_plan);
+        let scroll_redraw_sensitive_rects = scroll_redraw_sensitive_rects(&node_plan, &targets);
         let scroll_redraw_diagram_boundary_rects =
             scroll_redraw_diagram_boundary_rects(&node_plan, &targets);
         let search_targets = StorybookSearchTargets::collect(
@@ -104,6 +108,7 @@ impl PreviewBuilder {
             node_count: node_plan.nodes.len(),
             mode: output.state.mode,
             typography: request.typography,
+            document_typography,
             export_surface: request.export_surface,
             asset_request_count,
             asset_request_key,

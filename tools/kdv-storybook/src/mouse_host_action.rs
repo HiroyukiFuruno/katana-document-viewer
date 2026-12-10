@@ -43,17 +43,20 @@ impl StorybookHostActionHits {
         preview_width: usize,
     ) -> Arc<Vec<UiTreeHostActionHit>> {
         scene.host_action_cache.hits_or_insert(preview_width, || {
-            KucThemeBridge::document_host(scene.theme.clone(), scene.typography)
-                .document_host_action_hits(
-                    scene.tree.root(),
-                    UiTreeRenderArea {
-                        x: 0,
-                        y: 0,
-                        width: preview_width,
-                        height: scene.content_height.ceil().max(1.0) as usize,
-                        scroll_y: 0.0,
-                    },
-                )
+            KucThemeBridge::document_host_with_typography(
+                scene.theme.clone(),
+                scene.document_typography,
+            )
+            .document_host_action_hits(
+                scene.tree.root(),
+                UiTreeRenderArea {
+                    x: 0,
+                    y: 0,
+                    width: preview_width,
+                    height: scene.content_height.ceil().max(1.0) as usize,
+                    scroll_y: 0.0,
+                },
+            )
         })
     }
 
@@ -74,7 +77,11 @@ impl StorybookHostActionHits {
         preview_height: f32,
         scroll_y: f32,
     ) -> Vec<UiTreeNodeHit> {
-        KucThemeBridge::document_host(scene.theme.clone(), scene.typography).viewport_node_hits(
+        KucThemeBridge::document_host_with_typography(
+            scene.theme.clone(),
+            scene.document_typography,
+        )
+        .viewport_node_hits(
             scene.tree.root(),
             UiTreeRenderArea {
                 x: 0,
@@ -132,22 +139,24 @@ impl StorybookHostActionHits {
                 effective_scroll_y,
             );
         }
-        let (hits, node_hits) =
-            KucThemeBridge::document_host(scene.theme.clone(), scene.typography)
-                .viewport_interaction_hits(
-                    root,
-                    UiTreeRenderArea {
-                        x: 0,
-                        y: 0,
-                        width: preview_width,
-                        height: preview_height.max(1),
-                        scroll_y: if slideshow || scene.fullscreen_diagram_active() {
-                            0.0
-                        } else {
-                            Self::render_scroll_delta(scene, scroll_y)
-                        },
-                    },
-                );
+        let (hits, node_hits) = KucThemeBridge::document_host_with_typography(
+            scene.theme.clone(),
+            scene.document_typography,
+        )
+        .viewport_interaction_hits(
+            root,
+            UiTreeRenderArea {
+                x: 0,
+                y: 0,
+                width: preview_width,
+                height: preview_height.max(1),
+                scroll_y: if slideshow || scene.fullscreen_diagram_active() {
+                    0.0
+                } else {
+                    Self::render_scroll_delta(scene, scroll_y)
+                },
+            },
+        );
         if slideshow {
             return (Arc::new(hits), node_hits);
         }

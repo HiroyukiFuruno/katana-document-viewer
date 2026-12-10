@@ -43,7 +43,7 @@ impl DocumentViewerStorybookHost {
         output: &PreviewOutput,
         config: &KucViewerConfig,
     ) -> Result<KucViewerPlan, KucViewerError> {
-        Ok(self.adapter.render(output, config))
+        self.adapter.render(output, config)
     }
 }
 

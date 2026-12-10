@@ -1,10 +1,17 @@
-use katana_document_viewer::{KdvThemeMode, KdvThemeSnapshot, ViewerTypographyConfig};
+use katana_document_viewer::{
+    KdvThemeMode, KdvThemeSnapshot, ViewerNodePlanMetrics, ViewerTypographyConfig,
+};
 use katana_ui_core::raster_host::{UiTreeDocumentTypography, UiTreeTextRoleBaselineTypography};
-use katana_ui_core::text_raster::{PlatformTextFaceSelection, PlatformTextRasterConfig};
-use katana_ui_core::theme::{ColorToken, Rgba, ThemeId, ThemeSnapshot};
+use katana_ui_core::text_raster::{
+    PlatformTextFaceSelection, PlatformTextMetricsRequest, PlatformTextRasterConfig,
+    PlatformTextRasterizer,
+};
+use katana_ui_core::theme::{ColorToken, FontFamily, FontToken, Rgba, ThemeId, ThemeSnapshot};
 use katana_ui_core_storybook::UiTreeSurfaceHost;
+use std::collections::HashMap;
 #[cfg(any(target_os = "windows", target_os = "linux"))]
 use std::path::PathBuf;
+use std::sync::{Mutex, OnceLock};
 
 const KATANA_HEADING_1_SIZE_RATIO: f32 = 1.5;
 const KATANA_HEADING_2_PROGRESS: f32 = 0.835;
@@ -12,10 +19,104 @@ const KATANA_HEADING_3_PROGRESS: f32 = 0.668;
 const KATANA_HEADING_4_PROGRESS: f32 = 0.501;
 const KATANA_HEADING_5_PROGRESS: f32 = 0.334;
 const KATANA_HEADING_6_PROGRESS: f32 = 0.167;
+// KatanA's CommonMark renderer uses this logical item spacing between widgets.
+// It is independent of the surface scale factor, which is applied by the
+// render surface rather than the viewer node plan.
+const KATANA_MARKDOWN_ITEM_SPACING_Y: f32 = 4.0;
 
 pub(crate) struct KucThemeBridge;
 
+#[derive(Clone)]
+struct MeasuredViewerTypography {
+    plan: ViewerNodePlanMetrics,
+    body_baseline: f32,
+    heading_baselines: [f32; 6],
+}
+
+type ViewerMetricsCache = Mutex<HashMap<u16, MeasuredViewerTypography>>;
+
+static VIEWER_METRICS_CACHE: OnceLock<ViewerMetricsCache> = OnceLock::new();
+
 impl KucThemeBridge {
+    pub(crate) fn viewer_node_plan_metrics(
+        typography: ViewerTypographyConfig,
+    ) -> Result<ViewerNodePlanMetrics, String> {
+        let font_size = typography.preview_font_size;
+        let cache = VIEWER_METRICS_CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+        if let Some(metrics) = cache
+            .lock()
+            .map_err(|_| "viewer metrics cache lock poisoned".to_string())?
+            .get(&font_size)
+            .cloned()
+        {
+            return Ok(metrics.plan);
+        }
+
+        let measured = Self::measure_viewer_node_plan_metrics(typography);
+        Self::cache_successful_measurement(cache, font_size, &measured)?;
+        measured.map(|metrics| metrics.plan)
+    }
+
+    fn measure_viewer_node_plan_metrics(
+        typography: ViewerTypographyConfig,
+    ) -> Result<MeasuredViewerTypography, String> {
+        let mut rasterizer = PlatformTextRasterizer::new_with_face_selection(
+            Self::katana_text_raster_config(),
+            Self::katana_text_face_selection(),
+        );
+        let body_size = f32::from(typography.preview_font_size);
+        let heading_sizes = [
+            body_size * KATANA_HEADING_1_SIZE_RATIO,
+            body_size
+                + (body_size * KATANA_HEADING_1_SIZE_RATIO - body_size) * KATANA_HEADING_2_PROGRESS,
+            body_size
+                + (body_size * KATANA_HEADING_1_SIZE_RATIO - body_size) * KATANA_HEADING_3_PROGRESS,
+            body_size
+                + (body_size * KATANA_HEADING_1_SIZE_RATIO - body_size) * KATANA_HEADING_4_PROGRESS,
+            body_size
+                + (body_size * KATANA_HEADING_1_SIZE_RATIO - body_size) * KATANA_HEADING_5_PROGRESS,
+            body_size
+                + (body_size * KATANA_HEADING_1_SIZE_RATIO - body_size) * KATANA_HEADING_6_PROGRESS,
+        ];
+        let body = Self::measure_line(&mut rasterizer, body_size)?;
+        let mut heading_row_heights = [0.0; 6];
+        let mut heading_baselines = [0.0; 6];
+        for (index, size) in heading_sizes.into_iter().enumerate() {
+            let metrics = Self::measure_line(&mut rasterizer, size)?;
+            heading_row_heights[index] = metrics.line_height_px;
+            heading_baselines[index] = metrics.baseline_px;
+        }
+        Ok(MeasuredViewerTypography {
+            plan: ViewerNodePlanMetrics::new_with_layout(
+                body.line_height_px,
+                heading_row_heights,
+                body.line_height_px,
+                KATANA_MARKDOWN_ITEM_SPACING_Y,
+            ),
+            body_baseline: body.baseline_px,
+            heading_baselines,
+        })
+    }
+
+    fn measure_line(
+        rasterizer: &mut PlatformTextRasterizer,
+        size: f32,
+    ) -> Result<katana_ui_core::text_raster::PlatformTextMetrics, String> {
+        let request = PlatformTextMetricsRequest::from_text(
+            "Ag",
+            FontToken {
+                name: "viewer-plan-metrics".to_string(),
+                family: FontFamily::Proportional,
+                size,
+                weight: 400,
+            },
+            1.0,
+        );
+        rasterizer
+            .measure_text(&request)
+            .map_err(|error| format!("KUC viewer line-height measurement failed: {error:?}"))
+    }
+
     pub(crate) fn body_line_height(typography: ViewerTypographyConfig) -> f32 {
         21.0 * f32::from(typography.preview_font_size) / 14.0
     }
@@ -23,6 +124,49 @@ impl KucThemeBridge {
     pub(crate) fn document_typography(
         typography: ViewerTypographyConfig,
     ) -> UiTreeDocumentTypography {
+        let font_size = f32::from(typography.preview_font_size);
+        let scale = font_size / 14.0;
+        UiTreeDocumentTypography::new()
+            .with_body_baseline(UiTreeTextRoleBaselineTypography::new(
+                font_size,
+                Self::body_line_height(typography),
+                12.5 * scale,
+            ))
+            .with_heading_1_baseline(UiTreeTextRoleBaselineTypography::new(
+                font_size * KATANA_HEADING_1_SIZE_RATIO,
+                31.5 * scale,
+                18.5 * scale,
+            ))
+            .with_heading_2_baseline(UiTreeTextRoleBaselineTypography::new(
+                font_size + font_size * 0.5 * KATANA_HEADING_2_PROGRESS,
+                30.0 * scale,
+                17.5 * scale,
+            ))
+            .with_heading_3_baseline(UiTreeTextRoleBaselineTypography::new(
+                font_size + font_size * 0.5 * KATANA_HEADING_3_PROGRESS,
+                28.0 * scale,
+                16.5 * scale,
+            ))
+            .with_heading_4_baseline(UiTreeTextRoleBaselineTypography::new(
+                font_size + font_size * 0.5 * KATANA_HEADING_4_PROGRESS,
+                26.5 * scale,
+                15.5 * scale,
+            ))
+            .with_heading_5_baseline(UiTreeTextRoleBaselineTypography::new(
+                font_size + font_size * 0.5 * KATANA_HEADING_5_PROGRESS,
+                24.5 * scale,
+                14.5 * scale,
+            ))
+            .with_heading_6_baseline(UiTreeTextRoleBaselineTypography::new(
+                font_size + font_size * 0.5 * KATANA_HEADING_6_PROGRESS,
+                23.0 * scale,
+                13.5 * scale,
+            ))
+    }
+
+    pub(crate) fn try_document_typography(
+        typography: ViewerTypographyConfig,
+    ) -> Result<UiTreeDocumentTypography, String> {
         let font_size = f32::from(typography.preview_font_size);
         let heading_1_font_size = font_size * KATANA_HEADING_1_SIZE_RATIO;
         let heading_2_font_size =
@@ -35,45 +179,77 @@ impl KucThemeBridge {
             font_size + (heading_1_font_size - font_size) * KATANA_HEADING_5_PROGRESS;
         let heading_6_font_size =
             font_size + (heading_1_font_size - font_size) * KATANA_HEADING_6_PROGRESS;
-        let scale = font_size / 14.0;
-        UiTreeDocumentTypography::new()
+        let measured = Self::measured_viewer_typography(typography)?;
+        Ok(UiTreeDocumentTypography::new()
             .with_body_baseline(UiTreeTextRoleBaselineTypography::new(
                 font_size,
-                Self::body_line_height(typography),
-                12.5 * scale,
+                measured.plan.body_row_height(),
+                measured.body_baseline,
             ))
             .with_heading_1_baseline(UiTreeTextRoleBaselineTypography::new(
                 heading_1_font_size,
-                31.5 * scale,
-                18.5 * scale,
+                measured.plan.heading_row_height(1),
+                measured.heading_baselines[0],
             ))
             .with_heading_2_baseline(UiTreeTextRoleBaselineTypography::new(
                 heading_2_font_size,
-                30.0 * scale,
-                17.5 * scale,
+                measured.plan.heading_row_height(2),
+                measured.heading_baselines[1],
             ))
             .with_heading_3_baseline(UiTreeTextRoleBaselineTypography::new(
                 heading_3_font_size,
-                28.0 * scale,
-                16.5 * scale,
+                measured.plan.heading_row_height(3),
+                measured.heading_baselines[2],
             ))
             .with_heading_4_baseline(UiTreeTextRoleBaselineTypography::new(
                 heading_4_font_size,
-                26.5 * scale,
-                15.5 * scale,
+                measured.plan.heading_row_height(4),
+                measured.heading_baselines[3],
             ))
             .with_heading_5_baseline(UiTreeTextRoleBaselineTypography::new(
                 heading_5_font_size,
-                24.5 * scale,
-                14.5 * scale,
+                measured.plan.heading_row_height(5),
+                measured.heading_baselines[4],
             ))
             .with_heading_6_baseline(UiTreeTextRoleBaselineTypography::new(
                 heading_6_font_size,
-                23.0 * scale,
-                13.5 * scale,
-            ))
+                measured.plan.heading_row_height(6),
+                measured.heading_baselines[5],
+            )))
     }
 
+    fn measured_viewer_typography(
+        typography: ViewerTypographyConfig,
+    ) -> Result<MeasuredViewerTypography, String> {
+        let cache = VIEWER_METRICS_CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+        if let Some(measured) = cache
+            .lock()
+            .map_err(|_| "viewer metrics cache lock poisoned".to_string())?
+            .get(&typography.preview_font_size)
+            .cloned()
+        {
+            return Ok(measured);
+        }
+        let measured = Self::measure_viewer_node_plan_metrics(typography);
+        Self::cache_successful_measurement(cache, typography.preview_font_size, &measured)?;
+        measured
+    }
+
+    fn cache_successful_measurement(
+        cache: &ViewerMetricsCache,
+        font_size: u16,
+        measured: &Result<MeasuredViewerTypography, String>,
+    ) -> Result<(), String> {
+        if let Ok(metrics) = measured {
+            cache
+                .lock()
+                .map_err(|_| "viewer metrics cache lock poisoned".to_string())?
+                .insert(font_size, metrics.clone());
+        }
+        Ok(())
+    }
+
+    #[cfg(test)]
     pub(crate) fn document_host(
         theme: ThemeSnapshot,
         typography: ViewerTypographyConfig,
@@ -93,6 +269,32 @@ impl KucThemeBridge {
         } else {
             Self::document_typography(typography)
         };
+        UiTreeSurfaceHost::with_text_raster_config_and_document_typography(
+            theme,
+            Self::katana_text_raster_config(),
+            Self::katana_text_face_selection(),
+            document_typography,
+        )
+    }
+
+    pub(crate) fn try_document_host(
+        theme: ThemeSnapshot,
+        typography: ViewerTypographyConfig,
+    ) -> Result<UiTreeSurfaceHost, String> {
+        Ok(
+            UiTreeSurfaceHost::with_text_raster_config_and_document_typography(
+                theme,
+                Self::katana_text_raster_config(),
+                Self::katana_text_face_selection(),
+                Self::try_document_typography(typography)?,
+            ),
+        )
+    }
+
+    pub(crate) fn document_host_with_typography(
+        theme: ThemeSnapshot,
+        document_typography: UiTreeDocumentTypography,
+    ) -> UiTreeSurfaceHost {
         UiTreeSurfaceHost::with_text_raster_config_and_document_typography(
             theme,
             Self::katana_text_raster_config(),
@@ -296,11 +498,38 @@ impl KucThemeBridge {
 
 #[cfg(test)]
 mod tests {
-    use super::KucThemeBridge;
-    use katana_document_viewer::KdvThemeSnapshot;
+    use super::{KucThemeBridge, MeasuredViewerTypography};
+    use katana_document_viewer::{KdvThemeSnapshot, ViewerNodePlanMetrics};
     use katana_ui_core::text_raster::PlatformTextFaceSelection;
     #[cfg(not(any(target_os = "windows", target_os = "linux")))]
     use katana_ui_core::text_raster::PlatformTextRasterConfig;
+    use std::collections::HashMap;
+    use std::sync::Mutex;
+
+    #[test]
+    fn failed_viewer_metrics_measurement_is_not_cached_before_retry() -> Result<(), String> {
+        let cache = Mutex::new(HashMap::new());
+        let failed = Err("transient measurement failure".to_string());
+
+        KucThemeBridge::cache_successful_measurement(&cache, 14, &failed)?;
+        assert!(cache.lock().map_err(|error| error.to_string())?.is_empty());
+
+        let successful = Ok(MeasuredViewerTypography {
+            plan: ViewerNodePlanMetrics::new_with_layout(20.0, [21.0; 6], 20.0, 4.0),
+            body_baseline: 12.0,
+            heading_baselines: [13.0; 6],
+        });
+        KucThemeBridge::cache_successful_measurement(&cache, 14, &successful)?;
+
+        let cached = cache
+            .lock()
+            .map_err(|error| error.to_string())?
+            .get(&14)
+            .cloned()
+            .ok_or("successful retry was not cached")?;
+        assert_eq!(cached.plan.body_row_height(), 20.0);
+        Ok(())
+    }
 
     #[test]
     fn bridge_passes_kdv_table_theme_tokens_to_kuc() -> Result<(), Box<dyn std::error::Error>> {

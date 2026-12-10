@@ -4,6 +4,7 @@ use katana_document_viewer::{
     ViewerTypographyConfig,
 };
 use katana_document_viewer::{ViewerNodeKind, ViewerNodePlan, ViewerSearchTarget};
+use katana_ui_core::raster_host::UiTreeDocumentTypography;
 use katana_ui_core::render_model::UiTree;
 use katana_ui_core::theme::ThemeSnapshot;
 use katana_ui_core_storybook::{
@@ -21,6 +22,7 @@ pub struct PreviewScene {
     pub node_count: usize,
     pub mode: ViewerMode,
     pub typography: ViewerTypographyConfig,
+    pub document_typography: UiTreeDocumentTypography,
     pub export_surface: bool,
     pub asset_request_count: usize,
     pub asset_request_key: String,
@@ -159,12 +161,11 @@ pub fn viewer_targets(
     plan: &ViewerNodePlan,
     tree: &UiTree,
     theme: &ThemeSnapshot,
-    typography: ViewerTypographyConfig,
-    export_surface: bool,
     width: f32,
     height: f32,
-) -> Vec<ViewerTarget> {
-    let rendered_hits = rendered_node_hits(tree, theme, typography, export_surface, width, height);
+    document_typography: UiTreeDocumentTypography,
+) -> Result<Vec<ViewerTarget>, String> {
+    let rendered_hits = rendered_node_hits(tree, theme, width, height, document_typography);
     let rendered_rects = rendered_node_rects(&rendered_hits);
     let semantic_rects = rendered_semantic_rects(&rendered_hits);
     let mut targets = plan
@@ -185,24 +186,38 @@ pub fn viewer_targets(
         })
         .collect::<Vec<_>>();
     append_semantic_alias_targets(&mut targets, &rendered_hits);
-    targets
+    Ok(targets)
 }
 
-pub fn scroll_redraw_sensitive_rects(plan: &ViewerNodePlan) -> Vec<ViewerRect> {
+pub fn scroll_redraw_sensitive_rects(
+    plan: &ViewerNodePlan,
+    targets: &[ViewerTarget],
+) -> Vec<ViewerRect> {
+    let rendered_rects = targets
+        .iter()
+        .map(|target| (target.node_id.0.as_str(), target.rect))
+        .collect::<BTreeMap<_, _>>();
     plan.nodes
         .iter()
-        .filter(|node| {
-            matches!(node.kind, ViewerNodeKind::Table)
-                || (matches!(
-                    node.kind,
-                    ViewerNodeKind::Paragraph
-                        | ViewerNodeKind::List
-                        | ViewerNodeKind::Html { .. }
-                        | ViewerNodeKind::Alert { .. }
-                ) && node.rect.height >= 96.0)
+        .filter(|node| sensitive_scroll_redraw_kind(&node.kind, node.rect.height))
+        .map(|node| {
+            rendered_rects
+                .get(node.node_id.0.as_str())
+                .copied()
+                .unwrap_or(node.rect)
         })
-        .map(|node| node.rect)
         .collect()
+}
+
+fn sensitive_scroll_redraw_kind(kind: &ViewerNodeKind, height: f32) -> bool {
+    matches!(kind, ViewerNodeKind::Table)
+        || (matches!(
+            kind,
+            ViewerNodeKind::Paragraph
+                | ViewerNodeKind::List
+                | ViewerNodeKind::Html { .. }
+                | ViewerNodeKind::Alert { .. }
+        ) && height >= 96.0)
 }
 
 pub(crate) fn scroll_redraw_diagram_boundary_rects(
@@ -252,12 +267,11 @@ fn scroll_redraw_band_y_for_diagram_boundaries(
 fn rendered_node_hits(
     tree: &UiTree,
     theme: &ThemeSnapshot,
-    typography: ViewerTypographyConfig,
-    export_surface: bool,
     width: f32,
     height: f32,
+    document_typography: UiTreeDocumentTypography,
 ) -> Vec<UiTreeNodeHit> {
-    KucThemeBridge::document_host_for_surface(theme.clone(), typography, export_surface)
+    KucThemeBridge::document_host_with_typography(theme.clone(), document_typography)
         .document_node_hits(
             tree.root(),
             UiTreeRenderArea {
@@ -375,8 +389,21 @@ pub fn viewer_internal_anchor_lookup(
 
 #[cfg(test)]
 mod tests {
-    use super::scroll_redraw_band_y_for_diagram_boundaries;
-    use katana_document_viewer::ViewerRect;
+    use super::{scroll_redraw_band_y_for_diagram_boundaries, sensitive_scroll_redraw_kind};
+    use katana_document_viewer::{ViewerNodeKind, ViewerRect};
+
+    #[test]
+    fn table_remains_scroll_redraw_sensitive_after_heading_shift() {
+        assert!(sensitive_scroll_redraw_kind(&ViewerNodeKind::Table, 1.0));
+        assert!(!sensitive_scroll_redraw_kind(
+            &ViewerNodeKind::Paragraph,
+            95.0
+        ));
+        assert!(sensitive_scroll_redraw_kind(
+            &ViewerNodeKind::Paragraph,
+            96.0
+        ));
+    }
 
     #[test]
     fn diagram_boundary_extends_redraw_band_at_boundary_offsets() {

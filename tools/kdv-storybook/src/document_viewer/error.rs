@@ -12,6 +12,7 @@ pub enum KucMissingCapability {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum KucViewerError {
+    ViewerMetrics(String),
     #[expect(
         dead_code,
         reason = "Capability errors are reserved for adapter-boundary failures; the current Storybook path has no such failure."
@@ -22,6 +23,7 @@ pub enum KucViewerError {
 impl Display for KucViewerError {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> std::fmt::Result {
         match self {
+            Self::ViewerMetrics(error) => write!(formatter, "KUC viewer metrics failed: {error}"),
             Self::MissingCapability(capability) => {
                 write!(
                     formatter,
