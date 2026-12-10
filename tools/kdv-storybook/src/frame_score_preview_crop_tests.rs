@@ -285,6 +285,38 @@ fn storybook_score_visual_uses_katana_sample_diagrams_crop_reference()
 }
 
 #[test]
+fn sample_table_uses_preview_theme_backgrounds() -> Result<(), Box<dyn std::error::Error>> {
+    fn find_table(node: &UiNode) -> Option<&UiNode> {
+        if node.kind() == katana_ui_core::render_model::UiNodeKind::Grid
+            && node
+                .props()
+                .grid
+                .cells
+                .first()
+                .is_some_and(|cell| cell.text == "Feature")
+        {
+            return Some(node);
+        }
+        node.children().iter().find_map(find_table)
+    }
+    let scene = PreviewCrop::render_score_scene_for_viewport("katana/sample.md", 748, 792, true)?;
+    let table = find_table(scene.tree.root()).ok_or("sample table missing")?;
+    let color = |name| -> Result<String, Box<dyn std::error::Error>> {
+        let [red, green, blue, _] = scene.theme.color(name).ok_or("theme color missing")?;
+        Ok(format!("#{red:02x}{green:02x}{blue:02x}"))
+    };
+    assert_eq!(
+        Some(color("table-header-background")?.as_str()),
+        table.props().grid.cells[0].appearance.fill_color.as_deref()
+    );
+    assert_eq!(
+        Some(color("table-even-row-background")?.as_str()),
+        table.props().grid.cells[6].appearance.fill_color.as_deref()
+    );
+    Ok(())
+}
+
+#[test]
 fn heading_before_table_preserves_the_planned_vertical_spacing()
 -> Result<(), Box<dyn std::error::Error>> {
     let scene = PreviewCrop::render_score_scene_for_viewport(
