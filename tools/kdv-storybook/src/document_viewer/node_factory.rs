@@ -33,6 +33,7 @@ pub(crate) struct KucNodeFactory<'a> {
     typography: ViewerTypographyConfig,
     export_surface: bool,
     viewer_background: Option<RgbaChannels>,
+    table_backgrounds: [Option<String>; 2],
     fullscreen_viewport_width: Option<u32>,
     fullscreen_viewport_height: Option<u32>,
     table_projections: BTreeMap<String, ViewerTableProjection>,
@@ -61,10 +62,24 @@ impl<'a> KucNodeFactory<'a> {
             typography: ViewerTypographyConfig::default(),
             export_surface: false,
             viewer_background: None,
+            table_backgrounds: [None, None],
             fullscreen_viewport_width: None,
             fullscreen_viewport_height: None,
             table_projections: BTreeMap::new(),
         }
+    }
+
+    pub(crate) fn table_backgrounds(
+        mut self,
+        header: Option<RgbaChannels>,
+        even: Option<RgbaChannels>,
+    ) -> Self {
+        self.table_backgrounds = [header, even].map(|color| {
+            color.and_then(|[red, green, blue, alpha]| {
+                (alpha != 0).then(|| format!("#{red:02x}{green:02x}{blue:02x}"))
+            })
+        });
+        self
     }
 
     pub(crate) fn table_projections(

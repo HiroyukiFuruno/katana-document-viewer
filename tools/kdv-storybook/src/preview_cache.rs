@@ -1,8 +1,9 @@
 use crate::preview_build_request::{PreviewBuildAssetMode, PreviewBuildRequest};
 use crate::preview_scene::PreviewScene;
 use katana_document_viewer::{
-    Artifact, DiagramViewportState, MarkdownSource, PreviewConfig, PreviewError, PreviewOutput,
-    PreviewOutputFactory, PreviewRenderEngine, ViewerMode, ViewerStateEngine, ViewerTaskState,
+    Artifact, DiagramViewportState, KdvThemeSnapshot, MarkdownSource, PreviewConfig, PreviewError,
+    PreviewOutput, PreviewOutputFactory, PreviewRenderEngine, ViewerMode, ViewerStateEngine,
+    ViewerTaskState,
 };
 use std::collections::hash_map::DefaultHasher;
 use std::collections::{BTreeMap, BTreeSet};
@@ -290,6 +291,7 @@ struct LazySceneCacheKey {
     viewport_width_bits: u32,
     viewport_height_bits: u32,
     dark: bool,
+    theme: Option<KdvThemeSnapshot>,
     mode: ViewerMode,
     preview_font_size: u16,
     search_query: String,
@@ -316,6 +318,7 @@ impl LazySceneCacheKey {
             viewport_width_bits: request.viewport.width.to_bits(),
             viewport_height_bits: request.viewport.height.to_bits(),
             dark: request.dark,
+            theme: request.theme.clone(),
             mode: request.mode.clone(),
             preview_font_size: request.typography.preview_font_size,
             search_query: request.search.query.clone(),
