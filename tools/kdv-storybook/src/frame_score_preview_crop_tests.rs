@@ -315,6 +315,65 @@ fn sample_table_uses_preview_theme_backgrounds() -> Result<(), Box<dyn std::erro
 }
 
 #[test]
+fn table_header_pixels_follow_planned_table_positions() -> Result<(), Box<dyn std::error::Error>> {
+    let scene = PreviewCrop::render_score_scene_for_viewport("katana/sample.md", 748, 792, true)?;
+    let target = |needle: &str| {
+        scene
+            .targets
+            .iter()
+            .find(|target| target.source.raw.text.contains(needle))
+            .ok_or_else(|| format!("target missing: {needle}"))
+    };
+    let basic = target("Feature | Status | Notes")?;
+    let single = target("| Header |")?;
+    let scroll_y = basic.rect.y + 30.0;
+    let mut canvas = Canvas::new_scaled_with_raster_scale(
+        748,
+        792,
+        2.0,
+        2.0,
+        StorybookPalette::new(true).preview_background(),
+    );
+    KucThemeBridge::document_host(scene.theme.clone(), scene.typography).render(
+        &mut canvas,
+        scene.tree.root(),
+        SurfaceArea {
+            x: 0,
+            y: 0,
+            width: 748,
+            height: 792,
+            scroll_y,
+        },
+    );
+    let [red, green, blue, _] = scene
+        .theme
+        .color("table-header-background")
+        .ok_or("theme missing")?;
+    let color = (u32::from(red) << 16) | (u32::from(green) << 8) | u32::from(blue);
+    let mut starts = Vec::new();
+    let mut prior = false;
+    for (y, row) in canvas.pixels().chunks(canvas.width()).enumerate() {
+        let occupied = row
+            .iter()
+            .filter(|pixel| **pixel & 0x00ff_ffff == color)
+            .count()
+            > 300;
+        if occupied && !prior {
+            starts.push(y);
+        }
+        prior = occupied;
+    }
+    assert_eq!(starts.len(), 3, "the three table headers must be visible");
+    let pixel_gap = (starts[2] - starts[0]) as f32;
+    let planned_gap = (single.rect.y - basic.rect.y) * 2.0;
+    assert!(
+        (pixel_gap - planned_gap).abs() <= 2.0,
+        "table header pixels must follow planned positions: {pixel_gap} vs {planned_gap}"
+    );
+    Ok(())
+}
+
+#[test]
 fn heading_before_table_preserves_the_planned_vertical_spacing()
 -> Result<(), Box<dyn std::error::Error>> {
     let scene = PreviewCrop::render_score_scene_for_viewport(
