@@ -40,3 +40,38 @@ fn cancellable_wait_recovers_status_after_limit_race() -> std::io::Result<()> {
     );
     Ok(())
 }
+
+#[cfg(target_os = "linux")]
+#[test]
+fn cancellable_wait_reports_an_externally_reaped_child() -> std::io::Result<()> {
+    let config = OfficeWorkerConfig::new("/bin/true".into());
+    let token = OfficeWorkerCancellation::new();
+    let mut child = Command::new("/bin/true").spawn()?;
+    let pid = libc::pid_t::try_from(child.id()).map_err(std::io::Error::other)?;
+    let mut status = 0;
+    // SAFETY: pid は直前に起動した子で、status は有効な書込み先。
+    assert_eq!(unsafe { libc::waitpid(pid, &mut status, 0) }, pid);
+    assert!(matches!(
+        wait(&mut child, &config, &token),
+        Err(OfficeWorkerError::WorkerUnavailable { .. })
+    ));
+    Ok(())
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn cancelled_wait_reports_failure_to_terminate_a_reaped_child() -> std::io::Result<()> {
+    let config = OfficeWorkerConfig::new("/bin/true".into());
+    let token = OfficeWorkerCancellation::new();
+    let mut child = Command::new("/bin/true").spawn()?;
+    let pid = libc::pid_t::try_from(child.id()).map_err(std::io::Error::other)?;
+    let mut status = 0;
+    // SAFETY: pid は直前に起動した子で、status は有効な書込み先。
+    assert_eq!(unsafe { libc::waitpid(pid, &mut status, 0) }, pid);
+    token.cancel();
+    assert!(matches!(
+        wait(&mut child, &config, &token),
+        Err(OfficeWorkerError::WorkerUnavailable { .. })
+    ));
+    Ok(())
+}
