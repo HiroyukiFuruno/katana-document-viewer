@@ -96,6 +96,7 @@ _check: release-contract-source-check fmt-check build-cache-script-test lint ast
 
 build-cache-script-test:
     python3 -m unittest discover -s scripts/maintenance/tests -p 'test_build_cache_simple.py'
+    python3 -m unittest discover -s scripts/maintenance/tests -p 'test_screenshot_failure_propagation.py'
 
 current-preview-crop-verifier-test:
     python3 -B scripts/feasibility/verify-current-preview-crop.py --self-test
@@ -169,50 +170,60 @@ storybook-window-smoke:
 
 # Smoke-test selectable Storybook text reaches the OS clipboard.
 storybook-clipboard-smoke:
-    old_clip=$(bash scripts/clipboard-read.sh 2>/dev/null || true); restore_clipboard() { printf "%s" "$old_clip" | bash scripts/clipboard-write.sh; }; trap restore_clipboard EXIT; {{RTK_CMD}}{{CARGO}} run --release --locked -p kdv-storybook -- --clipboard-smoke; payload=$(bash scripts/clipboard-read.sh); case "$payload" in *"KDV settings"*"Hover highlight"*"katana/sample.md"*"KatanA Rendering"*"Regression"*"Test"*) printf "clipboard-smoke: ok bytes=%s\n" "${#payload}" ;; *) printf "clipboard-smoke: missing expected text\n" >&2; exit 1 ;; esac
+    old_clip=$(bash scripts/clipboard-read.sh 2>/dev/null || true); restore_clipboard() { printf "%s" "$old_clip" | bash scripts/clipboard-write.sh; }; trap restore_clipboard EXIT; {{RTK_CMD}}{{CARGO}} run --release --locked -p kdv-storybook -- --clipboard-smoke && payload=$(bash scripts/clipboard-read.sh) && case "$payload" in *"KDV settings"*"Hover highlight"*"katana/sample.md"*"KatanA Rendering"*"Regression"*"Test"*) printf "clipboard-smoke: ok bytes=%s\n" "${#payload}" ;; *) printf "clipboard-smoke: missing expected text\n" >&2; exit 1 ;; esac
 
 # Smoke-test selectable Storybook text reaches the OS clipboard through the keyboard copy path.
 storybook-clipboard-keyboard-smoke:
-    old_clip=$(bash scripts/clipboard-read.sh 2>/dev/null || true); restore_clipboard() { printf "%s" "$old_clip" | bash scripts/clipboard-write.sh; }; trap restore_clipboard EXIT; {{RTK_CMD}}{{CARGO}} run --release --locked -p kdv-storybook -- --clipboard-keyboard-smoke; payload=$(bash scripts/clipboard-read.sh); case "$payload" in *"KDV settings"*"Hover highlight"*"katana/sample.md"*"KatanA Rendering"*"Regression"*"Test"*) printf "clipboard-keyboard-smoke: ok bytes=%s\n" "${#payload}" ;; *) printf "clipboard-keyboard-smoke: missing expected text\n" >&2; exit 1 ;; esac
+    old_clip=$(bash scripts/clipboard-read.sh 2>/dev/null || true); restore_clipboard() { printf "%s" "$old_clip" | bash scripts/clipboard-write.sh; }; trap restore_clipboard EXIT; {{RTK_CMD}}{{CARGO}} run --release --locked -p kdv-storybook -- --clipboard-keyboard-smoke && payload=$(bash scripts/clipboard-read.sh) && case "$payload" in *"KDV settings"*"Hover highlight"*"katana/sample.md"*"KatanA Rendering"*"Regression"*"Test"*) printf "clipboard-keyboard-smoke: ok bytes=%s\n" "${#payload}" ;; *) printf "clipboard-keyboard-smoke: missing expected text\n" >&2; exit 1 ;; esac
 
 storybook-clipboard-drag-smoke:
-    old_clip=$(bash scripts/clipboard-read.sh 2>/dev/null || true); restore_clipboard() { printf "%s" "$old_clip" | bash scripts/clipboard-write.sh; }; trap restore_clipboard EXIT; {{RTK_CMD}}{{CARGO}} run --release --locked -p kdv-storybook -- --clipboard-drag-smoke; payload=$(bash scripts/clipboard-read.sh); case "$payload" in *"KDV settings"*"Hover highlight"*"katana/sample.md"*"KatanA Rendering"*"Regression"*"Test"*) printf "clipboard-drag-smoke: ok bytes=%s\n" "${#payload}" ;; *) printf "clipboard-drag-smoke: missing expected text\n" >&2; exit 1 ;; esac
+    old_clip=$(bash scripts/clipboard-read.sh 2>/dev/null || true); restore_clipboard() { printf "%s" "$old_clip" | bash scripts/clipboard-write.sh; }; trap restore_clipboard EXIT; {{RTK_CMD}}{{CARGO}} run --release --locked -p kdv-storybook -- --clipboard-drag-smoke && payload=$(bash scripts/clipboard-read.sh) && case "$payload" in *"KDV settings"*"Hover highlight"*"katana/sample.md"*"KatanA Rendering"*"Regression"*"Test"*) printf "clipboard-drag-smoke: ok bytes=%s\n" "${#payload}" ;; *) printf "clipboard-drag-smoke: missing expected text\n" >&2; exit 1 ;; esac
 
 storybook-selection-screenshot-smoke:
-    {{RTK_CMD}}{{CARGO}} run --release --locked -p kdv-storybook -- --selection-screenshot-smoke --screenshot-output target/kdv-storybook-selection-smoke.png; test -s target/kdv-storybook-selection-smoke.png
+    {{RTK_CMD}}{{CARGO}} run --release --locked -p kdv-storybook -- --selection-screenshot-smoke --screenshot-output target/kdv-storybook-selection-smoke.png && test -s target/kdv-storybook-selection-smoke.png
 
 storybook-window-selection-screenshot-smoke:
-    old_clip=$(bash scripts/clipboard-read.sh 2>/dev/null || true); restore_clipboard() { printf "%s" "$old_clip" | bash scripts/clipboard-write.sh; }; trap restore_clipboard EXIT; {{RTK_CMD}}{{CARGO}} run --release --locked -p kdv-storybook -- --window-selection-screenshot-smoke --screenshot-output target/kdv-storybook-window-selection-smoke.png; test -s target/kdv-storybook-window-selection-smoke.png
+    old_clip=$(bash scripts/clipboard-read.sh 2>/dev/null || true); restore_clipboard() { printf "%s" "$old_clip" | bash scripts/clipboard-write.sh; }; trap restore_clipboard EXIT; {{RTK_CMD}}{{CARGO}} run --release --locked -p kdv-storybook -- --window-selection-screenshot-smoke --screenshot-output target/kdv-storybook-window-selection-smoke.png && test -s target/kdv-storybook-window-selection-smoke.png
 
 storybook-window-hover-screenshot-smoke:
-    {{RTK_CMD}}{{CARGO}} run --release --locked -p kdv-storybook -- --window-hover-screenshot-smoke --screenshot-output target/kdv-storybook-window-hover-smoke.png; test -s target/kdv-storybook-window-hover-smoke.png; test -s target/kdv-storybook-window-hover-smoke-hover.png
+    {{RTK_CMD}}{{CARGO}} run --release --locked -p kdv-storybook -- --window-hover-screenshot-smoke --screenshot-output target/kdv-storybook-window-hover-smoke.png && test -s target/kdv-storybook-window-hover-smoke.png && test -s target/kdv-storybook-window-hover-smoke-hover.png
 
 storybook-window-hover-wide-screenshot-smoke:
-    {{RTK_CMD}}{{CARGO}} run --release --locked -p kdv-storybook -- --window-hover-screenshot-smoke --width 2048 --height 1291 --screenshot-output target/kdv-storybook-window-hover-wide-smoke.png; test -s target/kdv-storybook-window-hover-wide-smoke.png; test -s target/kdv-storybook-window-hover-wide-smoke-hover.png
+    {{RTK_CMD}}{{CARGO}} run --release --locked -p kdv-storybook -- --window-hover-screenshot-smoke --width 2048 --height 1291 --screenshot-output target/kdv-storybook-window-hover-wide-smoke.png && test -s target/kdv-storybook-window-hover-wide-smoke.png && test -s target/kdv-storybook-window-hover-wide-smoke-hover.png
 
 storybook-window-footnote-screenshot-smoke:
-    {{RTK_CMD}}{{CARGO}} run --release --locked -p kdv-storybook -- --window-footnote-screenshot-smoke --screenshot-output target/kdv-storybook-window-footnote-smoke.png; test -s target/kdv-storybook-window-footnote-smoke.png; test -s target/kdv-storybook-window-footnote-smoke-reference.png; test -s target/kdv-storybook-window-footnote-smoke-definition.png
+    {{RTK_CMD}}{{CARGO}} run --release --locked -p kdv-storybook -- --window-footnote-screenshot-smoke --screenshot-output target/kdv-storybook-window-footnote-smoke.png && test -s target/kdv-storybook-window-footnote-smoke.png && test -s target/kdv-storybook-window-footnote-smoke-reference.png && test -s target/kdv-storybook-window-footnote-smoke-definition.png
 
 storybook-window-table-screenshot-smoke:
-    {{RTK_CMD}}{{CARGO}} run --release --locked -p kdv-storybook -- --window-table-screenshot-smoke --screenshot-output target/kdv-storybook-window-table-smoke.png; test -s target/kdv-storybook-window-table-smoke.png
+    {{RTK_CMD}}{{CARGO}} run --release --locked -p kdv-storybook -- --window-table-screenshot-smoke --screenshot-output target/kdv-storybook-window-table-smoke.png && test -s target/kdv-storybook-window-table-smoke.png
 
 storybook-window-code-copy-screenshot-smoke:
-    old_clip=$(bash scripts/clipboard-read.sh 2>/dev/null || true); restore_clipboard() { printf "%s" "$old_clip" | bash scripts/clipboard-write.sh; }; trap restore_clipboard EXIT; {{RTK_CMD}}{{CARGO}} run --release --locked -p kdv-storybook -- --window-code-copy-screenshot-smoke --screenshot-output target/kdv-storybook-window-code-copy-smoke.png; test -s target/kdv-storybook-window-code-copy-smoke.png; test -s target/kdv-storybook-window-code-copy-smoke-hover.png; test -s target/kdv-storybook-window-code-copy-smoke-copied.png; payload=$(bash scripts/clipboard-read.sh); case "$payload" in *"fn main"*) printf "window-code-copy-screenshot-smoke: ok bytes=%s\n" "${#payload}" ;; *) printf "window-code-copy-screenshot-smoke: missing expected code payload\n" >&2; exit 1 ;; esac
+    old_clip=$(bash scripts/clipboard-read.sh 2>/dev/null || true); restore_clipboard() { printf "%s" "$old_clip" | bash scripts/clipboard-write.sh; }; trap restore_clipboard EXIT; {{RTK_CMD}}{{CARGO}} run --release --locked -p kdv-storybook -- --window-code-copy-screenshot-smoke --screenshot-output target/kdv-storybook-window-code-copy-smoke.png && test -s target/kdv-storybook-window-code-copy-smoke.png && test -s target/kdv-storybook-window-code-copy-smoke-hover.png && test -s target/kdv-storybook-window-code-copy-smoke-copied.png && payload=$(bash scripts/clipboard-read.sh) && case "$payload" in *"fn main"*) printf "window-code-copy-screenshot-smoke: ok bytes=%s\n" "${#payload}" ;; *) printf "window-code-copy-screenshot-smoke: missing expected code payload\n" >&2; exit 1 ;; esac
 
 storybook-selection-contract-check-core:
     {{RTK_CMD}}{{CARGO}} test -p kdv-storybook --locked storybook_window_visible_text_runs_are_individually_selectable_and_copyable -- --test-threads=1
 
 storybook-slideshow-screenshot-smoke:
-    {{RTK_CMD}}{{CARGO}} run --release --locked -p kdv-storybook -- --slideshow-screenshot-smoke --screenshot-output target/kdv-storybook-slideshow-smoke.png; test -s target/kdv-storybook-slideshow-smoke.png; test -s target/kdv-storybook-slideshow-smoke-mode.png; test -s target/kdv-storybook-slideshow-smoke-next.png; test -s target/kdv-storybook-slideshow-smoke-previous.png; test -s target/kdv-storybook-slideshow-smoke-close.png
+    {{RTK_CMD}}{{CARGO}} run --release --locked -p kdv-storybook -- --slideshow-screenshot-smoke --screenshot-output target/kdv-storybook-slideshow-smoke.png && test -s target/kdv-storybook-slideshow-smoke.png && test -s target/kdv-storybook-slideshow-smoke-mode.png && test -s target/kdv-storybook-slideshow-smoke-next.png && test -s target/kdv-storybook-slideshow-smoke-previous.png && test -s target/kdv-storybook-slideshow-smoke-close.png
 
 storybook-window-slideshow-screenshot-smoke:
-    {{RTK_CMD}}{{CARGO}} run --release --locked -p kdv-storybook -- --window-slideshow-screenshot-smoke --screenshot-output target/kdv-storybook-window-slideshow-smoke.png; test -s target/kdv-storybook-window-slideshow-smoke.png; test -s target/kdv-storybook-window-slideshow-smoke-mode.png; test -s target/kdv-storybook-window-slideshow-smoke-next.png; test -s target/kdv-storybook-window-slideshow-smoke-previous.png; test -s target/kdv-storybook-window-slideshow-smoke-close.png
+    {{RTK_CMD}}{{CARGO}} run --release --locked -p kdv-storybook -- --window-slideshow-screenshot-smoke --screenshot-output target/kdv-storybook-window-slideshow-smoke.png && test -s target/kdv-storybook-window-slideshow-smoke.png && test -s target/kdv-storybook-window-slideshow-smoke-mode.png && test -s target/kdv-storybook-window-slideshow-smoke-next.png && test -s target/kdv-storybook-window-slideshow-smoke-previous.png && test -s target/kdv-storybook-window-slideshow-smoke-close.png
 
 storybook-window-sidebar-screenshot-smoke:
-    {{RTK_CMD}}{{CARGO}} run --release --locked -p kdv-storybook -- --window-sidebar-screenshot-smoke --screenshot-output target/kdv-storybook-window-sidebar-smoke.png; test -s target/kdv-storybook-window-sidebar-smoke.png; test -s target/kdv-storybook-window-sidebar-smoke-file-hover.png; test -s target/kdv-storybook-window-sidebar-smoke-file-click.png; test -s target/kdv-storybook-window-sidebar-smoke-settings-hover.png; test -s target/kdv-storybook-window-sidebar-smoke-settings-click.png
+    {{RTK_CMD}}{{CARGO}} run --release --locked -p kdv-storybook -- --window-sidebar-screenshot-smoke --screenshot-output target/kdv-storybook-window-sidebar-smoke.png
+    test -s target/kdv-storybook-window-sidebar-smoke.png
+    test -s target/kdv-storybook-window-sidebar-smoke-file-hover.png
+    test -s target/kdv-storybook-window-sidebar-smoke-file-click.png
+    test -s target/kdv-storybook-window-sidebar-smoke-settings-hover.png
+    test -s target/kdv-storybook-window-sidebar-smoke-settings-click.png
 
 storybook-window-sidebar-narrow-screenshot-smoke:
-    {{RTK_CMD}}{{CARGO}} run --release --locked -p kdv-storybook -- --window-sidebar-screenshot-smoke --width 816 --height 518 --screenshot-output target/kdv-storybook-window-sidebar-narrow-smoke.png; test -s target/kdv-storybook-window-sidebar-narrow-smoke.png; test -s target/kdv-storybook-window-sidebar-narrow-smoke-file-hover.png; test -s target/kdv-storybook-window-sidebar-narrow-smoke-file-click.png; test -s target/kdv-storybook-window-sidebar-narrow-smoke-settings-hover.png; test -s target/kdv-storybook-window-sidebar-narrow-smoke-settings-click.png
+    {{RTK_CMD}}{{CARGO}} run --release --locked -p kdv-storybook -- --window-sidebar-screenshot-smoke --width 816 --height 518 --screenshot-output target/kdv-storybook-window-sidebar-narrow-smoke.png
+    test -s target/kdv-storybook-window-sidebar-narrow-smoke.png
+    test -s target/kdv-storybook-window-sidebar-narrow-smoke-file-hover.png
+    test -s target/kdv-storybook-window-sidebar-narrow-smoke-file-click.png
+    test -s target/kdv-storybook-window-sidebar-narrow-smoke-settings-hover.png
+    test -s target/kdv-storybook-window-sidebar-narrow-smoke-settings-click.png
 
 storybook-window-sidebar-large-screenshot-smoke:
     #!/usr/bin/env bash

@@ -1,5 +1,5 @@
 use crate::KucViewerConfig;
-use crate::catalog::StorybookFixture;
+use crate::catalog::{FixtureIoError, StorybookFixture};
 use katana_document_viewer::KdvThemeSnapshot;
 use katana_document_viewer::{
     DiagramViewportState, MarkdownSource, PreviewConfig, PreviewTheme, ViewerInteractionConfig,
@@ -38,12 +38,16 @@ impl PreviewBuildSupport {
     pub(crate) fn source_for_fixture(
         fixture: &StorybookFixture,
     ) -> Result<MarkdownSource, Box<dyn std::error::Error>> {
-        let source_path = fixture.path.canonicalize()?;
+        let source_path = fixture
+            .path
+            .canonicalize()
+            .map_err(|err| FixtureIoError::new("canonicalize", &fixture.path, err))?;
         let document_id = Self::document_id_for_path(&source_path);
         let content = if Self::is_image_fixture(&source_path) {
             Self::file_uri_for_document_id(&document_id)
         } else {
-            std::fs::read_to_string(&source_path)?
+            std::fs::read_to_string(&source_path)
+                .map_err(|err| FixtureIoError::new("read", &source_path, err))?
         };
         Ok(MarkdownSource {
             content,
