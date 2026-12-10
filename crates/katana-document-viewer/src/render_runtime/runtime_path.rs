@@ -1,0 +1,59 @@
+use katana_render_runtime::{RenderError, RenderKind, RuntimePathResolver};
+use std::fs::{File, OpenOptions};
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard};
+
+static RUNTIME_PATH_LOCK: Mutex<()> = Mutex::new(());
+
+pub(crate) struct KrrRuntimePath;
+
+impl KrrRuntimePath {
+    pub(crate) fn resolve(kind: RenderKind) -> Result<PathBuf, RenderError> {
+        let Some(env_name) = runtime_asset_override(kind) else {
+            return RuntimePathResolver::resolve(kind, None);
+        };
+        if std::env::var_os(env_name).is_some() {
+            return RuntimePathResolver::resolve(kind, None);
+        }
+        // 複数の初回描画が同じ KRR 埋込 asset を同時に展開すると、読込中のファイルが更新される。
+        let _guard = runtime_path_guard(&RUNTIME_PATH_LOCK)?;
+        let _file_guard = runtime_file_lock(&std::env::temp_dir())?;
+        RuntimePathResolver::resolve(kind, None)
+    }
+}
+
+fn runtime_asset_override(kind: RenderKind) -> Option<&'static str> {
+    match kind {
+        RenderKind::Mermaid => Some("MERMAID_JS"),
+        RenderKind::Drawio => Some("DRAWIO_JS"),
+        RenderKind::MathJax => Some("MATHJAX_JS"),
+        RenderKind::PlantUml => None,
+    }
+}
+
+fn runtime_path_guard(lock: &Mutex<()>) -> Result<MutexGuard<'_, ()>, RenderError> {
+    lock.lock().map_err(|_| {
+        RenderError::RuntimeResolution("KRR runtime asset initialization lock is poisoned".into())
+    })
+}
+
+fn runtime_file_lock(temp: &Path) -> Result<File, RenderError> {
+    let directory = temp.join("katana-render-runtime");
+    std::fs::create_dir_all(&directory).map_err(runtime_lock_error)?;
+    let file = OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(directory.join("kdv-runtime-assets.lock"))
+        .map_err(runtime_lock_error)?;
+    file.lock().map_err(runtime_lock_error)?;
+    Ok(file)
+}
+
+fn runtime_lock_error(error: std::io::Error) -> RenderError {
+    RenderError::RuntimeResolution(format!("KRR runtime asset lock failed: {error}"))
+}
+
+#[cfg(test)]
+#[path = "runtime_path_tests.rs"]
+mod tests;

@@ -27,6 +27,10 @@ on:
         description: Optional integration test target, to avoid building unrelated targets
         type: string
         default: ''
+      verify_install_only:
+        description: Verify platform tool installation without running a Cargo test
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -41,6 +45,11 @@ jobs:
     if: github.event_name != 'workflow_dispatch' || inputs.verify_platform == 'full'
     runs-on: ubuntu-24.04
     steps:
+      - name: Reject invalid install-only request
+        if: github.event_name == 'workflow_dispatch' && inputs.verify_install_only == true
+        run: |
+          echo 'Install-only verification requires the Windows platform.' >&2
+          exit 1
       - name: Checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
@@ -165,8 +174,15 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && inputs.verify_platform != 'full'
     runs-on: ${{ inputs.verify_platform == 'linux' && 'ubuntu-24.04' || inputs.verify_platform == 'macos' && 'macos-latest' || 'windows-latest' }}
     steps:
+      - name: Reject invalid install-only request
+        if: inputs.verify_install_only == true && inputs.verify_platform != 'windows'
+        shell: bash
+        run: |
+          echo 'Install-only verification requires the Windows platform.' >&2
+          exit 1
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
       - uses: dtolnay/rust-toolchain@3c5f7ea28cd621ae0bf5283f0e981fb97b8a7af9 # master
+        if: inputs.verify_install_only != true
         with:
           toolchain: stable
       - name: Install Linux render dependencies
@@ -178,12 +194,21 @@ jobs:
         if: inputs.verify_platform == 'macos'
         run: brew list graphviz || brew install graphviz
       - name: Install Graphviz on Windows
-        if: inputs.verify_platform == 'windows'
+        if: inputs.verify_platform == 'windows' && inputs.verify_install_only != true
         shell: pwsh
         run: |
           choco install graphviz --no-progress -y
           'GRAPHVIZ_DOT=C:\Program Files\Graphviz\bin\dot.exe' | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: Install just on Windows
+        if: inputs.verify_platform == 'windows' && inputs.verify_install_only == true
+        shell: pwsh
+        run: '& .github/scripts/install-just-windows.ps1'
+      - name: Verify just installation on Windows
+        if: inputs.verify_platform == 'windows' && inputs.verify_install_only == true
+        shell: pwsh
+        run: just --version
       - name: Run selected test
+        if: inputs.verify_install_only != true
         shell: bash
         env:
           VERIFY_PACKAGE: ${{ inputs.verify_package }}
