@@ -1,12 +1,17 @@
 use super::KucNodeFactory;
 use super::node_factory_tests_support::viewer_node;
+use crate::Canvas;
+use crate::preview_theme_bridge::KucThemeBridge;
 use katana_document_viewer::{
-    ViewerNodeKind, ViewerTableAlignment, ViewerTableCellProjection, ViewerTableProjection,
-    ViewerTableRowProjection, ViewerTableVerticalAlignment,
+    ViewerInteractionConfig, ViewerNodeKind, ViewerTableAlignment, ViewerTableCellProjection,
+    ViewerTableProjection, ViewerTableRowProjection, ViewerTableVerticalAlignment,
+    ViewerTypographyConfig,
 };
 use katana_markdown_model::RawSnippet;
 use katana_ui_core::molecule::{GridHorizontalAlignment, GridVerticalAlignment};
-use katana_ui_core::render_model::{UiDimension, UiNodeKind};
+use katana_ui_core::render_model::{UiDimension, UiNode, UiNodeKind};
+use katana_ui_core::theme::ThemeSnapshot;
+use katana_ui_core_storybook::UiTreeRenderArea;
 
 #[test]
 fn table_node_preserves_rows_cells_alignment_wrapping_and_geometry()
@@ -18,15 +23,18 @@ fn table_node_preserves_rows_cells_alignment_wrapping_and_geometry()
     node.source.raw = RawSnippet::new("| mismatched | source |");
     let projection = table_projection();
     node.rect.height = projection
-        .row_heights(320, Default::default())
+        .row_heights(296, Default::default())
         .into_iter()
         .sum::<u32>() as f32;
+    node.rect.width = 296.0;
+    node.rect.x = 12.0;
     let factory = KucNodeFactory::new(&[], 320).with_table_projection(&node.node_id.0, projection);
 
     let rendered = factory.viewer_node(&node);
 
     assert_eq!(UiNodeKind::Row, rendered.kind());
-    assert_eq!(UiDimension::Px(320), rendered.props().common.width);
+    assert_eq!(UiDimension::Px(296), rendered.props().common.width);
+    assert_eq!(UiDimension::Px(12), rendered.props().common.margin.left);
     assert_eq!(
         UiDimension::Px(node.rect.height as u16),
         rendered.props().common.height
@@ -37,7 +45,7 @@ fn table_node_preserves_rows_cells_alignment_wrapping_and_geometry()
     assert_eq!(2, grid.row_count);
     assert_eq!(3, grid.column_count);
     assert_eq!(6, grid.cells.len());
-    assert_eq!(320, grid.total_width);
+    assert_eq!(296, grid.total_width);
     assert_eq!(node.rect.height as u32, grid.total_height);
     assert_eq!("Left", grid.cells[0].text);
     assert_eq!(
@@ -65,6 +73,58 @@ fn table_node_preserves_rows_cells_alignment_wrapping_and_geometry()
             .all(|cell| cell.row_span == 1 && cell.column_span == 1)
     );
     Ok(())
+}
+
+#[test]
+fn hovered_table_keeps_the_rendered_left_edge_of_the_normal_table() {
+    let mut node = viewer_node(ViewerNodeKind::Table, "hovered table");
+    let projection = table_projection();
+    node.rect.height = projection
+        .row_heights(296, Default::default())
+        .into_iter()
+        .sum::<u32>() as f32;
+    node.rect.width = 296.0;
+    node.rect.x = 12.0;
+    let normal =
+        KucNodeFactory::new(&[], 320).with_table_projection(&node.node_id.0, projection.clone());
+    let hovered = KucNodeFactory::new(&[], 320)
+        .with_table_projection(&node.node_id.0, projection)
+        .interaction(ViewerInteractionConfig {
+            hover_highlight_enabled: true,
+            selection_enabled: false,
+            image_controls_enabled: false,
+            diagram_controls_enabled: false,
+            code_controls_enabled: false,
+        })
+        .hovered_node_id(Some(node.node_id.0.as_str()));
+    let normal = UiNode::new(UiNodeKind::Column, "normal").child(normal.viewer_node(&node));
+    let hovered = UiNode::new(UiNodeKind::Column, "hovered").child(hovered.viewer_node(&node));
+    let area = UiTreeRenderArea {
+        x: 0,
+        y: 0,
+        width: 320,
+        height: node.rect.height as usize + 16,
+        scroll_y: 0.0,
+    };
+    let host =
+        KucThemeBridge::document_host(ThemeSnapshot::light(), ViewerTypographyConfig::default());
+    let mut normal_canvas = Canvas::new(area.width, area.height, 0xff_ff_ff);
+    let mut hovered_canvas = Canvas::new(area.width, area.height, 0xff_ff_ff);
+    host.render(&mut normal_canvas, &normal, area);
+    host.render(&mut hovered_canvas, &hovered, area);
+    // 字形のない水平走査線で、左右端と内部の縦罫線をまとめて比較する。
+    let border_positions = |canvas: &Canvas| {
+        let row = &canvas.pixels()[4 * area.width..5 * area.width];
+        let border = row[12];
+        row.iter()
+            .enumerate()
+            .filter_map(|(x, &color)| (color == border).then_some(x))
+            .collect::<Vec<_>>()
+    };
+    let normal_borders = border_positions(&normal_canvas);
+    assert_eq!(normal_borders.first(), Some(&12));
+    assert_eq!(normal_borders.last(), Some(&307));
+    assert_eq!(border_positions(&hovered_canvas), normal_borders);
 }
 
 fn table_projection() -> ViewerTableProjection {

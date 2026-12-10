@@ -1,4 +1,4 @@
-use crate::catalog::StorybookFixture;
+use crate::catalog::{FixtureIoError, StorybookFixture};
 use crate::preview_build_support::PreviewBuildSupport;
 use katana_document_viewer::MarkdownSource;
 use std::collections::BTreeMap;
@@ -57,12 +57,15 @@ struct SourceFileSignature {
 }
 
 impl SourceFileSignature {
-    fn read(path: &Path) -> Result<Self, Box<dyn std::error::Error>> {
-        let metadata = std::fs::metadata(path)?;
-        Ok(Self {
-            len: metadata.len(),
-            modified: metadata.modified()?,
-        })
+    fn read(path: &Path) -> Result<Self, FixtureIoError> {
+        std::fs::metadata(path)
+            .and_then(|metadata| {
+                Ok(Self {
+                    len: metadata.len(),
+                    modified: metadata.modified()?,
+                })
+            })
+            .map_err(|err| FixtureIoError::new("metadata", path, err))
     }
 }
 
@@ -71,4 +74,76 @@ impl SourceFileSignature {
 pub(crate) struct PreviewSourceCacheStats {
     pub(crate) hits: usize,
     pub(crate) misses: usize,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fixture_io_reports_path_operation_and_os_cause() -> Result<(), Box<dyn std::error::Error>> {
+        let dir = tempfile::tempdir()?;
+        #[cfg(unix)]
+        let path = {
+            let actual = dir.path().join("actual");
+            std::fs::create_dir(&actual)?;
+            let alias = dir.path().join("alias");
+            std::os::unix::fs::symlink(&actual, &alias)?;
+            alias.join("missing.md")
+        };
+        #[cfg(not(unix))]
+        let path = dir.path().join("missing.md");
+        let fixture = StorybookFixture {
+            label: "missing".into(),
+            path: path.clone(),
+        };
+        let mut cache = PreviewSourceCache::default();
+        let missing_metadata = cache
+            .source_for_fixture(&fixture)
+            .err()
+            .ok_or("unexpected fixture metadata")?;
+        let missing_path = PreviewBuildSupport::source_for_fixture(&fixture)
+            .err()
+            .ok_or("unexpected fixture source")?;
+        std::fs::write(&path, [0xff])?;
+        let unreadable = cache
+            .source_for_fixture(&fixture)
+            .err()
+            .ok_or("invalid UTF-8 was accepted")?;
+        let canonical_path = path.canonicalize()?;
+        for (error, operation, expected_path, kind) in [
+            (
+                missing_metadata,
+                "metadata",
+                &path,
+                std::io::ErrorKind::NotFound,
+            ),
+            (
+                missing_path,
+                "canonicalize",
+                &path,
+                std::io::ErrorKind::NotFound,
+            ),
+            (
+                unreadable,
+                "read",
+                &canonical_path,
+                std::io::ErrorKind::InvalidData,
+            ),
+        ] {
+            assert!(error.to_string().contains(operation));
+            assert!(
+                error
+                    .to_string()
+                    .contains(expected_path.to_string_lossy().as_ref())
+            );
+            let source = error
+                .source()
+                .ok_or("missing I/O cause")?
+                .downcast_ref::<std::io::Error>()
+                .ok_or("unexpected cause type")?;
+            assert_eq!(source.kind(), kind);
+        }
+        Ok(())
+    }
 }

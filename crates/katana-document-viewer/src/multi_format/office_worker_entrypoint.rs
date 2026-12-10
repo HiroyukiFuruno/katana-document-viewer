@@ -1,6 +1,6 @@
 use super::OfficeDocumentFormat;
 use super::office_worker_constraints::OfficeWorkerConstraints;
-use super::office_worker_fonts::stage_deterministic_fonts;
+use super::office_worker_fonts::stage_fallback_font;
 use super::office_worker_protocol::{INPUT_NAME, OUTPUT_NAME, OfficeWorkerResponse};
 use super::spreadsheet_worker_entrypoint::SpreadsheetWorkerEntrypoint;
 use super::spreadsheet_worker_protocol::SPREADSHEET_MODE;
@@ -101,7 +101,7 @@ fn execute_with_constraints(
     };
     let font_path = {
         let _fonts = super::debug_trace::DebugTrace::start("office.worker_fonts");
-        stage_deterministic_fonts(&arguments.workspace)?
+        stage_fallback_font(&arguments.workspace)?
     };
     let result = convert_document(arguments, &input, font_path)?;
     validate_output_size(arguments, result.pdf.len())?;
