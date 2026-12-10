@@ -2,7 +2,7 @@ pub(super) use super::classifier::ViewerNodeClassifier;
 #[cfg(test)]
 pub(super) use super::planned_node::PlannedNode;
 pub(super) use super::types::ViewerNodeKind;
-use super::types::{ViewerNode, ViewerNodePlan};
+use super::types::{ViewerNode, ViewerNodePlan, ViewerNodePlanMetrics};
 use crate::artifact::ArtifactId;
 use crate::forge::BuildGraph;
 use crate::viewer::asset::ViewerAssetReference;
@@ -26,20 +26,26 @@ enum ParagraphLayout {
 }
 
 impl ViewerNodePlanner {
-    pub fn create(input: &ViewerInput, scroll_y: f32) -> ViewerNodePlan {
-        Self::create_with_layout(input, scroll_y, ParagraphLayout::SoftWrap)
-    }
-
-    pub fn create_export_surface(input: &ViewerInput, scroll_y: f32) -> ViewerNodePlan {
-        Self::create_with_layout(input, scroll_y, ParagraphLayout::PreserveSourceRows)
-    }
-
     fn create_with_layout(
         input: &ViewerInput,
         scroll_y: f32,
         paragraph_layout: ParagraphLayout,
     ) -> ViewerNodePlan {
-        let mut builder = ViewerNodePlanBuilder::new_with_layout(input, scroll_y, paragraph_layout);
+        Self::create_with_layout_and_metrics(input, scroll_y, paragraph_layout, None)
+    }
+
+    fn create_with_layout_and_metrics(
+        input: &ViewerInput,
+        scroll_y: f32,
+        paragraph_layout: ParagraphLayout,
+        metrics: Option<ViewerNodePlanMetrics>,
+    ) -> ViewerNodePlan {
+        let mut builder = ViewerNodePlanBuilder::new_with_layout_and_metrics(
+            input,
+            scroll_y,
+            paragraph_layout,
+            metrics,
+        );
         let mut footnote_separator_inserted = false;
         for (index, node) in
             Self::document_nodes_with_footnotes_last(&input.snapshot.document.nodes)
@@ -61,6 +67,7 @@ struct ViewerNodePlanBuilder<'a> {
     input: &'a ViewerInput,
     graph: Option<BuildGraph>,
     paragraph_layout: ParagraphLayout,
+    metrics: Option<ViewerNodePlanMetrics>,
     scroll_y: f32,
     y: f32,
     nodes: Vec<ViewerNode>,
@@ -75,15 +82,26 @@ impl<'a> ViewerNodePlanBuilder<'a> {
         Self::new_with_layout(input, scroll_y, ParagraphLayout::SoftWrap)
     }
 
+    #[cfg(test)]
     fn new_with_layout(
         input: &'a ViewerInput,
         scroll_y: f32,
         paragraph_layout: ParagraphLayout,
     ) -> Self {
+        Self::new_with_layout_and_metrics(input, scroll_y, paragraph_layout, None)
+    }
+
+    fn new_with_layout_and_metrics(
+        input: &'a ViewerInput,
+        scroll_y: f32,
+        paragraph_layout: ParagraphLayout,
+        metrics: Option<ViewerNodePlanMetrics>,
+    ) -> Self {
         Self {
             input,
             graph: Self::build_graph(input, paragraph_layout),
             paragraph_layout,
+            metrics,
             scroll_y,
             y: 0.0,
             nodes: Vec::new(),
@@ -148,6 +166,14 @@ mod skip_tests;
 mod spacing_tests;
 
 #[cfg(test)]
+#[path = "builder_metrics_tests.rs"]
+mod metrics_tests;
+
+#[cfg(test)]
+#[path = "builder_metrics_layout_tests.rs"]
+mod metrics_layout_tests;
+
+#[cfg(test)]
 #[path = "builder_surface_height_tests.rs"]
 mod surface_height_tests;
 
@@ -169,3 +195,6 @@ mod node_resolve;
 mod skip;
 #[path = "builder_soft_merge.rs"]
 mod soft_merge;
+
+#[path = "builder_entry.rs"]
+mod entry;

@@ -1,7 +1,7 @@
 use super::super::metrics::ViewerNodeMetrics;
 use super::super::planned_node::PlannedNode;
 use super::super::types::ViewerNodeKind;
-use super::{ViewerHeightMode, ViewerMediaHeight};
+use super::{ViewerHeightMode, ViewerHeightProfile, ViewerMediaHeight};
 use crate::export_surface::SurfaceBlockFactory;
 use crate::export_surface_line::SurfaceTypographyConfig;
 use crate::forge::BuildGraph;
@@ -29,6 +29,7 @@ impl ViewerMediaHeight {
         Self::positive_surface_height(graph, node, typography)
     }
 
+    #[cfg(test)]
     pub(super) fn fallback_node_height(
         graph: Option<&BuildGraph>,
         node: &KmmNode,
@@ -38,16 +39,40 @@ impl ViewerMediaHeight {
         height_mode: ViewerHeightMode,
         kind: &ViewerNodeKind,
     ) -> f32 {
-        if height_mode == ViewerHeightMode::ExportSurface
+        Self::fallback_node_height_with_metrics(
+            graph,
+            node,
+            planned,
+            typography,
+            content_width,
+            kind,
+            ViewerHeightProfile {
+                mode: height_mode,
+                metrics: None,
+            },
+        )
+    }
+
+    pub(super) fn fallback_node_height_with_metrics(
+        graph: Option<&BuildGraph>,
+        node: &KmmNode,
+        planned: &PlannedNode,
+        typography: ViewerTypographyConfig,
+        content_width: u32,
+        kind: &ViewerNodeKind,
+        profile: ViewerHeightProfile<'_>,
+    ) -> f32 {
+        if profile.mode == ViewerHeightMode::ExportSurface
             && let Some(height) = Self::positive_surface_height_for_graph(graph, node, typography)
         {
             return height;
         }
-        ViewerNodeMetrics::block_height_with_width(
+        ViewerNodeMetrics::block_height_with_profile(
             kind,
             &planned.text,
             typography,
             content_width as usize,
+            profile.metrics,
         )
     }
 

@@ -1,4 +1,4 @@
-use super::types::{ViewerHtmlRole, ViewerNodeKind};
+use super::types::{ViewerHtmlRole, ViewerNodeKind, ViewerNodePlanMetrics};
 use crate::viewer::code_block_metrics::ViewerCodeBlockMetrics;
 use crate::viewer::settings_update::ViewerTypographyConfig;
 
@@ -42,14 +42,27 @@ impl ViewerNodeMetrics {
         typography: ViewerTypographyConfig,
         content_width: usize,
     ) -> f32 {
+        Self::block_height_with_profile(kind, text, typography, content_width, None)
+    }
+
+    pub(super) fn block_height_with_profile(
+        kind: &ViewerNodeKind,
+        text: &str,
+        typography: ViewerTypographyConfig,
+        content_width: usize,
+        metrics: Option<&ViewerNodePlanMetrics>,
+    ) -> f32 {
         match kind {
             ViewerNodeKind::Heading { level } => {
-                Self::markdown_heading_height(*level, text, typography)
+                Self::heading_with_optional_metrics(*level, text, typography, metrics)
             }
-            ViewerNodeKind::Code { .. } => Self::code_block_height(text, typography),
-            ViewerNodeKind::Math => Self::code_block_height(text, typography),
+            ViewerNodeKind::Code { .. } | ViewerNodeKind::Math => {
+                Self::code_block_height(text, typography)
+            }
             ViewerNodeKind::Diagram { .. } => DIAGRAM_BLOCK_HEIGHT,
-            ViewerNodeKind::Table => Self::wrapped_body_height(text, typography, content_width),
+            ViewerNodeKind::Table => {
+                Self::wrapped_body_height(text, typography, content_width, metrics)
+            }
             ViewerNodeKind::Image => MEDIA_BLOCK_HEIGHT,
             ViewerNodeKind::Html { role } => {
                 Self::html_block_height(*role, text, typography, content_width)
@@ -58,8 +71,20 @@ impl ViewerNodeMetrics {
                 Self::alert_block_height(label, text, typography, content_width)
             }
             ViewerNodeKind::Rule => RULE_BLOCK_HEIGHT,
-            _ => Self::wrapped_body_height(text, typography, content_width),
+            _ => Self::wrapped_body_height(text, typography, content_width, metrics),
         }
+    }
+
+    fn heading_with_optional_metrics(
+        level: u8,
+        text: &str,
+        typography: ViewerTypographyConfig,
+        metrics: Option<&ViewerNodePlanMetrics>,
+    ) -> f32 {
+        metrics.map_or_else(
+            || Self::markdown_heading_height(level, text, typography),
+            |metrics| Self::markdown_heading_height_with_profile(level, text, typography, metrics),
+        )
     }
 
     pub(super) fn body_line_height(typography: ViewerTypographyConfig) -> f32 {
@@ -83,7 +108,7 @@ impl ViewerNodeMetrics {
             ViewerHtmlRole::Heading { level, .. } => Self::heading_height(level, typography),
             ViewerHtmlRole::BadgeRow => BADGE_ROW_BLOCK_HEIGHT,
             ViewerHtmlRole::Accordion => Self::body_line_height(typography) * 2.0,
-            _ => Self::wrapped_body_height(text, typography, content_width),
+            _ => Self::wrapped_body_height(text, typography, content_width, None),
         }
     }
 
@@ -113,10 +138,21 @@ impl ViewerNodeMetrics {
                 * (f32::from(typography.preview_font_size) / COMPACT_BODY_FONT_SIZE)
     }
 
+    pub(super) fn markdown_heading_height_with_profile(
+        level: u8,
+        text: &str,
+        typography: ViewerTypographyConfig,
+        metrics: &ViewerNodePlanMetrics,
+    ) -> f32 {
+        metrics.heading_row_height(level) * Self::markdown_heading_height(level, text, typography)
+            / Self::heading_height(level, typography)
+    }
+
     fn wrapped_body_height(
         text: &str,
         typography: ViewerTypographyConfig,
         content_width: usize,
+        metrics: Option<&ViewerNodePlanMetrics>,
     ) -> f32 {
         let max_chars = Self::body_max_chars(content_width);
         let line_count = text
@@ -126,7 +162,10 @@ impl ViewerNodeMetrics {
             .max(1) as f32;
         let body_block_height =
             Self::scaled_text_height(BODY_BLOCK_HEIGHT, COMPACT_BODY_BLOCK_HEIGHT, typography);
-        let line_height = Self::body_line_height(typography);
+        let line_height = metrics.map_or_else(
+            || Self::body_line_height(typography),
+            |metrics| metrics.body_row_height(),
+        );
         (line_count * line_height + TEXT_BLOCK_PADDING).max(body_block_height)
     }
 

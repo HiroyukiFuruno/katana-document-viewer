@@ -1,11 +1,9 @@
 use super::metrics::ViewerNodeMetrics;
 use super::planned_node::PlannedNode;
-use super::types::{ViewerHtmlRole, ViewerNodeKind};
+use super::types::{ViewerHtmlRole, ViewerNodeKind, ViewerNodePlanMetrics};
 use crate::Artifact;
 use crate::forge::BuildGraph;
-use crate::preview_surface::{
-    KDV_INTERACTIVE_PREVIEW_SURFACE_HORIZONTAL_PADDING_PX, KDV_VIEWER_SURFACE_PADDING_PX,
-};
+use crate::preview_surface::KDV_VIEWER_SURFACE_PADDING_PX;
 use crate::viewer::settings_update::ViewerTypographyConfig;
 use katana_markdown_model::KmmNode;
 
@@ -25,12 +23,19 @@ struct MediaHeightContext<'a> {
     typography: ViewerTypographyConfig,
     content_width: u32,
     height_mode: ViewerHeightMode,
+    metrics: Option<&'a ViewerNodePlanMetrics>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum ViewerHeightMode {
     InteractivePreview,
     ExportSurface,
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct ViewerHeightProfile<'a> {
+    pub(super) mode: ViewerHeightMode,
+    pub(super) metrics: Option<&'a ViewerNodePlanMetrics>,
 }
 
 pub(super) struct ViewerMediaHeight;
@@ -48,6 +53,7 @@ impl ViewerMediaHeight {
         )
     }
 
+    #[cfg(test)]
     pub(super) fn block_height(
         graph: Option<&BuildGraph>,
         artifacts: &[Artifact],
@@ -57,7 +63,30 @@ impl ViewerMediaHeight {
         viewport_width: f32,
         height_mode: ViewerHeightMode,
     ) -> f32 {
-        let content_width = Self::content_width(viewport_width, height_mode);
+        Self::block_height_with_metrics(
+            graph,
+            artifacts,
+            node,
+            planned,
+            typography,
+            viewport_width,
+            ViewerHeightProfile {
+                mode: height_mode,
+                metrics: None,
+            },
+        )
+    }
+
+    pub(super) fn block_height_with_metrics(
+        graph: Option<&BuildGraph>,
+        artifacts: &[Artifact],
+        node: &KmmNode,
+        planned: &PlannedNode,
+        typography: ViewerTypographyConfig,
+        viewport_width: f32,
+        profile: ViewerHeightProfile<'_>,
+    ) -> f32 {
+        let content_width = Self::content_width(viewport_width, profile.mode);
         let context = MediaHeightContext {
             graph,
             artifacts,
@@ -65,7 +94,8 @@ impl ViewerMediaHeight {
             planned,
             typography,
             content_width,
-            height_mode,
+            height_mode: profile.mode,
+            metrics: profile.metrics,
         };
         if let Some(height) = Self::precomputed_height(context) {
             return height;
@@ -91,7 +121,12 @@ impl ViewerMediaHeight {
         {
             return Some(height);
         }
-        Self::text_height(context.planned, context.typography, context.content_width)
+        Self::text_height_with_metrics(
+            context.planned,
+            context.typography,
+            context.content_width,
+            context.metrics,
+        )
     }
 
     fn kind_height(context: MediaHeightContext<'_>) -> f32 {
@@ -116,15 +151,22 @@ impl ViewerMediaHeight {
             }
             ViewerNodeKind::Html {
                 role: ViewerHtmlRole::Accordion,
-            } => Self::accordion_or_default_height(context.planned, context.typography),
-            kind => Self::fallback_node_height(
+            } => Self::accordion_or_default_height(
+                context.planned,
+                context.typography,
+                context.metrics,
+            ),
+            kind => Self::fallback_node_height_with_metrics(
                 context.graph,
                 context.node,
                 context.planned,
                 context.typography,
                 context.content_width,
-                context.height_mode,
                 kind,
+                ViewerHeightProfile {
+                    mode: context.height_mode,
+                    metrics: context.metrics,
+                },
             ),
         }
     }
@@ -164,20 +206,25 @@ impl ViewerMediaHeight {
     fn accordion_or_default_height(
         planned: &PlannedNode,
         typography: ViewerTypographyConfig,
+        metrics: Option<&ViewerNodePlanMetrics>,
     ) -> f32 {
-        Self::accordion_height(planned, typography)
-            .unwrap_or_else(|| ViewerNodeMetrics::body_line_height(typography) * 2.0)
+        Self::accordion_height_with_metrics(planned, typography, metrics).unwrap_or_else(|| {
+            metrics.map_or_else(
+                || ViewerNodeMetrics::body_line_height(typography),
+                |metrics| metrics.body_row_height(),
+            ) * 2.0
+        })
     }
 
     fn content_width(viewport_width: f32, height_mode: ViewerHeightMode) -> u32 {
         let width = viewport_width.round().max(1.0) as u32;
-        let horizontal_padding = match height_mode {
-            ViewerHeightMode::InteractivePreview => {
-                u32::from(KDV_INTERACTIVE_PREVIEW_SURFACE_HORIZONTAL_PADDING_PX) * 2
-            }
-            ViewerHeightMode::ExportSurface => u32::from(KDV_VIEWER_SURFACE_PADDING_PX) * 2,
-        };
-        width.saturating_sub(horizontal_padding).max(1)
+        match height_mode {
+            // interactive の KUC surface は論理 viewport 全幅を media に渡す。
+            ViewerHeightMode::InteractivePreview => width,
+            ViewerHeightMode::ExportSurface => width
+                .saturating_sub(u32::from(KDV_VIEWER_SURFACE_PADDING_PX) * 2)
+                .max(1),
+        }
     }
 
     fn diagram_layout_width(context: MediaHeightContext<'_>) -> u32 {
@@ -202,9 +249,9 @@ mod tests {
     };
 
     #[test]
-    fn interactive_content_width_matches_katana_preview_symmetric_margin_width() {
+    fn interactive_content_width_matches_kuc_media_width() {
         assert_eq!(
-            1256,
+            1280,
             ViewerMediaHeight::content_width(1280.0, ViewerHeightMode::InteractivePreview)
         );
     }
@@ -226,7 +273,7 @@ mod tests {
 
         assert_eq!(
             ViewerNodeMetrics::body_line_height(typography) * 2.0,
-            ViewerMediaHeight::accordion_or_default_height(&planned, typography)
+            ViewerMediaHeight::accordion_or_default_height(&planned, typography, None)
         );
     }
 
@@ -271,9 +318,7 @@ mod tests {
             ViewerHeightMode::InteractivePreview,
         );
 
-        let expected = 244.0
-            * ViewerMediaHeight::content_width(1280.0, ViewerHeightMode::InteractivePreview) as f32
-            / 1520.0;
+        let expected = 244.0 * 1264.0 / 1520.0;
 
         assert!(
             (expected - height).abs() <= 0.01,

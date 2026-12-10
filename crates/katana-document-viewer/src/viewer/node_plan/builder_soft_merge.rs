@@ -1,4 +1,4 @@
-use super::super::media_height::ViewerMediaHeight;
+use super::super::media_height::{ViewerHeightProfile, ViewerMediaHeight};
 use super::super::planned_node::PlannedNode;
 use super::super::types::{ViewerNode, ViewerNodeKind, ViewerTextSpan};
 use super::ViewerNodePlanBuilder;
@@ -40,14 +40,17 @@ impl<'a> ViewerNodePlanBuilder<'a> {
 
     fn refresh_merged_paragraph_height(&mut self, node: &KmmNode, previous_index: usize) {
         let merged = self.merged_planned_node(previous_index);
-        let height = ViewerMediaHeight::block_height(
+        let height = ViewerMediaHeight::block_height_with_metrics(
             self.graph.as_ref(),
             &self.input.artifacts,
             node,
             &merged,
             self.input.typography,
             self.nodes[previous_index].rect.width,
-            self.height_mode(),
+            ViewerHeightProfile {
+                mode: self.height_mode(),
+                metrics: self.metrics.as_ref(),
+            },
         );
         let previous = &mut self.nodes[previous_index];
         previous.rect.height = height;
