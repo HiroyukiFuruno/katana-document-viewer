@@ -2,20 +2,24 @@ use super::adapter_slideshow;
 use super::adapter_types::{KucViewerAdapter, KucViewerPlan};
 use crate::document_viewer::config::KucViewerConfig;
 use crate::document_viewer::node_factory::KucNodeFactory;
+use crate::preview_theme_bridge::KucThemeBridge;
 use katana_document_viewer::{PreviewOutput, ViewerNode, ViewerNodeKind, ViewerTableProjection};
 use katana_document_viewer::{ViewerNodePlan, ViewerNodePlanner};
 use katana_ui_core::atom::Text;
 use katana_ui_core::layout::{Column, ScrollArea, ScrollAxis};
-use katana_ui_core::render_model::{UiDimension, UiNode, UiTree};
+use katana_ui_core::render_model::{UiDimension, UiNode, UiNodeKind, UiTree};
 use katana_ui_core::surface::{PaintRequest, SurfaceMetrics};
+use katana_ui_core_storybook::UiTreeRenderArea;
 
 const EMPTY_VIEWER_TEXT: &str = "empty document";
 
 impl KucViewerAdapter {
     pub fn render(&self, output: &PreviewOutput, config: &KucViewerConfig) -> KucViewerPlan {
         let node_plan = Self::node_plan(output, config);
-        let content_height = Self::content_height(output, &node_plan, config);
-        let paint_request = Self::paint_request(config, output, &node_plan, content_height);
+        let (viewer_child, added_height) = Self::viewer_child(output, &node_plan, config);
+        let content_height = Self::content_height(output, &node_plan, config) + added_height;
+        let paint_request =
+            Self::paint_request(config, output, &node_plan, content_height, viewer_child);
         KucViewerPlan {
             paint_request,
             node_plan,
@@ -48,12 +52,14 @@ impl KucViewerAdapter {
         output: &PreviewOutput,
         node_plan: &ViewerNodePlan,
         content_height: f32,
+        viewer_child: UiNode,
     ) -> PaintRequest {
         PaintRequest::new(config.window_id.clone(), Self::metrics(config)).with_tree(Self::tree(
             config,
             output,
             node_plan,
             content_height,
+            viewer_child,
         ))
     }
 
@@ -71,6 +77,7 @@ impl KucViewerAdapter {
         output: &PreviewOutput,
         node_plan: &ViewerNodePlan,
         content_height: f32,
+        viewer_child: UiNode,
     ) -> UiTree {
         let scroll: UiNode = ScrollArea::new()
             .axis(ScrollAxis::Vertical)
@@ -83,7 +90,7 @@ impl KucViewerAdapter {
                 Self::logical_extent(content_height),
             )
             .offset(0, Self::logical_extent(output.scroll_offset))
-            .child(Self::viewer_child(output, node_plan, config))
+            .child(viewer_child)
             .into();
         let viewer = Self::fullscreen_diagram_child(config, output, node_plan).unwrap_or(scroll);
         UiTree::new(
@@ -96,9 +103,9 @@ impl KucViewerAdapter {
         output: &PreviewOutput,
         node_plan: &ViewerNodePlan,
         config: &KucViewerConfig,
-    ) -> UiNode {
+    ) -> (UiNode, f32) {
         if node_plan.nodes.is_empty() {
-            return Text::new(EMPTY_VIEWER_TEXT).into();
+            return (Text::new(EMPTY_VIEWER_TEXT).into(), 0.0);
         }
         let node_factory = Self::node_factory(
             output,
@@ -108,12 +115,45 @@ impl KucViewerAdapter {
         );
         let mut column = Column::new();
         let mut cursor_y = 0.0;
-        for node in &node_plan.nodes {
+        let mut added_height = 0.0;
+        for (index, node) in node_plan.nodes.iter().enumerate() {
             column = Self::append_gap_from_plan(column, node.rect.y - cursor_y);
-            column = column.child(node_factory.viewer_node(node));
+            let node_ui = node_factory.viewer_node(node);
+            let node_ui = if !config.export_surface
+                && matches!(node.kind, ViewerNodeKind::Heading { .. })
+                && node_plan
+                    .nodes
+                    .get(index + 1)
+                    .is_some_and(|next| matches!(next.kind, ViewerNodeKind::Table))
+            {
+                // 折り返しで自然高が計画高を超える場合も、見出しと表の重なりを防ぐ。
+                let area = UiTreeRenderArea {
+                    x: 0,
+                    y: 0,
+                    width: Self::content_width(config.viewport.width, config) as usize,
+                    height: u16::MAX as usize,
+                    scroll_y: 0.0,
+                };
+                let natural_height =
+                    KucThemeBridge::document_host(config.theme.clone(), output.input.typography)
+                        .document_node_hits(&node_ui, area)
+                        .iter()
+                        .filter(|hit| hit.node_id.as_str() == node.node_id.0)
+                        .map(|hit| hit.rect.height)
+                        .max()
+                        .unwrap_or(0);
+                let height = node.rect.height.max(natural_height as f32);
+                added_height += height - node.rect.height;
+                UiNode::new(UiNodeKind::Stack, "")
+                    .height(Self::logical_height(height))
+                    .child(node_ui)
+            } else {
+                node_ui
+            };
+            column = column.child(node_ui);
             cursor_y = node.rect.y + node.rect.height;
         }
-        Self::viewer_content_node(column, config)
+        (Self::viewer_content_node(column, config), added_height)
     }
 
     fn fullscreen_diagram_child(

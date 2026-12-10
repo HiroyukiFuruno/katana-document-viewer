@@ -1,7 +1,9 @@
 mod adapter;
+mod runtime_path;
 mod types;
 
 pub(crate) use adapter::KrrRenderRuntimeAdapter;
+pub(crate) use runtime_path::KrrRuntimePath;
 pub(crate) use types::{KRR_RENDER_RUNTIME_ID, KrrMathMode, KrrRenderOutput, KrrRenderPayload};
 #[cfg(test)]
 pub(crate) use types::{KrrRenderRequest, KrrRenderRuntime};
