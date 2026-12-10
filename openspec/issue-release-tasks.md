@@ -33,6 +33,7 @@
 - [ ] #70 Office open中の文書単位キャンセル: <https://github.com/HiroyukiFuruno/katana-document-viewer/issues/70>
 - [x] #71 埋込みfont出力名の専用ディレクトリ制限: KDV registry v0.5.14 locked実workerでUnicode DOCX/PPTXの格納・変換、上流同版の専用dir回帰CIを確認済み。Issue CLOSED。<https://github.com/HiroyukiFuruno/katana-document-viewer/issues/71>
 - [ ] #72 Office初回open中の取消とworker終了追跡API: <https://github.com/HiroyukiFuruno/katana-document-viewer/issues/72>
+  - 独立 PR #95 の Linux CI は実行・テスト自体は成功したが、関数2件・行12件が未計測で coverage 基準を満たさなかった。DOCX/XLSX の未取消 open、変換キャッシュ再利用、取消待機成功、OS により先に回収された子のエラーを実プロセスで検証する回帰を追加中。macOS と Linux の最小実行は成功し、計測付きの対象検査を実行中。証跡 `tmp/v0515-release/pr95-linux-job-failure.log`、`pr95-successful-open-coverage-test.log`、`pr95-linux-reaped-worker-tests.log`。
 - [ ] #73 Linux sidebar smoke の断続的ENOENT: <https://github.com/HiroyukiFuruno/katana-document-viewer/issues/73>
 - [ ] #74 coverage中断時の子孫process回収: <https://github.com/HiroyukiFuruno/katana-document-viewer/issues/74>
 - [x] #75 target自動削除と並行Cargo実行: <https://github.com/HiroyukiFuruno/katana-document-viewer/issues/75>
