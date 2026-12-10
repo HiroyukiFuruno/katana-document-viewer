@@ -71,6 +71,42 @@ fn lazy_scene_cache_keeps_code_control_specific_scenes() -> Result<(), Box<dyn s
 }
 
 #[test]
+fn lazy_scene_cache_updates_when_table_theme_changes() -> Result<(), Box<dyn std::error::Error>> {
+    fn first_grid(
+        node: &katana_ui_core::render_model::UiNode,
+    ) -> Option<&katana_ui_core::render_model::UiNode> {
+        if node.kind() == katana_ui_core::render_model::UiNodeKind::Grid {
+            return Some(node);
+        }
+        node.children().iter().find_map(first_grid)
+    }
+    let builder = PreviewBuilder::default();
+    let fixture = fixture("katana/sample.md");
+    let mut first = lazy_request(&fixture);
+    let mut theme = katana_document_viewer::KdvThemeSnapshot::katana_dark();
+    theme.table_header_background = "#010203".to_owned();
+    first.theme = Some(theme.clone());
+    builder.build_scene(first)?;
+
+    theme.table_header_background = "#040506".to_owned();
+    let mut changed = lazy_request(&fixture);
+    changed.theme = Some(theme);
+    let scene = builder.build_scene(changed)?;
+    assert_eq!(
+        Some([4, 5, 6, 255]),
+        scene.theme.color("table-header-background")
+    );
+    let grid = first_grid(scene.tree.root()).ok_or("sample grid missing")?;
+    assert_eq!(
+        Some("#040506"),
+        grid.props().grid.cells[0].appearance.fill_color.as_deref()
+    );
+    let stats = builder.builder_cache_stats()?;
+    assert_eq!(2, stats.lazy_scene_misses);
+    Ok(())
+}
+
+#[test]
 fn lazy_scene_cache_keeps_typography_specific_scenes() -> Result<(), Box<dyn std::error::Error>> {
     let builder = PreviewBuilder::default();
     let fixture = fixture("direct/sample.md");

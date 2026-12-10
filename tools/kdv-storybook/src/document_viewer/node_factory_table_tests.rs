@@ -127,6 +127,83 @@ fn hovered_table_keeps_the_rendered_left_edge_of_the_normal_table() {
     assert_eq!(border_positions(&hovered_canvas), normal_borders);
 }
 
+#[test]
+fn table_grid_uses_theme_header_and_even_row_backgrounds() {
+    let mut projection = table_projection();
+    projection.rows.push(ViewerTableRowProjection {
+        cells: vec![
+            table_cell("third", ViewerTableAlignment::Left),
+            table_cell("row", ViewerTableAlignment::Center),
+            table_cell("value", ViewerTableAlignment::Right),
+        ],
+    });
+    let mut node = viewer_node(ViewerNodeKind::Table, "themed table");
+    node.rect.width = 296.0;
+    node.rect.height = projection
+        .row_heights(296, Default::default())
+        .iter()
+        .sum::<u32>() as f32;
+    let rendered = KucNodeFactory::new(&[], 296)
+        .table_backgrounds(Some([32, 45, 57, 255]), Some([31, 35, 39, 255]))
+        .with_table_projection(&node.node_id.0, projection)
+        .viewer_node(&node);
+    let cells = &rendered.children()[0].props().grid.cells;
+    assert_eq!(Some("#202d39"), cells[0].appearance.fill_color.as_deref());
+    assert_eq!(None, cells[3].appearance.fill_color.as_deref());
+    assert_eq!(Some("#1f2327"), cells[6].appearance.fill_color.as_deref());
+    let height = node.rect.height as usize;
+    let mut canvas = Canvas::new(296, height, 0x1e1e1e);
+    let host =
+        KucThemeBridge::document_host(ThemeSnapshot::dark(), ViewerTypographyConfig::default());
+    host.render(
+        &mut canvas,
+        &rendered,
+        UiTreeRenderArea {
+            x: 0,
+            y: 0,
+            width: 296,
+            height,
+            scroll_y: 0.0,
+        },
+    );
+    assert!(
+        canvas
+            .pixels()
+            .iter()
+            .any(|pixel| pixel & 0x00ff_ffff == 0x202d39)
+    );
+    assert!(
+        canvas
+            .pixels()
+            .iter()
+            .any(|pixel| pixel & 0x00ff_ffff == 0x1f2327)
+    );
+}
+
+#[test]
+fn table_grid_ignores_missing_and_transparent_theme_backgrounds() {
+    let mut projection = table_projection();
+    projection.rows.push(projection.rows[1].clone());
+    let mut node = viewer_node(ViewerNodeKind::Table, "transparent table");
+    node.rect.width = 296.0;
+    node.rect.height = projection
+        .row_heights(296, Default::default())
+        .iter()
+        .sum::<u32>() as f32;
+    let rendered = KucNodeFactory::new(&[], 296)
+        .table_backgrounds(None, Some([1, 2, 3, 0]))
+        .with_table_projection(&node.node_id.0, projection)
+        .viewer_node(&node);
+    assert!(
+        rendered.children()[0]
+            .props()
+            .grid
+            .cells
+            .iter()
+            .all(|cell| cell.appearance.fill_color.is_none())
+    );
+}
+
 fn table_projection() -> ViewerTableProjection {
     ViewerTableProjection {
         rows: vec![
