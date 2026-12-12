@@ -2,7 +2,10 @@ use super::{
     DocumentGridCellBorders, DocumentGridCoordinate, DocumentGridSurfaceFrame, DocumentSurfaceError,
 };
 use katana_ui_core::render_model::{UiImageSurfaceProps, UiNode, UiNodeKind};
-use serde::{Deserialize, Serialize};
+#[path = "pdf_outline_item.rs"]
+mod pdf_outline_item;
+
+pub use pdf_outline_item::PdfOutlineItem;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DocumentSurfaceKind {
@@ -21,13 +24,6 @@ pub struct DocumentSurfaceFrame {
 struct DocumentNavigationMetadata {
     item_labels: Vec<String>,
     outline_items: Vec<PdfOutlineItem>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct PdfOutlineItem {
-    pub title: String,
-    pub level: usize,
-    pub page_index: Option<usize>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
