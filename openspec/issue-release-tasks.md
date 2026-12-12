@@ -29,12 +29,12 @@
 - [ ] #65 の遅延改善、根拠付き Issue 整理、次回公開時の最新 graph 検査。現行測定では通常API DOCX新プロセス中央値3,724.4ms、永続API再起動後cache hit中央値258.3ms、office2pdf `convert_bytes` が診断総時間の約97%を占める。下流の実アプリ/配布/OS clipboard は KDV完了条件に追加しない。
   - 2026-12-09: `e530528b` の KRR 0.4.26 / resvg 0.51 graph、macOS、代表 DOCX SHA-256 `ce8ec76f77935e63824331f783bbb73f086333c6b331dda5a6d01c1e5f69d0dc` で既存手順の5試行×3モード・計30 frameを再測定。未キャッシュ初回の中央値 1657.2 ms、範囲 1591.1–2850.5 ms。cache 空の初回中央値 1808.7 ms、再起動 cache hit 初回中央値 191.1 ms。入力・worker・lock の SHA は `tmp/v0515-release/measurement-current-inputs.json`、生データは `measurements-current.jsonl`、実行コードは `measure-frame-current.py`。別時刻・異なる負荷の旧計測との性能差は断定しない。約2秒を超える回が残るため #65 は継続。
 
-## 現行 Issue（OPEN 6件、今回のClose 2件）
+## 現行 Issue（OPEN 5件）
 
-2026-12-07 時点の状況を示す。
+最新の GitHub 状態を示す。#70 は #72 へ重複統合され、対応・公開は #72 で継続する。
 
 - [ ] #65 初回ロード遅延: <https://github.com/HiroyukiFuruno/katana-document-viewer/issues/65>
-- [ ] #70 Office open中の文書単位キャンセル: <https://github.com/HiroyukiFuruno/katana-document-viewer/issues/70>
+- [x] #70 Office open中の文書単位キャンセルは #72 へ統合済み。対応完了としてではなく重複として Close: <https://github.com/HiroyukiFuruno/katana-document-viewer/issues/70>
 - [x] #71 埋込みfont出力名の専用ディレクトリ制限: KDV registry v0.5.14 locked実workerでUnicode DOCX/PPTXの格納・変換、上流同版の専用dir回帰CIを確認済み。Issue CLOSED。<https://github.com/HiroyukiFuruno/katana-document-viewer/issues/71>
 - [ ] #72 Office初回open中の取消とworker終了追跡API: <https://github.com/HiroyukiFuruno/katana-document-viewer/issues/72>
   - 独立 [PR #95](https://github.com/HiroyukiFuruno/katana-document-viewer/pull/95) を master `7d660c753ec1a50618df87826deb74518405a8f1` に統合。レビュー済み head と統合後の tree が一致し、Linux・macOS・Windows と preflight はすべて成功。公開版と fresh registry consumer の検証は未完。
