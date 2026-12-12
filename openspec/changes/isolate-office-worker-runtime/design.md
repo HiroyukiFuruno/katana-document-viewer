@@ -10,7 +10,7 @@
 
 ## Decisions
 
-1. 共通処理を単一の実装元に保った内部 worker 基盤を検討する。Office、PDF raster、spreadsheet の全入口と対象 OS の依存関係を棚卸ししてから移動する。
+1. 既存 spreadsheet worker と同じく、Office worker の独立 binary から既存の各モジュールを参照する。Office、PDF raster、spreadsheet の処理と安全制約は単一の実装元を共有し、viewer library 全体をリンクしない。PDF の描画型と直接描画を親プロセス専用処理から分離する。
 2. 既存のバイナリ名・引数・応答・終了コード、同胞 worker の解決と fallback、取消とプロセス終了を維持する。viewer 本体の図描画機能や公開 API は維持する。
 3. seccomp、AppContainer、macOS sandbox、資源上限の実装と失敗時の振る舞いを保持し、対象 OS の実 worker で検証する。未対応部分を残す試作品は製品にしない。
 4. 新旧の worker と lockfile、fixture、実行環境を固定し、同一入力の PDF/応答、プロセス動作、cold/warm を比較する。サイズ削減だけを性能達成とみなさない。

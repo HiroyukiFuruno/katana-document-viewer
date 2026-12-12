@@ -38,10 +38,10 @@ impl DocumentResourceSnapshot {
     }
 }
 
-pub(crate) struct DocumentSessionLease;
+pub struct DocumentSessionLease;
 
 impl DocumentSessionLease {
-    pub(crate) fn acquire() -> Self {
+    pub fn acquire() -> Self {
         LIVE_DOCUMENT_SESSIONS.fetch_add(1, Ordering::Relaxed);
         Self
     }
@@ -53,10 +53,10 @@ impl Drop for DocumentSessionLease {
     }
 }
 
-pub(crate) struct SpreadsheetWorkerLease;
+pub struct SpreadsheetWorkerLease;
 
 impl SpreadsheetWorkerLease {
-    pub(crate) fn acquire() -> Self {
+    pub fn acquire() -> Self {
         LIVE_SPREADSHEET_WORKERS.fetch_add(1, Ordering::Relaxed);
         LIVE_WORKER_WORKSPACES.fetch_add(1, Ordering::Relaxed);
         Self
@@ -101,15 +101,15 @@ impl CacheMetrics {
     }
 }
 
-pub(crate) struct SpreadsheetCacheMetrics;
+pub struct SpreadsheetCacheMetrics;
 
 impl SpreadsheetCacheMetrics {
-    pub(crate) fn insert(bytes: usize) {
+    pub fn insert(bytes: usize) {
         CACHED_SPREADSHEET_CELL_COUNT.fetch_add(1, Ordering::Relaxed);
         CACHED_SPREADSHEET_CELL_BYTES.fetch_add(bytes, Ordering::Relaxed);
     }
 
-    pub(crate) fn remove(bytes: usize) {
+    pub fn remove(bytes: usize) {
         CACHED_SPREADSHEET_CELL_COUNT.fetch_sub(1, Ordering::Relaxed);
         CACHED_SPREADSHEET_CELL_BYTES.fetch_sub(bytes, Ordering::Relaxed);
     }
