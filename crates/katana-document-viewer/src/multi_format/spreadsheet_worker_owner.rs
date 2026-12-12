@@ -43,7 +43,7 @@ mod tests {
     use super::SpreadsheetProcessOwner;
     use std::time::Duration;
 
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
     #[test]
     fn owner_reports_error_for_externally_reaped_child() -> Result<(), Box<dyn std::error::Error>> {
         let child = std::process::Command::new("/usr/bin/true").spawn()?;
@@ -53,6 +53,20 @@ mod tests {
         assert_eq!(unsafe { libc::waitpid(pid, &mut status, 0) }, pid);
         let mut owner = SpreadsheetProcessOwner { child: Some(child) };
         assert!(owner.terminate().is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn owner_terminates_a_running_process_and_finishes_without_a_child()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let child = std::process::Command::new("/bin/sleep").arg("20").spawn()?;
+        let mut owner = SpreadsheetProcessOwner { child: Some(child) };
+        owner.terminate()?;
+        owner.finish(Duration::ZERO);
+        assert!(owner.child.is_none());
+        assert_eq!(owner.terminate(), Ok(()));
+        owner.finish(Duration::ZERO);
+        assert!(owner.child.is_none());
         Ok(())
     }
 
