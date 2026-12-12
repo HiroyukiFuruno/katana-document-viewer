@@ -1,21 +1,38 @@
-use super::OfficeWorkerError;
 use std::io::Read;
 use std::path::Path;
 
-pub(super) fn read_regular_bounded(path: &Path, limit: u64) -> Result<Vec<u8>, OfficeWorkerError> {
-    let metadata = std::fs::symlink_metadata(path).map_err(OfficeWorkerError::protocol_io)?;
+#[derive(Debug, thiserror::Error, PartialEq, Eq)]
+pub(super) enum BoundedReadError {
+    #[error("Office worker protocol failed: {message}")]
+    Protocol { message: String },
+    #[error("Office worker output is {actual} bytes and exceeds {limit} bytes")]
+    OutputLimitExceeded { actual: u64, limit: u64 },
+}
+
+impl BoundedReadError {
+    fn protocol(message: String) -> Self {
+        Self::Protocol { message }
+    }
+
+    fn protocol_io(error: std::io::Error) -> Self {
+        Self::protocol(error.to_string())
+    }
+}
+
+pub(super) fn read_regular_bounded(path: &Path, limit: u64) -> Result<Vec<u8>, BoundedReadError> {
+    let metadata = std::fs::symlink_metadata(path).map_err(BoundedReadError::protocol_io)?;
     if !metadata.file_type().is_file() {
-        return Err(OfficeWorkerError::protocol(
+        return Err(BoundedReadError::protocol(
             "raster output is not a regular file".to_owned(),
         ));
     }
     if metadata.len() > limit {
-        return Err(OfficeWorkerError::OutputLimitExceeded {
+        return Err(BoundedReadError::OutputLimitExceeded {
             actual: metadata.len(),
             limit,
         });
     }
-    let file = std::fs::File::open(path).map_err(OfficeWorkerError::protocol_io)?;
+    let file = std::fs::File::open(path).map_err(BoundedReadError::protocol_io)?;
     read_bounded_file(file, metadata.len(), limit)
 }
 
@@ -23,14 +40,14 @@ fn read_bounded_file(
     file: std::fs::File,
     expected_length: u64,
     limit: u64,
-) -> Result<Vec<u8>, OfficeWorkerError> {
+) -> Result<Vec<u8>, BoundedReadError> {
     // metadataだけで容量を予約せず、上限付きの実readに応じて確保する。
     let mut bytes = Vec::new();
     file.take(limit.saturating_add(1))
         .read_to_end(&mut bytes)
-        .map_err(OfficeWorkerError::protocol_io)?;
+        .map_err(BoundedReadError::protocol_io)?;
     if bytes.len() as u64 != expected_length {
-        return Err(OfficeWorkerError::protocol(
+        return Err(BoundedReadError::protocol(
             "raster output changed while reading".to_owned(),
         ));
     }
@@ -39,8 +56,7 @@ fn read_bounded_file(
 
 #[cfg(test)]
 mod tests {
-    use super::{read_bounded_file, read_regular_bounded};
-    use crate::multi_format::OfficeWorkerError;
+    use super::{BoundedReadError, read_bounded_file, read_regular_bounded};
 
     #[test]
     fn raster_reader_reports_a_changed_file_and_actual_read_error()
@@ -55,12 +71,12 @@ mod tests {
             .set_len(2)?;
         assert!(matches!(
             read_bounded_file(file, 4, 4),
-            Err(OfficeWorkerError::Protocol { .. })
+            Err(BoundedReadError::Protocol { .. })
         ));
         let write_only = std::fs::File::create(&path)?;
         assert!(matches!(
             read_bounded_file(write_only, 0, 4),
-            Err(OfficeWorkerError::Protocol { .. })
+            Err(BoundedReadError::Protocol { .. })
         ));
         Ok(())
     }
@@ -74,7 +90,7 @@ mod tests {
         std::fs::write(&path, [1, 2, 3, 4])?;
         assert_eq!(vec![1, 2, 3, 4], read_regular_bounded(&path, 4)?);
         assert_eq!(
-            Err(OfficeWorkerError::OutputLimitExceeded {
+            Err(BoundedReadError::OutputLimitExceeded {
                 actual: 4,
                 limit: 3
             }),

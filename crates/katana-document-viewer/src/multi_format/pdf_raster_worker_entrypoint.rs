@@ -1,11 +1,10 @@
 use super::office_worker_constraints::OfficeWorkerConstraints;
 use super::office_worker_input::INPUT_NAME;
-use super::office_worker_parent::OfficeWorkerError;
 use super::office_worker_protocol::RESPONSE_NAME;
 use super::pdf_raster_worker_protocol::{
     MAX_REQUEST_BYTES, PDF_RASTER_MODE, PdfRasterRequest, PdfRasterResponse, REQUEST_NAME,
 };
-use super::pdf_raster_worker_reader::read_regular_bounded;
+use super::pdf_raster_worker_reader::{BoundedReadError, read_regular_bounded};
 use super::{BinaryDocumentSource, PdfViewerLimits};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -74,7 +73,7 @@ fn read_pdf_source(
 
 fn read_regular_file(path: &Path, limit: u64, stage: &str) -> Result<Vec<u8>, Failure> {
     read_regular_bounded(path, limit).map_err(|error| match error {
-        error @ OfficeWorkerError::OutputLimitExceeded { .. } => {
+        error @ BoundedReadError::OutputLimitExceeded { .. } => {
             (format!("{stage}_limit"), error.to_string())
         }
         error => (stage.to_owned(), error.to_string()),
