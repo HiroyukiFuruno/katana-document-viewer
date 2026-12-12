@@ -1,3 +1,4 @@
+#[cfg(any(test, not(target_os = "macos")))]
 use std::path::{Path, PathBuf};
 
 const CARLITO_FONTS: [&[u8]; 4] = [
@@ -14,11 +15,13 @@ pub(super) fn carlito_font_bytes() -> Vec<Vec<u8>> {
         .collect()
 }
 
+#[cfg(any(test, not(target_os = "macos")))]
 const NOTO_FILENAME: &str = "NotoSansJP-VariableFont_wght.ttf";
 pub(super) const NOTO_BYTES: &[u8] =
     include_bytes!("../../assets/fonts/NotoSansJP-VariableFont_wght.ttf");
 
 // Linuxでも記号のフォールバックにNotoを選べるよう、office2pdfのディレクトリ探索に登録する。
+#[cfg(any(test, not(target_os = "macos")))]
 pub(super) fn stage_fallback_font(workspace: &Path) -> Result<PathBuf, (String, String)> {
     let directory = workspace.join("fonts");
     std::fs::create_dir_all(&directory).map_err(font_failure)?;
@@ -26,6 +29,7 @@ pub(super) fn stage_fallback_font(workspace: &Path) -> Result<PathBuf, (String, 
     Ok(directory)
 }
 
+#[cfg(any(test, not(target_os = "macos")))]
 fn font_failure(error: std::io::Error) -> (String, String) {
     ("font_setup".to_owned(), error.to_string())
 }
