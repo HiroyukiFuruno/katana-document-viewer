@@ -157,3 +157,5 @@ KDV-local DoD。関数/行 coverage 100% と既存品質・score・互換性基�
   - 参考: [office2pdf #2239](https://github.com/developer0hye/office2pdf/issues/2239) は Linux の別条件でフォントの重複探索を報告している。今回の macOS の観測との同一原因・同一修正は未確認。KDV の初回 frame 改善は未完のまま追跡する。
 
 - [x] PR #96 はレビュー済み head `3e88795080a2df8ddcdbf7e4da66021795957481` で指摘なし、macOS・Linux・Windows・preflight が成功し、master の `1429664a275bda577be5661ba2ecdeb966856c0a` へマージ。レビュー済みツリーとマージ後ツリーは一致。preflight coverage は関数 3894/3894・行 31967/31967。#65 の公開版性能と #76 の受入は別途未完。
+
+- [x] master `1429664a` をリリースブランチ `54bdcf8e` へ統合し、KRR 0.4.26 / KUC 0.7.11 を保持。競合解消後、diagram runtime 6件、AST lint、fmt-check、workspace lint、文書判定9件、Issue監査 self-test が成功。既知の KUC 受入未達は未解決のため release-check は未実行。
