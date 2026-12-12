@@ -57,6 +57,13 @@ impl<'a> ViewerNodePlanBuilder<'a> {
     }
 
     fn planned_rect_height(&self, node: &KmmNode, planned: &PlannedNode) -> f32 {
+        if matches!(planned.kind, ViewerNodeKind::Table)
+            && let Some(metrics) = self
+                .table_rows
+                .and_then(|rows| rows.get(&planned.node_id.0))
+        {
+            return metrics.total_height();
+        }
         self.html_data_image_height(planned).unwrap_or_else(|| {
             self.html_content_height(
                 planned,
