@@ -161,3 +161,5 @@ KDV-local DoD。関数/行 coverage 100% と既存品質・score・互換性基�
 - [x] master `1429664a` をリリースブランチ `54bdcf8e` へ統合し、KRR 0.4.26 / KUC 0.7.11 を保持。競合解消後、diagram runtime 6件、AST lint、fmt-check、workspace lint、文書判定9件、Issue監査 self-test が成功。既知の KUC 受入未達は未解決のため release-check は未実行。
 
 - [x] Linux で過去に worker リンクが signal 9 になった層を、現行 source `ac2d4aff`・KRR 0.4.26 / KUC 0.7.11・Rust 1.97.1 aarch64 の読み取り専用 checkout・1 ジョブで再検証。worker test binary のリンク成功後、同じ binary の 148 テストが成功。入力・image 識別は `tmp/v0515-release/linux-isolated-worker-ac2d4aff-source.json`、ログは `linux-isolated-worker-{ac2d4aff,tests-ac2d4aff}.log`。専用 Docker volume は削除済み。
+
+- [ ] #73 の撮影時エラーに画面生成・更新・クリック等の操作段階を追加する独立 [PR #97](https://github.com/HiroyukiFuruno/katana-document-viewer/pull/97) を Draft で作成。元の OS エラーを保持する回帰、`just check`、通常 push 前検査が成功。リリース候補 `a5b9d7a7`（KRR 0.4.26 / KUC 0.7.11）でも同回帰が成功。レビューと 3 OS / preflight の CI は進行中。過去の ENOENT の原因は未特定で Close しない。証跡 `tmp/issue73-sidebar-linux/stage-diagnostics-{focused-final,check,release-focused}.log`。
