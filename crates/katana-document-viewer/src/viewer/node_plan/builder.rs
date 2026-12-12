@@ -8,7 +8,9 @@ use crate::forge::BuildGraph;
 use crate::viewer::asset::ViewerAssetReference;
 use crate::viewer::types::ViewerInput;
 use context::ViewerNodeContext;
-use katana_markdown_model::{KmmNode, KmmNodeKind};
+use katana_markdown_model::KmmNode;
+use std::collections::BTreeMap;
+pub use table_measurements::{ViewerTableMeasurementError, ViewerTableRowMetrics};
 
 const VIEWPORT_PREFETCH_MULTIPLIER: f32 = 2.0;
 const PREVIEW_BLOCK_GAP: f32 = 20.0;
@@ -25,49 +27,12 @@ enum ParagraphLayout {
     PreserveSourceRows,
 }
 
-impl ViewerNodePlanner {
-    fn create_with_layout(
-        input: &ViewerInput,
-        scroll_y: f32,
-        paragraph_layout: ParagraphLayout,
-    ) -> ViewerNodePlan {
-        Self::create_with_layout_and_metrics(input, scroll_y, paragraph_layout, None)
-    }
-
-    fn create_with_layout_and_metrics(
-        input: &ViewerInput,
-        scroll_y: f32,
-        paragraph_layout: ParagraphLayout,
-        metrics: Option<ViewerNodePlanMetrics>,
-    ) -> ViewerNodePlan {
-        let mut builder = ViewerNodePlanBuilder::new_with_layout_and_metrics(
-            input,
-            scroll_y,
-            paragraph_layout,
-            metrics,
-        );
-        let mut footnote_separator_inserted = false;
-        for (index, node) in
-            Self::document_nodes_with_footnotes_last(&input.snapshot.document.nodes)
-        {
-            if matches!(node.kind, KmmNodeKind::FootnoteDefinition(_))
-                && !footnote_separator_inserted
-            {
-                builder.push_footnote_separator(node);
-                footnote_separator_inserted = true;
-            }
-            let context = ViewerNodeContext::top_level(&input.snapshot.document.nodes, index);
-            builder.push_node(node, context);
-        }
-        builder.finish()
-    }
-}
-
 struct ViewerNodePlanBuilder<'a> {
     input: &'a ViewerInput,
     graph: Option<BuildGraph>,
     paragraph_layout: ParagraphLayout,
     metrics: Option<ViewerNodePlanMetrics>,
+    table_rows: Option<&'a BTreeMap<String, ViewerTableRowMetrics>>,
     scroll_y: f32,
     y: f32,
     nodes: Vec<ViewerNode>,
@@ -102,6 +67,7 @@ impl<'a> ViewerNodePlanBuilder<'a> {
             graph: Self::build_graph(input, paragraph_layout),
             paragraph_layout,
             metrics,
+            table_rows: None,
             scroll_y,
             y: 0.0,
             nodes: Vec::new(),
@@ -181,6 +147,8 @@ mod surface_height_tests;
 mod assets;
 #[path = "builder_context.rs"]
 mod context;
+#[path = "builder_entry.rs"]
+mod entry;
 #[path = "builder_footnotes.rs"]
 mod footnotes;
 #[path = "builder_graph.rs"]
@@ -191,10 +159,14 @@ mod lifecycle;
 mod node_push;
 #[path = "builder_node_resolve.rs"]
 mod node_resolve;
+#[path = "builder_planner_layout.rs"]
+mod planner_layout;
 #[path = "builder_skip.rs"]
 mod skip;
 #[path = "builder_soft_merge.rs"]
 mod soft_merge;
-
-#[path = "builder_entry.rs"]
-mod entry;
+#[path = "builder_table_measurements.rs"]
+mod table_measurements;
+#[cfg(test)]
+#[path = "builder_table_measurements_tests.rs"]
+mod table_measurements_tests;

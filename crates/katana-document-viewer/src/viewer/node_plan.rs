@@ -15,7 +15,7 @@ mod search_highlight;
 #[path = "node_plan/types.rs"]
 mod types;
 
-pub use builder::ViewerNodePlanner;
+pub use builder::{ViewerNodePlanner, ViewerTableMeasurementError, ViewerTableRowMetrics};
 pub use code_highlighter::ViewerCodeHighlighter;
 pub use types::{
     VIEWER_TEXT_COLOR_CHANNELS, ViewerDiagramKind, ViewerHtmlAlignment, ViewerHtmlRole, ViewerNode,
