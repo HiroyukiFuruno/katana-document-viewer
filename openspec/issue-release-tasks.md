@@ -143,3 +143,7 @@ KDV-local DoD。関数/行 coverage 100% と既存品質・score・互換性基�
   - 過去版 `3b4ecb13` の同一文書・固定 crop を現行 checker にかけると、縦位置は基準内だが、タイトル幅325（基準380–480）、本文2行目幅364（基準560–740）・面積1425（基準1750–2400）、本文の高さ13（基準14–20）で不合格。旧版へ戻すだけでは全条件を満たせない。証跡 `tmp/v0515-release/issue76-old-native-title-check.json` と `tmp/v0515-release/issue76-pre29-evidence/title-body.png`。
 
 - [ ] #73 の Windows CI でパス表示の assertion が失敗した件は、Unix の symlink を使い正規化前後の表記が異なる入力を再現。修正前は同じ assertion で失敗、修正後は成功。Windows の実結果は CI で確認する。元の一時 ENOENT の原因とは区別し、未特定のまま追跡。証跡 `tmp/v0515-release/pr81-canonical-symlink-before.log`、`pr81-canonical-symlink-after.log`、`pr81-windows-failure.log`。
+
+- [ ] #65 worker の V8 分離を独立 [PR #96](https://github.com/HiroyukiFuruno/katana-document-viewer/pull/96) にし、レビュー指摘なし。master へのマージと各 OS CI は未完。リリースブランチ `3bb668ce` に先行適用し、KRR 0.4.26 / KUC 0.7.11 で worker 単体 144 件と Office・XLSX・PDF raster・取消・資源制限の実 worker 契約 35 件が成功した。証跡: `tmp/v0515-release/issue65-release-graph-{source.json,worker-unit.log,contract-tests.log}`。
+  - 同構成の公開 DOCX、PersistentOfficeViewerSession、0.5 scale、空キャッシュ、新規コピーした release worker を使う独立プロセス3回の初回 frame は 3.137 / 2.424 / 2.379 秒。OS cache と負荷は制御していない。約2秒目安の達成とは扱わず、通常API・公開registryでの確認と残差対策を続ける。証跡: `tmp/v0515-release/issue65-release-graph-first-frame-3bb668ce/result.json`。
+  - バイナリのシンボル削除、thin LTO、サイズ重視最適化はいずれも同一 DOCX PDF を維持したが、改善が十分でなく採用しない。証跡: `tmp/v0515-release/issue65-strip-comparison-656ad3e0/result.json`、`issue65-lto-comparison-656ad3e0/result.json`、`issue65-size-comparison-3bb668ce/result.json`。
