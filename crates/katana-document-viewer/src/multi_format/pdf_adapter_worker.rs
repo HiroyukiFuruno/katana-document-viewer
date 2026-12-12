@@ -30,3 +30,7 @@ impl PdfViewerSession {
         Ok(rendered)
     }
 }
+
+#[cfg(test)]
+#[path = "pdf_adapter_worker_tests.rs"]
+mod tests;

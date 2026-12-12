@@ -4,7 +4,7 @@ use super::office_worker_workspace::OfficeWorkerWorkspace;
 use super::pdf_raster_worker_protocol::{
     PdfRasterRequest, PdfRasterResponse, REQUEST_NAME, RGBA_NAME,
 };
-use super::pdf_raster_worker_reader::{BoundedReadError, read_regular_bounded};
+use super::pdf_raster_worker_reader::read_regular_bounded;
 use super::{
     OfficeWorkerConfig, OfficeWorkerError, PdfDocumentArtifact, PdfPageRenderRequest,
     PdfRenderedPage, PdfResourceLimitKind, PdfViewerError, PdfViewerLimits,
@@ -14,16 +14,8 @@ use std::path::Path;
 
 pub(super) struct PdfRasterWorkerRunner;
 
-impl From<BoundedReadError> for OfficeWorkerError {
-    fn from(error: BoundedReadError) -> Self {
-        match error {
-            BoundedReadError::Protocol { message } => Self::protocol(message),
-            BoundedReadError::OutputLimitExceeded { actual, limit } => {
-                Self::OutputLimitExceeded { actual, limit }
-            }
-        }
-    }
-}
+#[path = "pdf_raster_worker_parent_error.rs"]
+mod error;
 
 impl PdfRasterWorkerRunner {
     pub(super) fn render(
