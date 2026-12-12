@@ -159,3 +159,5 @@ KDV-local DoD。関数/行 coverage 100% と既存品質・score・互換性基�
 - [x] PR #96 はレビュー済み head `3e88795080a2df8ddcdbf7e4da66021795957481` で指摘なし、macOS・Linux・Windows・preflight が成功し、master の `1429664a275bda577be5661ba2ecdeb966856c0a` へマージ。レビュー済みツリーとマージ後ツリーは一致。preflight coverage は関数 3894/3894・行 31967/31967。#65 の公開版性能と #76 の受入は別途未完。
 
 - [x] master `1429664a` をリリースブランチ `54bdcf8e` へ統合し、KRR 0.4.26 / KUC 0.7.11 を保持。競合解消後、diagram runtime 6件、AST lint、fmt-check、workspace lint、文書判定9件、Issue監査 self-test が成功。既知の KUC 受入未達は未解決のため release-check は未実行。
+
+- [x] Linux で過去に worker リンクが signal 9 になった層を、現行 source `ac2d4aff`・KRR 0.4.26 / KUC 0.7.11・Rust 1.97.1 aarch64 の読み取り専用 checkout・1 ジョブで再検証。worker test binary のリンク成功後、同じ binary の 148 テストが成功。入力・image 識別は `tmp/v0515-release/linux-isolated-worker-ac2d4aff-source.json`、ログは `linux-isolated-worker-{ac2d4aff,tests-ac2d4aff}.log`。専用 Docker volume は削除済み。
