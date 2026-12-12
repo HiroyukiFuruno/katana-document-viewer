@@ -1,3 +1,16 @@
+#[test]
+fn linux_ci_plantuml_pin_matches_krr_runtime() {
+    let script = include_str!("../../../.github/scripts/install-linux-render-dependencies.sh");
+    assert!(script.contains(&format!(
+        "plantuml_version='{}'",
+        katana_render_runtime::PLANTUML_JAR_VERSION
+    )));
+    assert!(script.contains(&format!(
+        "plantuml_sha256='{}'",
+        katana_render_runtime::PLANTUML_JAR_CHECKSUM
+    )));
+}
+
 #[cfg(test)]
 #[test]
 fn no_reintroduced_manual_storybook_action_contracts() -> Result<(), Box<dyn std::error::Error>> {

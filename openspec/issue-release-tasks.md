@@ -144,7 +144,7 @@ KDV-local DoD。関数/行 coverage 100% と既存品質・score・互換性基�
 
 - [ ] #73 の Windows CI でパス表示の assertion が失敗した件は、Unix の symlink を使い正規化前後の表記が異なる入力を再現。修正前は同じ assertion で失敗、修正後は成功。Windows の実結果は CI で確認する。元の一時 ENOENT の原因とは区別し、未特定のまま追跡。証跡 `tmp/v0515-release/pr81-canonical-symlink-before.log`、`pr81-canonical-symlink-after.log`、`pr81-windows-failure.log`。
 
-- [ ] #65 worker の V8 分離を独立 [PR #96](https://github.com/HiroyukiFuruno/katana-document-viewer/pull/96) にし、レビュー指摘なし。master へのマージと各 OS CI は未完。リリースブランチ `3bb668ce` に先行適用し、KRR 0.4.26 / KUC 0.7.11 で worker 単体 144 件と Office・XLSX・PDF raster・取消・資源制限の実 worker 契約 35 件が成功した。証跡: `tmp/v0515-release/issue65-release-graph-{source.json,worker-unit.log,contract-tests.log}`。
+- [x] #65 worker の V8 分離を独立 [PR #96](https://github.com/HiroyukiFuruno/katana-document-viewer/pull/96) にし、レビュー指摘なし、3 OS と preflight の CI 成功後に master へマージ。リリースブランチ `3bb668ce` に先行適用し、KRR 0.4.26 / KUC 0.7.11 で worker 単体 144 件と Office・XLSX・PDF raster・取消・資源制限の実 worker 契約 35 件が成功した。証跡: `tmp/v0515-release/issue65-release-graph-{source.json,worker-unit.log,contract-tests.log}`。
   - 同構成の公開 DOCX、PersistentOfficeViewerSession、0.5 scale、空キャッシュ、新規コピーした release worker を使う独立プロセス3回の初回 frame は 3.137 / 2.424 / 2.379 秒。OS cache と負荷は制御していない。約2秒目安の達成とは扱わず、通常API・公開registryでの確認と残差対策を続ける。証跡: `tmp/v0515-release/issue65-release-graph-first-frame-3bb668ce/result.json`。
   - バイナリのシンボル削除、thin LTO、サイズ重視最適化はいずれも同一 DOCX PDF を維持したが、改善が十分でなく採用しない。証跡: `tmp/v0515-release/issue65-strip-comparison-656ad3e0/result.json`、`issue65-lto-comparison-656ad3e0/result.json`、`issue65-size-comparison-3bb668ce/result.json`。
   - 同じ DOCX と macOS のフォント設定を使った sandbox 外の単独診断3回では、変換全体 1,983 / 1,270 / 1,258 ms、文書解析 26 / 17 / 17 ms、Typst 生成 499 / 500 / 476 ms、PDF コンパイル 88 / 81 / 77 ms。残りは追加フォント読込・埋込フォント抽出・フォント解決等を含む未分割時間で、個別要因は未確定。各 PDF SHA は実 worker と一致。worker 起動や sandbox の測定値とは混ぜない。証跡: `tmp/v0515-release/issue65-conversion-stages-3bb668ce/result.json`。
@@ -155,3 +155,5 @@ KDV-local DoD。関数/行 coverage 100% と既存品質・score・互換性基�
   - sandbox を適用したリリース worker の macOS 実行を `sample` で観測した1回は、取得された主スレッド1,109サンプルのうち、office2pdf のフォント候補解決が600、Typst 生成が457。観測区間だけの値で、main 前の起動時間や他 OS の比率は含まない。3回の出力 PDF は基準 SHA と一致。証跡: `tmp/v0515-release/issue65-release-worker-cpu-profile/{2.sample.txt,result.json}`。
   - worker coverage 修正取込後、リリース構成 `ca0c0b55` の fmt・lint・AST lint が成功。証跡: `tmp/v0515-release/pr96-release-{fmt,lint,ast}-final.log`。
   - 参考: [office2pdf #2239](https://github.com/developer0hye/office2pdf/issues/2239) は Linux の別条件でフォントの重複探索を報告している。今回の macOS の観測との同一原因・同一修正は未確認。KDV の初回 frame 改善は未完のまま追跡する。
+
+- [x] PR #96 はレビュー済み head `3e88795080a2df8ddcdbf7e4da66021795957481` で指摘なし、macOS・Linux・Windows・preflight が成功し、master の `1429664a275bda577be5661ba2ecdeb966856c0a` へマージ。レビュー済みツリーとマージ後ツリーは一致。preflight coverage は関数 3894/3894・行 31967/31967。#65 の公開版性能と #76 の受入は別途未完。

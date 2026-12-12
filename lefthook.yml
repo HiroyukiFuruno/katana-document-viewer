@@ -6,13 +6,12 @@ output:
 pre-commit:
   parallel: false
   commands:
-    formatting:
-      glob: "*.rs"
-      run: just fmt
+    scope-validation:
+      run: python3 scripts/docs_gate.py commit
 
 pre-push:
-  files: git diff --name-only HEAD master
+  parallel: false
   commands:
-    check-strict:
-      run: sh -c 'just JOBS=2 check' -- {files}
-      glob: "*.{rs,toml,lock}"
+    scope-validation:
+      use_stdin: true
+      run: python3 scripts/docs_gate.py push "{1}"

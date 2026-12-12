@@ -238,7 +238,7 @@ impl KrrDiagramRenderEngine {
             .cloned()
             .collect::<Vec<_>>();
         Err(if diagnostics.is_empty() {
-            "diagram renderer returned output without positive dimensions".to_string()
+            "diagram renderer returned no SVG dimensions".to_string()
         } else {
             diagnostics.join("; ")
         })

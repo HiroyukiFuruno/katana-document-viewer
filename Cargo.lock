@@ -2943,6 +2943,7 @@ dependencies = [
  "image",
  "katana-document-viewer",
  "katana-markdown-model",
+ "katana-render-runtime",
  "katana-ui-core",
  "minifb",
  "tempfile",
