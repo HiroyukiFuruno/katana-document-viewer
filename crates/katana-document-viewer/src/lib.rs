@@ -188,11 +188,11 @@ pub use viewer::{
     ViewerSearchTarget, ViewerSearchTextMatch, ViewerSearchTextMatcher, ViewerSession,
     ViewerSettingsField, ViewerSettingsState, ViewerSettingsUpdate, ViewerSettingsUpdateError,
     ViewerSettingsValue, ViewerSlideshowControlAction, ViewerStateEngine, ViewerStateSnapshot,
-    ViewerTableAlignment, ViewerTableCellProjection, ViewerTableProjection,
-    ViewerTableRowProjection, ViewerTableVerticalAlignment, ViewerTarget, ViewerTaskControlTarget,
-    ViewerTaskState, ViewerTextRange, ViewerTextSpan, ViewerTextStyle, ViewerTocCommandFactory,
-    ViewerTocItem, ViewerTocModel, ViewerTypographyConfig, ViewerVector, ViewerViewport,
-    ViewerVisibleRange,
+    ViewerTableAlignment, ViewerTableCellProjection, ViewerTableMeasurementError,
+    ViewerTableProjection, ViewerTableRowMetrics, ViewerTableRowProjection,
+    ViewerTableVerticalAlignment, ViewerTarget, ViewerTaskControlTarget, ViewerTaskState,
+    ViewerTextRange, ViewerTextSpan, ViewerTextStyle, ViewerTocCommandFactory, ViewerTocItem,
+    ViewerTocModel, ViewerTypographyConfig, ViewerVector, ViewerViewport, ViewerVisibleRange,
 };
 #[cfg(test)]
 mod dependency_tests;

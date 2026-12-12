@@ -9,6 +9,8 @@ use crate::viewer::asset::ViewerAssetReference;
 use crate::viewer::types::ViewerInput;
 use context::ViewerNodeContext;
 use katana_markdown_model::{KmmNode, KmmNodeKind};
+use std::collections::BTreeMap;
+pub use table_measurements::{ViewerTableMeasurementError, ViewerTableRowMetrics};
 
 const VIEWPORT_PREFETCH_MULTIPLIER: f32 = 2.0;
 const PREVIEW_BLOCK_GAP: f32 = 20.0;
@@ -39,7 +41,17 @@ impl ViewerNodePlanner {
         scroll_y: f32,
         paragraph_layout: ParagraphLayout,
     ) -> ViewerNodePlan {
+        Self::create_with_layout_and_table_rows(input, scroll_y, paragraph_layout, None)
+    }
+
+    fn create_with_layout_and_table_rows<'a>(
+        input: &'a ViewerInput,
+        scroll_y: f32,
+        paragraph_layout: ParagraphLayout,
+        table_rows: Option<&'a BTreeMap<String, ViewerTableRowMetrics>>,
+    ) -> ViewerNodePlan {
         let mut builder = ViewerNodePlanBuilder::new_with_layout(input, scroll_y, paragraph_layout);
+        builder.table_rows = table_rows;
         let mut footnote_separator_inserted = false;
         for (index, node) in
             Self::document_nodes_with_footnotes_last(&input.snapshot.document.nodes)
@@ -61,6 +73,7 @@ struct ViewerNodePlanBuilder<'a> {
     input: &'a ViewerInput,
     graph: Option<BuildGraph>,
     paragraph_layout: ParagraphLayout,
+    table_rows: Option<&'a BTreeMap<String, ViewerTableRowMetrics>>,
     scroll_y: f32,
     y: f32,
     nodes: Vec<ViewerNode>,
@@ -84,6 +97,7 @@ impl<'a> ViewerNodePlanBuilder<'a> {
             input,
             graph: Self::build_graph(input, paragraph_layout),
             paragraph_layout,
+            table_rows: None,
             scroll_y,
             y: 0.0,
             nodes: Vec::new(),
@@ -169,3 +183,8 @@ mod node_resolve;
 mod skip;
 #[path = "builder_soft_merge.rs"]
 mod soft_merge;
+#[path = "builder_table_measurements.rs"]
+mod table_measurements;
+#[cfg(test)]
+#[path = "builder_table_measurements_tests.rs"]
+mod table_measurements_tests;
