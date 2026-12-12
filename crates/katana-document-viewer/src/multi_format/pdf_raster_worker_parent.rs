@@ -14,6 +14,9 @@ use std::path::Path;
 
 pub(super) struct PdfRasterWorkerRunner;
 
+#[path = "pdf_raster_worker_parent_error.rs"]
+mod error;
+
 impl PdfRasterWorkerRunner {
     pub(super) fn render(
         bytes: &[u8],
@@ -54,6 +57,7 @@ fn read_response(
     status: Option<i64>,
 ) -> Result<PdfRasterResponse, OfficeWorkerError> {
     let result = read_regular_bounded(&workspace.join(RESPONSE_NAME), MAX_RESPONSE_BYTES)
+        .map_err(OfficeWorkerError::from)
         .and_then(|bytes| serde_json::from_slice(&bytes).map_err(OfficeWorkerError::protocol_json));
     match result {
         Ok(response) => Ok(response),
