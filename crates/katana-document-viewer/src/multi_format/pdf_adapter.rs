@@ -5,19 +5,15 @@ use super::{
 };
 use crate::PdfOutlineItem;
 use hayro::hayro_syntax::Pdf;
-#[path = "pdf_adapter_persistent.rs"]
-mod persistent;
 #[path = "pdf_adapter_render.rs"]
 mod render;
-#[path = "pdf_adapter_worker.rs"]
-mod worker;
 
 pub struct PdfViewerSession {
-    pdf: Pdf,
-    artifact: PdfDocumentArtifact,
+    pub(super) pdf: Pdf,
+    pub(super) artifact: PdfDocumentArtifact,
     outline: Vec<PdfOutlineItem>,
-    cache: PdfPageCache,
-    limits: PdfViewerLimits,
+    pub(super) cache: PdfPageCache,
+    pub(super) limits: PdfViewerLimits,
     _artifact_lease: super::resource_metrics::ArtifactByteLease,
 }
 
