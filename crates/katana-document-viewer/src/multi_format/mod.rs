@@ -34,6 +34,8 @@ mod office_worker_process;
 mod office_worker_protocol;
 mod office_worker_workspace;
 mod pdf_adapter;
+mod pdf_adapter_persistent;
+mod pdf_adapter_worker;
 mod pdf_document;
 mod pdf_error;
 mod pdf_outline;
