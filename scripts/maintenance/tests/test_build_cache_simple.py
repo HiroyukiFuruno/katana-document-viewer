@@ -81,6 +81,78 @@ class BuildCacheTest(unittest.TestCase):
             finally:
                 os.chdir(previous)
 
+    def test_install_build_dir_templates_keep_cargo_expansion(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "crate"
+            outside = root / "outside"
+            (source / "src").mkdir(parents=True)
+            outside.mkdir()
+            (source / "Cargo.toml").write_text("[package]\nname = \"guard_template_fixture\"\nversion = \"0.1.0\"\nedition = \"2021\"\n", encoding="utf-8")
+            (source / "src" / "main.rs").write_text("fn main() {}\n", encoding="utf-8")
+            home = root / "cargo-home"
+            home.mkdir()
+            env = dict(os.environ, CARGO_HOME=str(home))
+            env.pop("CARGO_TARGET_DIR", None)
+            env.pop("CARGO_BUILD_BUILD_DIR", None)
+            previous = Path.cwd()
+            try:
+                os.chdir(outside)
+                with patch.dict(os.environ, env, clear=True):
+                    for value in ("{workspace-root}/intermediate", "{cargo-cache-home}/intermediate", "{workspace-path-hash}/intermediate", "prefix/{workspace-path-hash}/../intermediate"):
+                        config = "build.build-dir=" + json.dumps(value)
+                        actual = subprocess.run(["cargo", "metadata", "--offline", "--no-deps", "--format-version=1", "--manifest-path", str(source / "Cargo.toml"), "--config", config], check=True, capture_output=True, text=True)
+                        expected = Path(json.loads(actual.stdout)["build_directory"]).resolve()
+                        directories = cache.output_directories(["cargo", "--config", config, "install", "--offline", "--path", "../crate"])
+                        self.assertIn(expected, directories)
+                    with patch.dict(os.environ, {"CARGO_BUILD_BUILD_DIR": "{workspace-root}/environment-build"}):
+                        directories = cache.output_directories(["cargo", "install", "--offline", "--path", "../crate"])
+                    self.assertIn((source / "environment-build").resolve(), directories)
+            finally:
+                os.chdir(previous)
+
+    def test_install_template_enforces_limit_without_deleting_output(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "crate"
+            outside = root / "outside"
+            (source / "src").mkdir(parents=True)
+            (source / "intermediate").mkdir()
+            outside.mkdir()
+            (source / "Cargo.toml").write_text("[package]\nname = \"guard_limit_fixture\"\nversion = \"0.1.0\"\nedition = \"2021\"\n", encoding="utf-8")
+            (source / "src" / "main.rs").write_text("fn main() {}\n", encoding="utf-8")
+            marker = source / "intermediate" / "active"
+            marker.write_bytes(b"occupied")
+            guard = root / "guard.py"
+            guard.write_text(SCRIPT.read_text(encoding="utf-8").replace("MAX_BYTES = 40 * 1024**3", "MAX_BYTES = 1"), encoding="utf-8")
+            env = dict(os.environ)
+            env.pop("CARGO_TARGET_DIR", None)
+            env.pop("CARGO_BUILD_BUILD_DIR", None)
+            config = "build.build-dir=" + json.dumps("{workspace-root}/intermediate")
+            result = subprocess.run([sys.executable, str(guard), "--", "cargo", "--config", config, "install", "--offline", "--path", str(source), "--target-dir", str(root / "target"), "--root", str(root / "installed")], cwd=outside, env=env, capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("exceeds 40 GiB", result.stderr)
+            self.assertEqual(marker.read_bytes(), b"occupied")
+            self.assertFalse((root / "installed").exists())
+
+    def test_git_install_resolves_relative_cargo_home_from_original_directory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            home = root / "relative-home"
+            home.mkdir()
+            (home / "config.toml").write_text("[build]\ntarget-dir = \"home-target\"\n", encoding="utf-8")
+            previous = Path.cwd()
+            env = dict(os.environ, CARGO_HOME="relative-home")
+            env.pop("CARGO_TARGET_DIR", None)
+            env.pop("CARGO_BUILD_BUILD_DIR", None)
+            try:
+                os.chdir(root)
+                with patch.dict(os.environ, env, clear=True):
+                    directories = cache.output_directories(["cargo", "install", "--git", "https://example.invalid/repo"])
+                self.assertIn((root / "home-target").resolve(), directories)
+            finally:
+                os.chdir(previous)
+
     def test_install_from_git_outside_workspace_uses_temporary_output(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

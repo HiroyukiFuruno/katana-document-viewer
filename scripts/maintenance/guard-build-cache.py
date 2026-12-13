@@ -56,9 +56,15 @@ def output_directories(command: list[str]) -> list[Path]:
     path_install = install_source is not None
     metadata_cwd = None
     if install:
+        for name in ("CARGO_HOME", "RUSTUP_HOME"):
+            if name in environment and not Path(environment[name]).is_absolute():
+                environment[name] = str((Path.cwd() / environment[name]).resolve())
         for name in ("CARGO_TARGET_DIR", "CARGO_BUILD_BUILD_DIR"):
             if name in environment and not Path(environment[name]).is_absolute():
-                environment[name] = str((effective_cwd / environment[name]).resolve())
+                value = environment[name]
+                if name != "CARGO_BUILD_BUILD_DIR" or not value.startswith(("{workspace-root}", "{cargo-cache-home}")):
+                    path = effective_cwd / value
+                    environment[name] = str(path if name == "CARGO_BUILD_BUILD_DIR" and "{" in value else path.resolve())
         filtered_globals = []
         remaining = iter(global_options)
         for option in remaining:
@@ -84,8 +90,10 @@ def output_directories(command: list[str]) -> list[Path]:
             config = tomllib.loads(value)
             for key in ("target-dir", "build-dir"):
                 path = config.get("build", {}).get(key)
-                if isinstance(path, str) and not Path(path).is_absolute():
-                    absolute = str((effective_cwd / path).resolve())
+                if (isinstance(path, str) and not Path(path).is_absolute()
+                        and not (key == "build-dir" and path.startswith(("{workspace-root}", "{cargo-cache-home}")))):
+                    candidate = effective_cwd / path
+                    absolute = str(candidate if key == "build-dir" and "{" in path else candidate.resolve())
                     normalized_options.extend(("--config", f"build.{key}={json.dumps(absolute)}"))
         options = normalized_options
         if path_install:
