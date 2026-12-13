@@ -178,3 +178,5 @@ KDV-local DoD。関数/行 coverage 100% と既存品質・score・互換性基�
   - #65 の独立 PR #99 は master の表計測変更を統合し、旧 head は3 OS・preflight 成功。統合後 head `439ad112` は worker 44件、Clippy、AST、通常 push 前の全体検査が成功し、レビュー指摘なし。最新版の3 OS CI は実行中。途中の全体検査では実行ファイル消失による ENOENT が発生し、同時刻の別整理処理との因果は未確定。対象テストを同一 feature で再実行して5件成功した後、全体検査も成功した。失敗・再検証の記録 `tmp/v0515-release/issue65-master-integrated-prepush-failure.md`、push検査 `issue65-master-integrated-push-retry.log`。性能目安は引き続き未達。
 
   - [PR #99](https://github.com/HiroyukiFuruno/katana-document-viewer/pull/99) は最新 head `439ad112` のレビュー指摘なし・未解決 thread 0・3 OS / preflight 成功後、master `925dd77f` にマージ。レビュー済み head とマージ後の tree は一致。release `a0a82a48` に master の履歴を統合し、先行検証済みの release tree を維持。性能目標自体は未完了のため #65 は開いたまま。
+
+  - #65 の完全性検査を省かず高速化できるか、72 MiB の既存 test binary を入力に同じ 64 KiB 読込の SHA-256 と BLAKE3 を release 診断プログラムで交互12組比較。初回組を除く中央値は SHA-256 40.32 ms、BLAKE3 47.91 ms で、新方式の改善は確認できず採用しない。これは別途ビルドした診断で、実 worker や初回 frame の性能値ではなく、OS cache・負荷も未制御。入力ハッシュ・全値・source・lock とログは `tmp/v0515-release/issue65-hash-algorithm-study/` と `issue65-hash-algorithm-study.log`。
