@@ -52,6 +52,31 @@ fn receive_asset_worker_messages_batches_ready_results() -> Result<(), Box<dyn s
 }
 
 #[test]
+fn receive_asset_worker_messages_coalesces_ready_results_after_first_scene()
+-> Result<(), Box<dyn std::error::Error>> {
+    let (sender, receiver) = mpsc::channel();
+    for _ in 0..12 {
+        sender.send(Ok(AssetWorkerMessage { artifact: None }))?;
+    }
+    drop(sender);
+    let cancel_token = AtomicBool::new(false);
+    let mut batches = Vec::new();
+    let received = PreviewBuilder::receive_asset_worker_messages(
+        receiver,
+        12,
+        &cancel_token,
+        &mut |messages, complete| {
+            batches.push((messages.len(), complete));
+            Ok(())
+        },
+    )?;
+
+    assert_eq!(12, received);
+    assert_eq!(vec![(1, false), (11, true)], batches);
+    Ok(())
+}
+
+#[test]
 fn receive_asset_worker_messages_fails_when_channel_closes_before_expected_assets()
 -> Result<(), Box<dyn std::error::Error>> {
     let (sender, receiver) = mpsc::channel();
