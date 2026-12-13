@@ -4,6 +4,8 @@
 
 `just coverage-focus` は局所計測用です。全体のcoverage検査は別途実行します。
 
+`cargo-guard install --git` で build-dir に `{workspace-root}` や `{workspace-path-hash}` を使うと、実行前に出力先を確定できないため停止します。Git install の通常設定と固定の build-dir は利用できます。必要な場合は、固定の build-dir を指定してください。
+
 ## 並行実行時の扱い
 
 同じ出力先を使う検査の実行中に `just clean` を実行しないでください。直接起動した Cargo を含め、他の実行が出力を使用していないことを自動判定できないためです。上限到達時は実行中のビルドを停止してから対象を整理してください。安全な自動整理は Issue #100 で追跡します。

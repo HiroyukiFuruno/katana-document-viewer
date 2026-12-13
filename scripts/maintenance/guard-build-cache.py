@@ -14,6 +14,54 @@ MAX_BYTES = 40 * 1024**3
 BUILD_COMMANDS = {"bench", "build", "check", "clippy", "doc", "install", "llvm-cov", "package", "publish", "run", "semver-checks", "test"}
 VALUE_OPTIONS = {"--config", "--manifest-path", "--target-dir", "--color", "-C", "-Z"}
 FLAG_OPTIONS = {"--locked", "--offline", "--frozen"}
+SOURCE_TEMPLATES = ("{workspace-root}", "{workspace-path-hash}")
+
+
+def reject_source_dependent_git_build_dir(environment: dict[str, str], configurations: list[str], cwd: Path) -> None:
+    def inspect(config: dict, base: Path, seen: set[Path]) -> str | None:
+        build = config.get("build", {})
+        value = None
+        includes = config.get("include", [])
+        if not isinstance(includes, list):
+            raise ValueError("cannot safely inspect Cargo config includes")
+        for entry in includes:
+            optional = isinstance(entry, dict) and entry.get("optional") is True
+            name = entry.get("path") if isinstance(entry, dict) else entry
+            if not isinstance(name, str):
+                raise ValueError("cannot safely inspect Cargo config include")
+            included = inspect_file((base / name).expanduser(), seen, optional)
+            if included is not None:
+                value = included
+        configured = build.get("build-dir") if isinstance(build, dict) else None
+        return configured if isinstance(configured, str) else value
+
+    def inspect_file(path: Path, seen: set[Path], optional: bool = False) -> str | None:
+        path = path.resolve()
+        if path in seen:
+            raise ValueError("cyclic Cargo config include")
+        if optional and not path.exists():
+            return None
+        return inspect(tomllib.loads(path.read_text(encoding="utf-8")), path.parent, seen | {path})
+
+    value = None
+    home = Path(environment.get("CARGO_HOME", str(Path.home() / ".cargo")))
+    legacy = home / "config"
+    modern = home / "config.toml"
+    selected = legacy if legacy.exists() else modern
+    if selected.exists():
+        value = inspect_file(selected, set())
+    if "CARGO_BUILD_BUILD_DIR" in environment:
+        value = environment["CARGO_BUILD_BUILD_DIR"]
+    for item in configurations:
+        path = cwd / item
+        if "=" not in item or path.is_file():
+            configured = inspect_file(path, set())
+        else:
+            configured = inspect(tomllib.loads(item), cwd, set())
+        if configured is not None:
+            value = configured
+    if value is not None and any(token in value for token in SOURCE_TEMPLATES):
+        raise ValueError("Git install build-dir depends on its source workspace; use a fixed build-dir so its capacity can be checked")
 
 
 def output_directories(command: list[str]) -> list[Path]:
@@ -23,6 +71,7 @@ def output_directories(command: list[str]) -> list[Path]:
     environment = os.environ.copy()
     arguments = iter(command[1:])
     install_source = None
+    git_install = False
     install = cargo_subcommand(command) == "install"
     effective_cwd = Path.cwd()
     for argument in arguments:
@@ -36,6 +85,11 @@ def output_directories(command: list[str]) -> list[Path]:
             install_source = Path(next(arguments))
         elif install and argument.startswith("--path="):
             install_source = Path(argument.split("=", 1)[1])
+        elif install and argument == "--git":
+            git_install = True
+            next(arguments)
+        elif install and argument.startswith("--git="):
+            git_install = True
         elif argument == "-C":
             directory = next(arguments)
             global_options.extend((argument, directory))
@@ -74,6 +128,7 @@ def output_directories(command: list[str]) -> list[Path]:
                 filtered_globals.append(option)
         global_options = filtered_globals
         normalized_options = []
+        configurations = []
         remaining_options = iter(options)
         for option in remaining_options:
             if option == "--config":
@@ -83,6 +138,7 @@ def output_directories(command: list[str]) -> list[Path]:
             else:
                 normalized_options.append(option)
                 continue
+            configurations.append(value)
             if "=" not in value or (effective_cwd / value).is_file():
                 normalized_options.extend(("--config", str((effective_cwd / value).resolve())))
                 continue
@@ -96,6 +152,8 @@ def output_directories(command: list[str]) -> list[Path]:
                     absolute = str(candidate if key == "build-dir" and "{" in path else candidate.resolve())
                     normalized_options.extend(("--config", f"build.{key}={json.dumps(absolute)}"))
         options = normalized_options
+        if git_install:
+            reject_source_dependent_git_build_dir(environment, configurations, effective_cwd)
         if path_install:
             metadata_cwd = (effective_cwd / install_source).resolve()
     with tempfile.TemporaryDirectory(prefix="kdv-install-metadata-") if install and install_source is None else nullcontext() as temporary:

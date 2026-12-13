@@ -15,6 +15,77 @@ spec.loader.exec_module(cache)
 
 
 class BuildCacheTest(unittest.TestCase):
+    def test_git_install_with_source_template_fails_before_running_cargo(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "crate"
+            (source / "src").mkdir(parents=True)
+            (source / "Cargo.toml").write_text('[package]\nname = "guard_git_template"\nversion = "0.1.0"\nedition = "2021"\n', encoding="utf-8")
+            (source / "src" / "main.rs").write_text("fn main() {}\n", encoding="utf-8")
+            subprocess.run(["git", "init", "-q", str(source)], check=True)
+            subprocess.run(["git", "-C", str(source), "add", "Cargo.toml", "src/main.rs"], check=True)
+            subprocess.run(["git", "-C", str(source), "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "-qm", "fixture"], check=True)
+            env = dict(os.environ, CARGO_HOME=str(root / "cargo-home"), CARGO_BUILD_BUILD_DIR="{cargo-cache-home}/build/{workspace-path-hash}")
+            env.pop("CARGO_TARGET_DIR", None)
+            raw = subprocess.run(["cargo", "install", "--git", source.as_uri(), "--root", str(root / "raw-install")], cwd=root, env=env, capture_output=True, text=True)
+            self.assertEqual(raw.returncode, 0, raw.stderr)
+            guarded = subprocess.run([sys.executable, str(SCRIPT), "--", "cargo", "install", "--git", source.as_uri(), "--root", str(root / "guarded-install")], cwd=root, env=env, capture_output=True, text=True)
+            self.assertNotEqual(guarded.returncode, 0)
+            self.assertIn("source workspace", guarded.stderr)
+            self.assertFalse((root / "guarded-install").exists())
+
+    def test_git_install_rejects_unresolvable_source_dependent_build_dir(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            home = root / "cargo-home"
+            home.mkdir()
+            external = root / "extra.toml"
+            external.write_text('[build]\nbuild-dir = "{workspace-root}/intermediate"\n', encoding="utf-8")
+            included = home / "included.toml"
+            included.write_text('[build]\nbuild-dir = "{workspace-path-hash}/intermediate"\n', encoding="utf-8")
+            env = dict(os.environ, CARGO_HOME=str(home))
+            env.pop("CARGO_TARGET_DIR", None)
+            env.pop("CARGO_BUILD_BUILD_DIR", None)
+            command = ["cargo", "install", "--git", "https://example.invalid/repo"]
+            cases = [
+                (dict(env, CARGO_BUILD_BUILD_DIR="{cargo-cache-home}/build/{workspace-path-hash}"), command),
+                (env, ["cargo", "--config", 'build.build-dir="{workspace-root}/intermediate"', *command[1:]]),
+                (env, ["cargo", "--config", str(external), *command[1:]]),
+            ]
+            for selected_env, selected_command in cases:
+                with self.subTest(command=selected_command, value=selected_env.get("CARGO_BUILD_BUILD_DIR")):
+                    with patch.dict(os.environ, selected_env, clear=True):
+                        with self.assertRaisesRegex(ValueError, "source workspace"):
+                            cache.output_directories(selected_command)
+            (home / "config.toml").write_text('include = ["included.toml"]\n', encoding="utf-8")
+            with patch.dict(os.environ, env, clear=True):
+                with self.assertRaisesRegex(ValueError, "source workspace"):
+                    cache.output_directories(command)
+
+    def test_git_install_build_dir_check_respects_config_precedence(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            home = root / "cargo-home"
+            home.mkdir()
+            (home / "config.toml").write_text('[build]\nbuild-dir = "{workspace-root}/ignored"\n', encoding="utf-8")
+            fixed = str(root / "fixed")
+            env = {"CARGO_HOME": str(home), "CARGO_BUILD_BUILD_DIR": fixed}
+            cache.reject_source_dependent_git_build_dir(env, [], root)
+            env["CARGO_BUILD_BUILD_DIR"] = "{workspace-path-hash}/ignored"
+            cache.reject_source_dependent_git_build_dir(env, ["build.build-dir=" + json.dumps(fixed)], root)
+            template = 'build.build-dir="{workspace-root}/build"'
+            fixed_override = "build.build-dir=" + json.dumps(fixed)
+            cache.reject_source_dependent_git_build_dir(env, [template, fixed_override], root)
+            with self.assertRaisesRegex(ValueError, "source workspace"):
+                cache.reject_source_dependent_git_build_dir(env, [fixed_override, template], root)
+            with self.assertRaisesRegex(ValueError, "source workspace"):
+                cache.reject_source_dependent_git_build_dir(env, [], root)
+            (home / "config").write_text('[build]\nbuild-dir = ' + json.dumps(fixed) + '\n', encoding="utf-8")
+            cache.reject_source_dependent_git_build_dir({"CARGO_HOME": str(home)}, [], root)
+            (home / "included.toml").write_text('[build]\nbuild-dir = "{workspace-root}/ignored"\n', encoding="utf-8")
+            (home / "config").write_text('include = ["included.toml"]\n[build]\nbuild-dir = ' + json.dumps(fixed) + '\n', encoding="utf-8")
+            cache.reject_source_dependent_git_build_dir({"CARGO_HOME": str(home)}, [], root)
+
     def test_install_from_path_outside_workspace_uses_source_manifest(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
