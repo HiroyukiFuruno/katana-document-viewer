@@ -211,7 +211,7 @@ KDV-local DoD。関数/行 coverage 100% と既存品質・score・互換性基�
 
   - 診断開始時、修正前のリリース候補に残る旧 `cargo-guard` が40 GiBを超えた root `target` の削除を開始し、中断した時点で大半が削除されていた。削除は再生成可能なビルド出力に限られ、ソースと上記証跡は残存。以後の試作は旧ガードを使わず、専用出力先を指定した Cargo で実行した。安全なガードは #102 で CI 再検証中。
 
-- [ ] #100 の削除防止 [PR #102](https://github.com/HiroyukiFuruno/katana-document-viewer/pull/102): 実際の Cargo 出力先を合算し、40 GiB 超過時は自動削除せず停止する修正を追加。実 Cargo の並行実行・出力先優先順位・超過時の保持と通常 push 前検査が成功。head `53bbd154` は独立レビューと Codex review に指摘なし、Ready、3 OS CI・preflight 実行中。旧 head の Windows はテストの文字コードで失敗し、UTF-8 指定を追加。旧 CI は push 時に自動中断。安全な自動整理は引き続き #100 で追跡。証跡 `tmp/v0515-release/issue100-cargo-target-resolution.md`、`pr102-windows-ci.log`、`pr102-capacity-push-retry.log`。
+- [ ] #100 の削除防止 [PR #102](https://github.com/HiroyukiFuruno/katana-document-viewer/pull/102): 実際の Cargo 出力先を合算し、40 GiB 超過時は自動削除せず停止する修正を追加。ハードリンクの重複計上も修正したが、Linux CI は重複除外後も約53–54 GiBに達し停止した。CI の dev/test デバッグ情報を行テーブル中心にした head `faad53d8` では、同じ基準のローカル全体検査と coverage が成功し、関数3,911/3,911・行32,152/32,152、出力約26 GiB。通常 push 前検査も成功し、Draft PR のレビュー・3 OS CI・preflight を再実行中。リリース成果物の release profile は変更しない。安全な自動整理は引き続き #100 で追跡。証跡 `tmp/v0515-release/pr102-hardlinks-{preflight-full,linux-ci-failure}.log`、`issue100-debug1-{full-check,coverage}.log`、`pr102-debug1-push.log`。
 
 - [ ] #65 の起動条件比較: 現行 source `b148535d`、KUC 0.7.12 / KRR 0.4.26 の release viewer・worker、同じ DOCX、毎回空の文書 cache と独立 viewer process で、同じ worker ファイルと新規コピーを交互に各5回測定。同一ファイルの初回 frame は中央値 1.309 秒（範囲 1.287–2.927 秒）、新規コピーは中央値 2.162 秒（範囲 2.146–2.246 秒）。同一ファイルの最初の試行も 2.927 秒であり、既存ファイルの再利用後と初回起動を区別する。OS cache・負荷は未制御で、初回起動遅延の原因や改善完了は未確定。全試行、各入力・実行ファイル・lock の SHA と script は `tmp/v0515-release/issue65-same-worker-ab/`、`issue65-same-worker-ab.py`。
 
