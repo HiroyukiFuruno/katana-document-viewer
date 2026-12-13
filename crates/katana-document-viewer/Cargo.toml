@@ -24,7 +24,7 @@ path = "src/kdv_spreadsheet_worker.rs"
 
 [dependencies]
 cap-std = "4.0.3"
-katana-ui-core = "=0.7.11"
+katana-ui-core = "=0.7.12"
 cosmic-text = { workspace = true }
 epaint_default_fonts = { workspace = true }
 flate2 = { workspace = true }
