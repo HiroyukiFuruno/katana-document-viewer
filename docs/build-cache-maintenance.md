@@ -9,3 +9,9 @@
 同じ `target` を使う検査は直列で実行します。guard は Cargo の起動前に容量を調べるため、先行するビルドの生成物も削除対象になります。直接起動した Cargo は guard のロックでは保護できないため、40 GiB を超えた場合の削除仕様を維持します。
 
 一時workspaceで、先行の `cargo build` の `build.rs` が `OUT_DIR/required` を作成した後、テスト用の閾値を1 byteにしたguardから `cargo build --release` を開始しました。後続のrelease buildは成功し、先行のdebug buildは `required output disappeared` で終了コード101を返しました。[Issue #75](https://github.com/HiroyukiFuruno/katana-document-viewer/issues/75#issuecomment-7469937848)
+
+## 単発検査の専用出力
+
+`just scoped-check tmp/scoped-check-receipt.json` は、通常の共有 `target` を使わず専用の出力先で workspace check を実行します。検査終了後に専用出力を回収し、指定した新規 JSON ファイルに容量の測定結果を残します。出力が 40 GiB を超えると実行を中断します。結果の `peak_bytes` は 0.1 秒間隔のサンプリング値で、瞬間的な最大値とは限りません。繰り返す場合は毎回別の記録先を指定します。
+
+個別の build / check / test は `python3 scripts/maintenance/scoped-cargo.py --receipt tmp/scoped-receipt.json -- check --locked` のように実行できます。専用出力は検査後に削除されるため、実行ファイルなど保持する成果物の生成には使いません。異常終了時に残った専用出力も、次回の実行時に使用中でないことを確認してから回収します。
