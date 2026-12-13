@@ -3,7 +3,7 @@ use crate::preview::PreviewBuilder;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
 
-const READY_BATCH_LIMIT: usize = 4;
+const READY_BATCH_LIMIT: usize = MAX_INCREMENTAL_ASSET_WORKERS;
 
 impl PreviewBuilder {
     pub(super) fn receive_asset_worker_messages(
