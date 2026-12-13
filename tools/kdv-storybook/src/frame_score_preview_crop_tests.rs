@@ -369,28 +369,19 @@ fn table_header_pixels_follow_target_positions() -> Result<(), Box<dyn std::erro
         .color("table-header-background")
         .ok_or("theme missing")?;
     let color = (u32::from(red) << 16) | (u32::from(green) << 8) | u32::from(blue);
-    let mut starts = Vec::new();
-    let mut last_occupied = None;
     let target_end =
         ((single.rect.y - scroll_y + single.rect.height).max(0.0) * 2.0).ceil() as usize;
-    for (y, row) in canvas
+    let occupied = canvas
         .pixels()
         .chunks(canvas.width())
         .take(target_end)
-        .enumerate()
-    {
-        let occupied = row
-            .iter()
-            .filter(|pixel| **pixel & 0x00ff_ffff == color)
-            .count()
-            > 300;
-        if occupied {
-            if last_occupied.is_none_or(|last| y - last > 4) {
-                starts.push(y);
-            }
-            last_occupied = Some(y);
-        }
-    }
+        .map(|row| {
+            row.iter()
+                .filter(|pixel| **pixel & 0x00ff_ffff == color)
+                .count()
+                > 300
+        });
+    let starts = stable_table_header_fill_starts(occupied);
     assert_eq!(
         starts.len(),
         3,
@@ -405,6 +396,37 @@ fn table_header_pixels_follow_target_positions() -> Result<(), Box<dyn std::erro
         single.rect.y
     );
     Ok(())
+}
+
+fn stable_table_header_fill_starts(rows: impl Iterator<Item = bool>) -> Vec<usize> {
+    let mut starts = Vec::new();
+    let mut run_start = None;
+    let mut last_end = None;
+    for (y, occupied) in rows.chain(std::iter::once(false)).enumerate() {
+        if occupied {
+            run_start.get_or_insert(y);
+        } else if let Some(start) = run_start.take()
+            && y - start >= 3
+        {
+            if last_end.is_none_or(|end| start - end > 4) {
+                starts.push(start);
+            }
+            last_end = Some(y - 1);
+        }
+    }
+    starts
+}
+
+#[test]
+fn table_header_fill_detection_ignores_single_row_before_border() {
+    let rows = [
+        false, true, false, false, true, true, true, true, false, false, false, false, false, true,
+        true, true,
+    ];
+    assert_eq!(
+        vec![4, 13],
+        stable_table_header_fill_starts(rows.into_iter())
+    );
 }
 
 #[test]
