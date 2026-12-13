@@ -1,6 +1,6 @@
 # Issue #65–#67 / 公開リリース台帳
 
-最新確認: 2026-12-07。棚卸し開始時の `release/v0.5.15` の基点は `b2a5d7a8e27f528444efbad1ff9dacec866d4b25`。v0.5.14 は公開済みで、次版 v0.5.15 の実装・検証中。過去の未チェック項目は現行証拠と照合できたものだけを完了へ更新し、証拠がない条件は未完のまま残す。#65 の現行測定は `tmp/issue65-astra-20261207/report.md` に保持する。
+棚卸し開始時の確認日: 2026-12-07。棚卸し開始時の `release/v0.5.15` の基点は `b2a5d7a8e27f528444efbad1ff9dacec866d4b25`。v0.5.14 は公開済みで、次版 v0.5.15 の実装・検証中。過去の未チェック項目は現行証拠と照合できたものだけを完了へ更新し、証拠がない条件は未完のまま残す。#65 の現行測定は `tmp/issue65-astra-20261207/report.md` に保持する。
 
 ## 対象と完了条件
 
@@ -38,7 +38,7 @@
 - [x] #71 埋込みfont出力名の専用ディレクトリ制限: KDV registry v0.5.14 locked実workerでUnicode DOCX/PPTXの格納・変換、上流同版の専用dir回帰CIを確認済み。Issue CLOSED。<https://github.com/HiroyukiFuruno/katana-document-viewer/issues/71>
 - [ ] #72 Office初回open中の取消とworker終了追跡API: <https://github.com/HiroyukiFuruno/katana-document-viewer/issues/72>
   - 独立 [PR #95](https://github.com/HiroyukiFuruno/katana-document-viewer/pull/95) を master `7d660c753ec1a50618df87826deb74518405a8f1` に統合。レビュー済み head と統合後の tree が一致し、Linux・macOS・Windows と preflight はすべて成功。公開版と fresh registry consumer の検証は未完。
-  - 独立 PR #95 の Linux CI は実行・テスト自体は成功したが、関数2件・行12件が未計測で coverage 基準を満たさなかった。DOCX/XLSX の未取消 open、変換キャッシュ再利用、取消待機成功、OS により先に回収された子のエラーを実プロセスで検証する回帰を追加中。macOS と Linux の最小実行は成功し、計測付きの対象検査を実行中。証跡 `tmp/v0515-release/pr95-linux-job-failure.log`、`pr95-successful-open-coverage-test.log`、`pr95-linux-reaped-worker-tests.log`。
+  - 独立 PR #95 の当初の Linux CI は実行・テスト自体は成功したが、関数2件・行12件が未計測で coverage 基準を満たさなかった。DOCX/XLSX の未取消 open、変換キャッシュ再利用、取消待機成功、OS により先に回収された子のエラーを実プロセスで検証する回帰を追加し、macOS と Linux の最小実行に成功。最終 head は Linux を含む3 OS と preflight が成功してマージ済み。証跡 `tmp/v0515-release/pr95-linux-job-failure.log`、`pr95-successful-open-coverage-test.log`、`pr95-linux-reaped-worker-tests.log`。
 - [ ] #73 Linux sidebar smoke の断続的ENOENT: <https://github.com/HiroyukiFuruno/katana-document-viewer/issues/73>
 - [ ] #74 coverage中断時の子孫process回収: <https://github.com/HiroyukiFuruno/katana-document-viewer/issues/74>
 - [x] #75 target自動削除と並行Cargo実行: <https://github.com/HiroyukiFuruno/katana-document-viewer/issues/75>
