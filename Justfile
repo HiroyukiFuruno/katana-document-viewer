@@ -97,7 +97,7 @@ _check: release-contract-source-check fmt-check build-cache-script-test lint ast
 build-cache-script-test:
     python3 -m unittest discover -s scripts/maintenance/tests -p 'test_build_cache_simple.py'
     python3 -m unittest discover -s scripts/maintenance/tests -p 'test_screenshot_failure_propagation.py'
-    python3 -m unittest discover -s scripts/maintenance/tests -p 'test_scoped_cargo.py'
+    python3 -m unittest discover -v -s scripts/maintenance/tests -p 'test_scoped_cargo.py'
 
 # 生成物を保持しない単発の workspace check。計測結果は指定先に残す。
 scoped-check receipt:
