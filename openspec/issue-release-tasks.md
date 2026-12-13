@@ -220,3 +220,5 @@ KDV-local DoD。関数/行 coverage 100% と既存品質・score・互換性基�
   - 切り分けとして同じ release worker の一時コピーを `codesign --force --sign - --pagesize 16384` で署名し直し、署名検証と実行に成功した。元の署名単位 4096 bytes と変更後 16384 bytes を新規コピー・空 cache・同一 DOCX・独立 viewer process で交互に各5回比較したところ、初回 frame 中央値はそれぞれ 2.164 秒と 2.156 秒で明確な改善はなかった。署名変更は採用せず、署名検証が原因でないことの証明とも扱わない。OS cache・負荷は未制御。source `b148535d`、全測定と入力 SHA `tmp/v0515-release/issue65-signing-probe/result.json`、script `issue65-signing-ab.py`。
 
   - 新規コピーによる起動遅延を切り分けるため、同一 release worker を一度起動後、同一 inode の異なるパスと、異なる inode の byte 一致コピーを交互に各5回起動した。workspace 引数なしの usage 出力までの中央値はそれぞれ 8.9 ms（8.7–614.3 ms）、713.9 ms（711.1–803.6 ms）。パス変更だけと比べ、新規ファイル実体の起動で遅延を観測したが、OS 内部のどの処理かは未特定。これは DOCX 変換の計測ではない。source `247961bd`、lock/worker SHA・全試行 `tmp/v0515-release/issue65-inode-ab/result.json`、script `issue65-inode-ab.py`。
+
+  - KatanA の現行 macOS 優先フォント（ヒラギノ角ゴ W3）と本文14・見出し21で前記の独立再現を追加。表下端99、見出し文字上端131・下端150、次表上端175で、文字画素まで32 px・次表まで25 px。独立参照画像の約33.5・24.5 pxに近いが、表 callback は簡略化しており、画像取得時と同じフォント版・正規化設定の証明はない。KDV 試作で見出しが早く始まる原因を引き続き調査する。証跡 `tmp/v0515-release/issue76-markdown-font-provenance.json`、`issue76-markdown-font-probe.log`。
