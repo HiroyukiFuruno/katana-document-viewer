@@ -55,7 +55,7 @@ def output_directories(command: list[str]) -> list[Path]:
             toolchain.append(argument)
     path_install = install_source is not None
     metadata_cwd = None
-    if path_install:
+    if install:
         for name in ("CARGO_TARGET_DIR", "CARGO_BUILD_BUILD_DIR"):
             if name in environment and not Path(environment[name]).is_absolute():
                 environment[name] = str((effective_cwd / environment[name]).resolve())
@@ -88,10 +88,12 @@ def output_directories(command: list[str]) -> list[Path]:
                     absolute = str((effective_cwd / path).resolve())
                     normalized_options.extend(("--config", f"build.{key}={json.dumps(absolute)}"))
         options = normalized_options
-        metadata_cwd = (effective_cwd / install_source).resolve()
+        if path_install:
+            metadata_cwd = (effective_cwd / install_source).resolve()
     with tempfile.TemporaryDirectory(prefix="kdv-install-metadata-") if install and install_source is None else nullcontext() as temporary:
         if temporary is not None:
             install_source = Path(temporary)
+            metadata_cwd = install_source
             (install_source / "src").mkdir()
             (install_source / "src" / "lib.rs").write_text("", encoding="utf-8")
             (install_source / "Cargo.toml").write_text('[package]\nname = "kdv_install_metadata"\nversion = "0.0.0"\nedition = "2021"\n', encoding="utf-8")

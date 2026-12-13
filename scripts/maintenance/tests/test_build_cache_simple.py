@@ -92,14 +92,46 @@ class BuildCacheTest(unittest.TestCase):
             subprocess.run(["git", "-C", str(source), "add", "Cargo.toml", "src/main.rs"], check=True)
             subprocess.run(["git", "-C", str(source), "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "-qm", "fixture"], check=True)
             outside = root / "outside"
-            outside.mkdir()
+            (outside / ".cargo").mkdir(parents=True)
+            (outside / ".cargo" / "config.toml").write_text("[build]\ntarget-dir = \"unrelated-target\"\n", encoding="utf-8")
+            (outside / "unrelated-target").mkdir()
+            (outside / "unrelated-target" / "active").write_bytes(b"occupied")
+            guard = root / "guard.py"
+            guard.write_text(SCRIPT.read_text(encoding="utf-8").replace("MAX_BYTES = 40 * 1024**3", "MAX_BYTES = 1"), encoding="utf-8")
             env = dict(os.environ, CARGO_HOME=str(root / "cargo-home"))
             env.pop("CARGO_TARGET_DIR", None)
             env.pop("CARGO_BUILD_BUILD_DIR", None)
-            result = subprocess.run([sys.executable, str(SCRIPT), "--", "cargo", "install", "--git", source.as_uri(), "--root", str(root / "installed")], cwd=outside, env=env, capture_output=True, text=True, encoding="utf-8")
+            result = subprocess.run([sys.executable, str(guard), "--", "cargo", "install", "--git", source.as_uri(), "--root", str(root / "installed")], cwd=outside, env=env, capture_output=True, text=True, encoding="utf-8")
             self.assertEqual(result.returncode, 0, result.stderr)
             executable = "guard_git_install.exe" if os.name == "nt" else "guard_git_install"
             self.assertTrue((root / "installed" / "bin" / executable).is_file())
+            (root / "cargo-home" / "config.toml").write_text("[build]\ntarget-dir = \"global-target\"\n", encoding="utf-8")
+            result = subprocess.run([sys.executable, str(guard), "--", "cargo", "install", "--git", source.as_uri(), "--root", str(root / "installed-global")], cwd=outside, env=env, capture_output=True, text=True, encoding="utf-8")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertTrue((root / "global-target").is_dir())
+            self.assertTrue((outside / "unrelated-target" / "active").is_file())
+
+    def test_git_install_uses_cargo_home_config_without_local_config(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            outside = root / "outside"
+            home = root / "cargo-home"
+            (outside / ".cargo").mkdir(parents=True)
+            home.mkdir()
+            (outside / ".cargo" / "config.toml").write_text("[build]\ntarget-dir = \"outside-target\"\n", encoding="utf-8")
+            (home / "config.toml").write_text("[build]\ntarget-dir = \"global-target\"\n", encoding="utf-8")
+            previous = Path.cwd()
+            env = dict(os.environ, CARGO_HOME=str(home))
+            env.pop("CARGO_TARGET_DIR", None)
+            env.pop("CARGO_BUILD_BUILD_DIR", None)
+            try:
+                os.chdir(outside)
+                with patch.dict(os.environ, env, clear=True):
+                    directories = cache.output_directories(["cargo", "install", "--git", "https://example.invalid/repo"])
+                self.assertIn((root / "global-target").resolve(), directories)
+                self.assertNotIn((outside / "outside-target").resolve(), directories)
+            finally:
+                os.chdir(previous)
 
     def test_install_from_path_resolves_cli_target_and_separate_build_directory(self):
         with tempfile.TemporaryDirectory() as directory:
