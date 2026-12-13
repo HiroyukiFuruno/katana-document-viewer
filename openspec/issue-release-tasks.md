@@ -207,6 +207,10 @@ KDV-local DoD。関数/行 coverage 100% と既存品質・score・互換性基�
 
   - 参照 KatanA の表セルは 4 px の上下余白を加える。egui 0.38 の同じ Grid/セル構造を独立再現し、同一文字の1/2/3/4列で行高 24/28/32/36 px、列が1つ増えるごとに4 px増加することを確認した。1列と3列の差8 pxは参照画像の約28.5/36.5 pxの差と一致する。KDV で列数に応じた余白を試した結果、ヘッダーの画素位置検査は成功したが、文字高にコード用値を使う試作の表間隔は397 pxで、参照447 px・既存検査556 pxのいずれとも一致しなかった。試作は未採用で、実際の本文行高・折返し・見出し余白の検証を続ける。試作差分と検査 `tmp/v0515-release/issue76-column-padding-{prototype.patch,targeted.log,pixels.log}`、独立再現 `issue76-egui-grid-probe/`・`issue76-egui-grid-probe.log`。
 
+  - 参照実装では見出し開始時に `ui.label("\n")`、表の前後に6 pxの外側余白を使う。egui 0.38 の独立再現では通常文字の高さ16 pxに対し改行は32 px、次の widget までの進みは item spacing 4 px を含みそれぞれ20/36 pxだった。KDV 側の現行測定は改行を本文1行分として渡す。列数余白・仮の本文行高・表前後余白を組み合わせた試作では基本/配置/単列表が186/112/59 px（参照184/110/57）、表間433 px（参照447、既存検査556）。改行を2行分とすると461 pxで参照を超え、見出し配置も含めた原因は未解決。全文書先頭の固定 crop は試作前後とも51/95で表の節を含まず、表の適否の根拠にはしない。試作は復元済み。試作差分・実画素診断は `tmp/v0515-release/issue76-double-newline-prototype.patch`、`issue76-derived-spacing-{prototype,geometry,body-score}.log`、`issue76-double-newline-geometry.log`、独立再現 `issue76-egui-newline-probe.log`。
+
+  - 診断開始時、修正前のリリース候補に残る旧 `cargo-guard` が40 GiBを超えた root `target` の削除を開始し、中断した時点で大半が削除されていた。削除は再生成可能なビルド出力に限られ、ソースと上記証跡は残存。以後の試作は旧ガードを使わず、専用出力先を指定した Cargo で実行した。安全なガードは #102 で CI 再検証中。
+
 - [ ] #100 の削除防止 [PR #102](https://github.com/HiroyukiFuruno/katana-document-viewer/pull/102): 実際の Cargo 出力先を合算し、40 GiB 超過時は自動削除せず停止する修正を追加。実 Cargo の並行実行・出力先優先順位・超過時の保持と通常 push 前検査が成功。head `53bbd154` は独立レビューと Codex review に指摘なし、Ready、3 OS CI・preflight 実行中。旧 head の Windows はテストの文字コードで失敗し、UTF-8 指定を追加。旧 CI は push 時に自動中断。安全な自動整理は引き続き #100 で追跡。証跡 `tmp/v0515-release/issue100-cargo-target-resolution.md`、`pr102-windows-ci.log`、`pr102-capacity-push-retry.log`。
 
 - [ ] #65 の起動条件比較: 現行 source `b148535d`、KUC 0.7.12 / KRR 0.4.26 の release viewer・worker、同じ DOCX、毎回空の文書 cache と独立 viewer process で、同じ worker ファイルと新規コピーを交互に各5回測定。同一ファイルの初回 frame は中央値 1.309 秒（範囲 1.287–2.927 秒）、新規コピーは中央値 2.162 秒（範囲 2.146–2.246 秒）。同一ファイルの最初の試行も 2.927 秒であり、既存ファイルの再利用後と初回起動を区別する。OS cache・負荷は未制御で、初回起動遅延の原因や改善完了は未確定。全試行、各入力・実行ファイル・lock の SHA と script は `tmp/v0515-release/issue65-same-worker-ab/`、`issue65-same-worker-ab.py`。
