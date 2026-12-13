@@ -766,17 +766,20 @@ fn storybook_heading_targets_and_hits_share_document_host_geometry()
         KATANA_PREVIEW_CONTENT_LOGICAL_HEIGHT,
         false,
     )?;
-    let hits = KucThemeBridge::document_host(scene.theme.clone(), scene.typography)
-        .document_node_hits(
-            scene.tree.root(),
-            katana_ui_core_storybook::UiTreeRenderArea {
-                x: 0,
-                y: 0,
-                width: KATANA_PREVIEW_CONTENT_LOGICAL_WIDTH,
-                height: KATANA_PREVIEW_CONTENT_LOGICAL_HEIGHT,
-                scroll_y: 0.0,
-            },
-        );
+    let hits = KucThemeBridge::document_host_with_typography(
+        scene.theme.clone(),
+        scene.document_typography,
+    )
+    .document_node_hits(
+        scene.tree.root(),
+        katana_ui_core_storybook::UiTreeRenderArea {
+            x: 0,
+            y: 0,
+            width: KATANA_PREVIEW_CONTENT_LOGICAL_WIDTH,
+            height: KATANA_PREVIEW_CONTENT_LOGICAL_HEIGHT,
+            scroll_y: 0.0,
+        },
+    );
     for text in ["H1 Heading", "H2 Heading", "H3 Heading"] {
         let target = scene
             .targets
