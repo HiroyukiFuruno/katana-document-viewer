@@ -182,3 +182,5 @@ KDV-local DoD。関数/行 coverage 100% と既存品質・score・互換性基�
   - #65 の完全性検査を省かず高速化できるか、72 MiB の既存 test binary を入力に同じ 64 KiB 読込の SHA-256 と BLAKE3 を release 診断プログラムで交互12組比較。初回組を除く中央値は SHA-256 40.32 ms、BLAKE3 47.91 ms で、新方式の改善は確認できず採用しない。これは別途ビルドした診断で、実 worker や初回 frame の性能値ではなく、OS cache・負荷も未制御。入力ハッシュ・全値・source・lock とログは `tmp/v0515-release/issue65-hash-algorithm-study/` と `issue65-hash-algorithm-study.log`。
 
   - master マージ後の [CI run 49054940973](https://github.com/HiroyukiFuruno/katana-document-viewer/actions/runs/49054940973) も、macOS・Linux・Windows 全て成功。対象 master は `925dd77f`。
+
+  - #65 の測定 viewer も worker と同じ release profile にして、公開 DOCX・空 cache・新規 worker コピー・独立 process で5回実測。初回 frame は2.260–3.090秒、中央値2.449秒で、暫定約2秒の目安を達成したとは扱わない。試験環境の OS cache・負荷は未制御で、test profile の旧測定と性能差を断定しない。source `b9459924`・KRR 0.4.26 / KUC 0.7.11・viewer/worker/input/lock の SHA、全試行とスクリプトは `tmp/v0515-release/issue65-release-profile-first-frame-b9459924/result.json`、`issue65-release-profile-first-frame.py`。
