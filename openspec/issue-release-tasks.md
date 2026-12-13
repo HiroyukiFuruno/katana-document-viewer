@@ -180,3 +180,5 @@ KDV-local DoD。関数/行 coverage 100% と既存品質・score・互換性基�
   - [PR #99](https://github.com/HiroyukiFuruno/katana-document-viewer/pull/99) は最新 head `439ad112` のレビュー指摘なし・未解決 thread 0・3 OS / preflight 成功後、master `925dd77f` にマージ。レビュー済み head とマージ後の tree は一致。release `a0a82a48` に master の履歴を統合し、先行検証済みの release tree を維持。性能目標自体は未完了のため #65 は開いたまま。
 
   - #65 の完全性検査を省かず高速化できるか、72 MiB の既存 test binary を入力に同じ 64 KiB 読込の SHA-256 と BLAKE3 を release 診断プログラムで交互12組比較。初回組を除く中央値は SHA-256 40.32 ms、BLAKE3 47.91 ms で、新方式の改善は確認できず採用しない。これは別途ビルドした診断で、実 worker や初回 frame の性能値ではなく、OS cache・負荷も未制御。入力ハッシュ・全値・source・lock とログは `tmp/v0515-release/issue65-hash-algorithm-study/` と `issue65-hash-algorithm-study.log`。
+
+  - master マージ後の [CI run 49054940973](https://github.com/HiroyukiFuruno/katana-document-viewer/actions/runs/49054940973) も、macOS・Linux・Windows 全て成功。対象 master は `925dd77f`。
