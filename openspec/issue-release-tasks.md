@@ -184,3 +184,5 @@ KDV-local DoD。関数/行 coverage 100% と既存品質・score・互換性基�
   - master マージ後の [CI run 49054940973](https://github.com/HiroyukiFuruno/katana-document-viewer/actions/runs/49054940973) も、macOS・Linux・Windows 全て成功。対象 master は `925dd77f`。
 
   - #65 の測定 viewer も worker と同じ release profile にして、公開 DOCX・空 cache・新規 worker コピー・独立 process で5回実測。初回 frame は2.260–3.090秒、中央値2.449秒で、暫定約2秒の目安を達成したとは扱わない。試験環境の OS cache・負荷は未制御で、test profile の旧測定と性能差を断定しない。source `b9459924`・KRR 0.4.26 / KUC 0.7.11・viewer/worker/input/lock の SHA、全試行とスクリプトは `tmp/v0515-release/issue65-release-profile-first-frame-b9459924/result.json`、`issue65-release-profile-first-frame.py`。
+
+  - #65 の起動前切り分けとして、release worker `5355cf98...` の新規コピー3件を不正引数で起動し、`sample` を直後に適用。各試行の大半の観測は `_dyld_start + 0` に留まり、一部に dyld の debugger 通知待ちが見えた。サンプル時に監視・デバッガ通知が介在するため、その内訳を通常起動の所要時間や root cause と断定できない。実 worker の直接 load 依存は `libiconv`・`CoreFoundation`・`libSystem`。開始前時間の詳細と改善策は未確定。再現 source と試行 `tmp/v0515-release/issue65-worker-launch-sample.py`、`issue65-worker-launch-sample/{result.json,sample-0.txt,sample-1.txt,sample-2.txt}`、loader 記録 `issue65-worker-dyld-libraries.log`。
