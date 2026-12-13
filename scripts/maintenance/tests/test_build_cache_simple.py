@@ -32,6 +32,43 @@ class BuildCacheTest(unittest.TestCase):
             executable = "guard_install_fixture.exe" if os.name == "nt" else "guard_install_fixture"
             self.assertTrue((root / "installed" / "bin" / executable).is_file())
 
+    def test_install_path_uses_source_config_but_cli_target_uses_invocation_directory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "crate"
+            outside = root / "outside"
+            (source / "src").mkdir(parents=True)
+            (source / ".cargo").mkdir()
+            (outside / ".cargo").mkdir(parents=True)
+            (source / "Cargo.toml").write_text("[package]\nname = \"guard_config_fixture\"\nversion = \"0.1.0\"\nedition = \"2021\"\n", encoding="utf-8")
+            (source / "src" / "main.rs").write_text("fn main() {}\n", encoding="utf-8")
+            (source / ".cargo" / "config.toml").write_text("[build]\ntarget-dir = \"source-target\"\n", encoding="utf-8")
+            (outside / ".cargo" / "config.toml").write_text("[build]\ntarget-dir = \"outside-target\"\n", encoding="utf-8")
+            previous = Path.cwd()
+            try:
+                os.chdir(outside)
+                env = dict(os.environ)
+                env.pop("CARGO_TARGET_DIR", None)
+                env.pop("CARGO_BUILD_BUILD_DIR", None)
+                with patch.dict(os.environ, env, clear=True):
+                    configured = cache.output_directories(["cargo", "install", "--offline", "--path", "../crate"])
+                    explicit = cache.output_directories(["cargo", "install", "--offline", "--path", "../crate", "--target-dir", "relative-target"])
+                    (outside / "extra.toml").write_text("[build]\ntarget-dir = \"file-target\"\n", encoding="utf-8")
+                    file_config = cache.output_directories(["cargo", "--config", "extra.toml", "install", "--offline", "--path", "../crate"])
+                    (outside / "extra=equals.toml").write_text("[build]\ntarget-dir = \"equals-target\"\n", encoding="utf-8")
+                    equals_config = cache.output_directories(["cargo", "--config", "extra=equals.toml", "install", "--offline", "--path", "../crate"])
+                    inline_config = cache.output_directories(["cargo", "--config", "build.target-dir = \"inline-target\"", "install", "--offline", "--path", "../crate"])
+                    actual = subprocess.run(["cargo", "install", "--offline", "--path", "../crate", "--root", str(root / "installed")], capture_output=True, text=True)
+                self.assertEqual(actual.returncode, 0, actual.stderr)
+                self.assertTrue((source / "source-target").is_dir())
+                self.assertIn((source / "source-target").resolve(), configured)
+                self.assertIn((outside / "relative-target").resolve(), explicit)
+                self.assertIn((root / "file-target").resolve(), file_config)
+                self.assertIn((root / "equals-target").resolve(), equals_config)
+                self.assertIn((outside / "inline-target").resolve(), inline_config)
+            finally:
+                os.chdir(previous)
+
     def test_install_without_path_resolves_explicit_target_outside_workspace(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -86,10 +123,15 @@ class BuildCacheTest(unittest.TestCase):
             outside = root / "outside"
             outside.mkdir()
             metadata = subprocess.CompletedProcess([], 0, stdout=json.dumps({"target_directory": str(root / "target")}))
-            with patch.object(cache.subprocess, "run", return_value=metadata) as run:
-                cache.output_directories(["cargo", "+nightly", "-Z", "unstable-options", "-C", str(outside), "install", "--path", "../crate"])
+            with patch.dict(os.environ, {"CARGO_TARGET_DIR": "relative-target", "CARGO_BUILD_BUILD_DIR": "relative-build"}):
+                with patch.object(cache.subprocess, "run", return_value=metadata) as run:
+                    cache.output_directories(["cargo", "+nightly", "-Z", "unstable-options", "-C", str(outside), "--config", "extra.toml", "install", "--path", "../crate"])
             command = run.call_args.args[0]
-            self.assertEqual(command[:7], ["cargo", "+nightly", "-Z", "unstable-options", "-C", str(outside), "metadata"])
+            self.assertEqual(run.call_args.kwargs["env"]["CARGO_TARGET_DIR"], str((outside / "relative-target").resolve()))
+            self.assertEqual(run.call_args.kwargs["env"]["CARGO_BUILD_BUILD_DIR"], str((outside / "relative-build").resolve()))
+            self.assertEqual(command[command.index("--config") + 1], str((outside / "extra.toml").resolve()))
+            self.assertEqual(command[:5], ["cargo", "+nightly", "-Z", "unstable-options", "metadata"])
+            self.assertEqual(run.call_args.kwargs["cwd"], (root / "crate").resolve())
             self.assertEqual(command[command.index("--manifest-path") + 1], str((root / "crate" / "Cargo.toml").resolve()))
 
     def test_concurrent_real_cargo_preserves_other_target(self):

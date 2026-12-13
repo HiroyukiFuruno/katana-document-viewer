@@ -7,6 +7,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import tomllib
 from contextlib import nullcontext
 
 MAX_BYTES = 40 * 1024**3
@@ -52,6 +53,42 @@ def output_directories(command: list[str]) -> list[Path]:
             options.append(argument)
         elif argument.startswith("+"):
             toolchain.append(argument)
+    path_install = install_source is not None
+    metadata_cwd = None
+    if path_install:
+        for name in ("CARGO_TARGET_DIR", "CARGO_BUILD_BUILD_DIR"):
+            if name in environment and not Path(environment[name]).is_absolute():
+                environment[name] = str((effective_cwd / environment[name]).resolve())
+        filtered_globals = []
+        remaining = iter(global_options)
+        for option in remaining:
+            if option == "-C":
+                next(remaining)
+            elif not option.startswith("-C"):
+                filtered_globals.append(option)
+        global_options = filtered_globals
+        normalized_options = []
+        remaining_options = iter(options)
+        for option in remaining_options:
+            if option == "--config":
+                value = next(remaining_options)
+            elif option.startswith("--config="):
+                value = option.removeprefix("--config=")
+            else:
+                normalized_options.append(option)
+                continue
+            if "=" not in value or (effective_cwd / value).is_file():
+                normalized_options.extend(("--config", str((effective_cwd / value).resolve())))
+                continue
+            normalized_options.extend(("--config", value))
+            config = tomllib.loads(value)
+            for key in ("target-dir", "build-dir"):
+                path = config.get("build", {}).get(key)
+                if isinstance(path, str) and not Path(path).is_absolute():
+                    absolute = str((effective_cwd / path).resolve())
+                    normalized_options.extend(("--config", f"build.{key}={json.dumps(absolute)}"))
+        options = normalized_options
+        metadata_cwd = (effective_cwd / install_source).resolve()
     with tempfile.TemporaryDirectory(prefix="kdv-install-metadata-") if install and install_source is None else nullcontext() as temporary:
         if temporary is not None:
             install_source = Path(temporary)
@@ -61,7 +98,7 @@ def output_directories(command: list[str]) -> list[Path]:
             (install_source / "Cargo.lock").write_text('version = 4\n\n[[package]]\nname = "kdv_install_metadata"\nversion = "0.0.0"\n', encoding="utf-8")
         if install_source is not None:
             options.extend(("--manifest-path", str((effective_cwd / install_source).resolve() / "Cargo.toml")))
-        result = subprocess.run([command[0], *toolchain, *global_options, "metadata", *options, "--no-deps", "--format-version=1"], env=environment, check=True, capture_output=True, text=True, encoding="utf-8")
+        result = subprocess.run([command[0], *toolchain, *global_options, "metadata", *options, "--no-deps", "--format-version=1"], env=environment, cwd=metadata_cwd, check=True, capture_output=True, text=True, encoding="utf-8")
     metadata = json.loads(result.stdout)
     directories = sorted({Path(metadata[key]).resolve() for key in ("target_directory", "build_directory") if metadata.get(key)}, key=lambda path: len(path.parts))
     return [path for index, path in enumerate(directories) if not any(parent in path.parents for parent in directories[:index])]
