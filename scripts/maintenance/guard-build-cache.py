@@ -6,6 +6,8 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
+from contextlib import nullcontext
 
 MAX_BYTES = 40 * 1024**3
 BUILD_COMMANDS = {"bench", "build", "check", "clippy", "doc", "install", "llvm-cov", "package", "publish", "run", "semver-checks", "test"}
@@ -15,9 +17,13 @@ FLAG_OPTIONS = {"--locked", "--offline", "--frozen"}
 
 def output_directories(command: list[str]) -> list[Path]:
     options: list[str] = []
+    global_options: list[str] = []
     toolchain: list[str] = []
     environment = os.environ.copy()
     arguments = iter(command[1:])
+    install_source = None
+    install = cargo_subcommand(command) == "install"
+    effective_cwd = Path.cwd()
     for argument in arguments:
         if argument == "--":
             break
@@ -25,15 +31,37 @@ def output_directories(command: list[str]) -> list[Path]:
             environment["CARGO_TARGET_DIR"] = next(arguments)
         elif argument.startswith("--target-dir="):
             environment["CARGO_TARGET_DIR"] = argument.split("=", 1)[1]
+        elif install and argument == "--path":
+            install_source = Path(next(arguments))
+        elif install and argument.startswith("--path="):
+            install_source = Path(argument.split("=", 1)[1])
+        elif argument == "-C":
+            directory = next(arguments)
+            global_options.extend((argument, directory))
+            effective_cwd = (effective_cwd / directory).resolve()
+        elif argument.startswith("-C"):
+            global_options.append(argument)
+            effective_cwd = (effective_cwd / argument[2:].removeprefix("=")).resolve()
+        elif argument == "-Z":
+            global_options.extend((argument, next(arguments)))
+        elif argument.startswith("-Z"):
+            global_options.append(argument)
         elif argument in VALUE_OPTIONS:
             options.extend((argument, next(arguments)))
         elif argument in FLAG_OPTIONS or any(argument.startswith(option + "=") for option in VALUE_OPTIONS):
             options.append(argument)
         elif argument.startswith("+"):
             toolchain.append(argument)
-        elif argument.startswith(("-C", "-Z")):
-            options.append(argument)
-    result = subprocess.run([command[0], *toolchain, "metadata", *options, "--no-deps", "--format-version=1"], env=environment, check=True, capture_output=True, text=True, encoding="utf-8")
+    with tempfile.TemporaryDirectory(prefix="kdv-install-metadata-") if install and install_source is None else nullcontext() as temporary:
+        if temporary is not None:
+            install_source = Path(temporary)
+            (install_source / "src").mkdir()
+            (install_source / "src" / "lib.rs").write_text("", encoding="utf-8")
+            (install_source / "Cargo.toml").write_text('[package]\nname = "kdv_install_metadata"\nversion = "0.0.0"\nedition = "2021"\n', encoding="utf-8")
+            (install_source / "Cargo.lock").write_text('version = 4\n\n[[package]]\nname = "kdv_install_metadata"\nversion = "0.0.0"\n', encoding="utf-8")
+        if install_source is not None:
+            options.extend(("--manifest-path", str((effective_cwd / install_source).resolve() / "Cargo.toml")))
+        result = subprocess.run([command[0], *toolchain, *global_options, "metadata", *options, "--no-deps", "--format-version=1"], env=environment, check=True, capture_output=True, text=True, encoding="utf-8")
     metadata = json.loads(result.stdout)
     directories = sorted({Path(metadata[key]).resolve() for key in ("target_directory", "build_directory") if metadata.get(key)}, key=lambda path: len(path.parts))
     return [path for index, path in enumerate(directories) if not any(parent in path.parents for parent in directories[:index])]
@@ -62,7 +90,7 @@ def target_size(target: Path, seen: set[tuple[int, int]]) -> int:
     return size
 
 
-def run(command: list[str]) -> int:
+def cargo_subcommand(command: list[str]) -> str | None:
     arguments = iter(command[1:])
     subcommand = None
     for argument in arguments:
@@ -73,7 +101,11 @@ def run(command: list[str]) -> int:
         elif not argument.startswith(("-", "+")):
             subcommand = argument
             break
-    if subcommand in BUILD_COMMANDS:
+    return subcommand
+
+
+def run(command: list[str]) -> int:
+    if cargo_subcommand(command) in BUILD_COMMANDS:
         try:
             directories = output_directories(command)
             seen: set[tuple[int, int]] = set()

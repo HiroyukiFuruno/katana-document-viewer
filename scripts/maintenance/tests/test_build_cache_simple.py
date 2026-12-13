@@ -1,4 +1,5 @@
 import importlib.util
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -14,6 +15,83 @@ spec.loader.exec_module(cache)
 
 
 class BuildCacheTest(unittest.TestCase):
+    def test_install_from_path_outside_workspace_uses_source_manifest(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "crate"
+            (source / "src").mkdir(parents=True)
+            (source / "Cargo.toml").write_text('[package]\nname = "guard_install_fixture"\nversion = "0.1.0"\nedition = "2021"\n', encoding="utf-8")
+            (source / "src" / "main.rs").write_text('fn main() {}\n', encoding="utf-8")
+            outside = root / "outside"
+            outside.mkdir()
+            env = dict(os.environ)
+            env.pop("CARGO_TARGET_DIR", None)
+            env.pop("CARGO_BUILD_BUILD_DIR", None)
+            result = subprocess.run([sys.executable, str(SCRIPT), "--", "cargo", "install", "--path", "../crate", "--root", str(root / "installed"), "--offline"], cwd=outside, env=env, capture_output=True, text=True, encoding="utf-8")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            executable = "guard_install_fixture.exe" if os.name == "nt" else "guard_install_fixture"
+            self.assertTrue((root / "installed" / "bin" / executable).is_file())
+
+    def test_install_without_path_resolves_explicit_target_outside_workspace(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            previous = Path.cwd()
+            try:
+                os.chdir(root)
+                with patch.dict(os.environ, {"CARGO_TARGET_DIR": str(root / "output")}, clear=False):
+                    directories = cache.output_directories(["cargo", "install", "--offline", "--locked", "example-package"])
+                self.assertIn((root / "output").resolve(), directories)
+            finally:
+                os.chdir(previous)
+
+    def test_install_from_git_outside_workspace_uses_temporary_output(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "crate"
+            (source / "src").mkdir(parents=True)
+            (source / "Cargo.toml").write_text('[package]\nname = "guard_git_install"\nversion = "0.1.0"\nedition = "2021"\n', encoding="utf-8")
+            (source / "src" / "main.rs").write_text('fn main() {}\n', encoding="utf-8")
+            subprocess.run(["git", "init", "-q", str(source)], check=True)
+            subprocess.run(["git", "-C", str(source), "add", "Cargo.toml", "src/main.rs"], check=True)
+            subprocess.run(["git", "-C", str(source), "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "-qm", "fixture"], check=True)
+            outside = root / "outside"
+            outside.mkdir()
+            env = dict(os.environ, CARGO_HOME=str(root / "cargo-home"))
+            env.pop("CARGO_TARGET_DIR", None)
+            env.pop("CARGO_BUILD_BUILD_DIR", None)
+            result = subprocess.run([sys.executable, str(SCRIPT), "--", "cargo", "install", "--git", source.as_uri(), "--root", str(root / "installed")], cwd=outside, env=env, capture_output=True, text=True, encoding="utf-8")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            executable = "guard_git_install.exe" if os.name == "nt" else "guard_git_install"
+            self.assertTrue((root / "installed" / "bin" / executable).is_file())
+
+    def test_install_from_path_resolves_cli_target_and_separate_build_directory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "crate"
+            (source / "src").mkdir(parents=True)
+            (source / "Cargo.toml").write_text('[package]\nname = "guard_install_paths"\nversion = "0.1.0"\nedition = "2021"\n', encoding="utf-8")
+            (source / "src" / "main.rs").write_text('fn main() {}\n', encoding="utf-8")
+            previous = Path.cwd()
+            try:
+                os.chdir(root)
+                with patch.dict(os.environ, {"CARGO_TARGET_DIR": str(root / "environment"), "CARGO_BUILD_BUILD_DIR": str(root / "intermediate")}):
+                    directories = cache.output_directories(["cargo", "install", "--offline", "--path=crate", "--target-dir", str(root / "explicit")])
+                self.assertEqual(set(directories), {(root / "explicit").resolve(), (root / "intermediate").resolve()})
+            finally:
+                os.chdir(previous)
+
+    def test_install_relative_path_resolves_from_cargo_changed_directory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            outside = root / "outside"
+            outside.mkdir()
+            metadata = subprocess.CompletedProcess([], 0, stdout=json.dumps({"target_directory": str(root / "target")}))
+            with patch.object(cache.subprocess, "run", return_value=metadata) as run:
+                cache.output_directories(["cargo", "+nightly", "-Z", "unstable-options", "-C", str(outside), "install", "--path", "../crate"])
+            command = run.call_args.args[0]
+            self.assertEqual(command[:7], ["cargo", "+nightly", "-Z", "unstable-options", "-C", str(outside), "metadata"])
+            self.assertEqual(command[command.index("--manifest-path") + 1], str((root / "crate" / "Cargo.toml").resolve()))
+
     def test_concurrent_real_cargo_preserves_other_target(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
