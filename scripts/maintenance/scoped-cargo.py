@@ -17,6 +17,8 @@ PREFIX = "kdv-cargo-"
 MARKER = ".kdv-scoped-cargo.json"
 LEASE = ".lease"
 LIMIT_BYTES = 40 * 1024 * 1024 * 1024
+JOB_DRAIN_TIMEOUT_SECONDS = 30
+JOB_TERMINATION_TIMEOUT_SECONDS = 5
 
 
 def allocated_bytes(path: Path) -> int:
@@ -59,8 +61,13 @@ def group_is_alive(group: int) -> bool:
     except ProcessLookupError:
         return False
     except PermissionError:
+        if sys.platform != "darwin":
+            return True
+    rows = process_snapshot()
+    if rows is None:
         return True
-    return True
+    members = [state for _, pgid, state in rows if pgid == group]
+    return not members or any(not state.startswith("Z") for state in members)
 
 
 def process_is_alive(pid: int) -> bool:
@@ -70,7 +77,50 @@ def process_is_alive(pid: int) -> bool:
         return False
     except PermissionError:
         return True
-    return True
+    rows = process_snapshot()
+    if rows is None:
+        return True
+    states = [state for candidate, _, state in rows if candidate == pid]
+    return len(states) != 1 or not states[0].startswith("Z")
+
+
+def process_snapshot() -> list[tuple[int, int, str]] | None:
+    """プロセス状態を確認できない場合は回収しない。"""
+    if sys.platform == "linux":
+        rows = []
+        try:
+            entries = list(Path("/proc").iterdir())
+        except OSError:
+            return None
+        for entry in entries:
+            if not entry.name.isdecimal():
+                continue
+            try:
+                raw = (entry / "stat").read_text(encoding="utf-8", errors="surrogateescape")
+                pid_text, rest = raw.split(" ", 1)
+                close = rest.rfind(") ")
+                if close < 0:
+                    return None
+                fields = rest[close + 2 :].split()
+                rows.append((int(pid_text), int(fields[2]), fields[0]))
+            except FileNotFoundError:
+                continue
+            except (OSError, UnicodeError, ValueError, IndexError):
+                return None
+        return rows
+    if sys.platform == "darwin":
+        try:
+            result = subprocess.run(["ps", "-axo", "pid=,pgid=,stat="], check=True, capture_output=True, text=True, timeout=5)
+            rows = []
+            for line in result.stdout.splitlines():
+                fields = line.split()
+                if len(fields) < 3:
+                    return None
+                rows.append((int(fields[0]), int(fields[1]), fields[2]))
+            return rows
+        except (OSError, subprocess.SubprocessError, ValueError):
+            return None
+    return None
 
 
 def remove_owned(directory: Path, identity: tuple[int, int]) -> None:
@@ -78,6 +128,29 @@ def remove_owned(directory: Path, identity: tuple[int, int]) -> None:
     if directory.is_symlink() or (stat.st_dev, stat.st_ino) != identity:
         raise RuntimeError(f"owned output changed identity: {directory}")
     shutil.rmtree(directory)
+
+
+def wait_for_job_exit(active_processes, timeout: float) -> int:
+    deadline = time.monotonic() + timeout
+    while True:
+        active = active_processes()
+        if not active or time.monotonic() >= deadline:
+            return active
+        time.sleep(min(0.1, max(0.0, deadline - time.monotonic())))
+
+
+def drain_windows_job(api, job, timeout=JOB_DRAIN_TIMEOUT_SECONDS, termination_timeout=JOB_TERMINATION_TIMEOUT_SECONDS):
+    try:
+        active = wait_for_job_exit(lambda: api.active_processes(job), timeout)
+        if not active:
+            return 0, False, None
+        print(f"scoped-cargo: job drain timed out with {active} processes", file=sys.stderr)
+        api.terminate(job, 1)
+        active = wait_for_job_exit(lambda: api.active_processes(job), termination_timeout)
+        return active, True, None
+    except OSError as error:
+        print(f"scoped-cargo: job drain failed: {error}", file=sys.stderr)
+        return -1, True, str(error)
 
 
 def reap_posix(root: Path) -> None:
@@ -248,6 +321,9 @@ def main() -> int:
         peak = max(peak, allocated_bytes(target))
         exceeded = exceeded or peak > args.limit_bytes
         exclusive = None
+        cleanup_timeout = False
+        cleanup_error = None
+        active = 0
         if os.name == "posix":
             os.close(descriptor)
             descriptor = -1
@@ -259,19 +335,19 @@ def main() -> int:
                     os.close(exclusive)
                 time.sleep(0.1)
         else:
-            while scoped_cargo_windows.active_processes(job):
-                time.sleep(0.1)
+            active, cleanup_timeout, cleanup_error = drain_windows_job(scoped_cargo_windows, job)
         before_cleanup = allocated_bytes(target)
         try:
-            remove_owned(directory, identity)
+            if not active:
+                remove_owned(directory, identity)
         finally:
             if exclusive is not None:
                 os.close(exclusive)
-        receipt = {"peak_bytes": peak, "peak_sampling_interval_seconds": 0.1, "before_cleanup_bytes": before_cleanup, "retained_bytes": 0, "interrupted": interrupted, "limit_exceeded": exceeded}
+        receipt = {"peak_bytes": peak, "peak_sampling_interval_seconds": 0.1, "before_cleanup_bytes": before_cleanup, "retained_bytes": before_cleanup if active else 0, "interrupted": interrupted, "limit_exceeded": exceeded, "cleanup_timeout": cleanup_timeout, "cleanup_error": cleanup_error, "active_processes": active}
         with args.receipt.open("x", encoding="utf-8") as stream:
             json.dump(receipt, stream, sort_keys=True)
             stream.write("\n")
-        return 128 + interrupted if interrupted else (1 if exceeded else returncode)
+        return 128 + interrupted if interrupted else (1 if exceeded or cleanup_timeout else returncode)
     finally:
         for signum, handler in previous.items():
             signal.signal(signum, handler)

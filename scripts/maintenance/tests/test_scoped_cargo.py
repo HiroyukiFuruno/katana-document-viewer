@@ -1,4 +1,6 @@
 import json
+import contextlib
+import io
 import os
 from pathlib import Path
 import runpy
@@ -7,13 +9,90 @@ import subprocess
 import sys
 import tempfile
 import time
+from types import SimpleNamespace
 import unittest
+from unittest import mock
 
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scoped-cargo.py"
 
 
 class ScopedCargoTest(unittest.TestCase):
+    def test_job_exit_wait_is_bounded(self):
+        wait = runpy.run_path(str(SCRIPT))["wait_for_job_exit"]
+        self.assertEqual(wait(lambda: 0, 0), 0)
+        started = time.monotonic()
+        self.assertEqual(wait(lambda: 2, 0.05), 2)
+        self.assertLess(time.monotonic() - started, 1.0)
+
+    def test_job_drain_errors_preserve_unknown_ownership(self):
+        drain = runpy.run_path(str(SCRIPT))["drain_windows_job"]
+        def fail(_job):
+            raise OSError("query failed")
+        query_error = SimpleNamespace(active_processes=fail)
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(drain(query_error, None, 0, 0), (-1, True, "query failed"))
+        def terminate(_job, _code):
+            raise OSError("terminate failed")
+        termination_error = SimpleNamespace(active_processes=lambda _job: 1, terminate=terminate)
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(drain(termination_error, None, 0, 0), (-1, True, "terminate failed"))
+
+    def test_linux_process_snapshot_handles_state_and_invalid_stat(self):
+        snapshot = runpy.run_path(str(SCRIPT))["process_snapshot"]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "123").mkdir()
+            stat = root / "123" / "stat"
+            stat.write_text("123 (name with spaces) Z 1 42 0\n", encoding="utf-8")
+            with mock.patch.dict(snapshot.__globals__, {"sys": SimpleNamespace(platform="linux"), "Path": lambda _: root}):
+                self.assertEqual(snapshot(), [(123, 42, "Z")])
+                stat.write_text("123 (invalid) Z\n", encoding="utf-8")
+                self.assertIsNone(snapshot())
+
+    @unittest.skipUnless(os.name == "posix", "POSIX process groups are required")
+    def test_zombie_group_is_not_treated_as_running(self):
+        guard = runpy.run_path(str(SCRIPT))["group_is_alive"]
+        with mock.patch.object(os, "killpg"), mock.patch.dict(guard.__globals__, {"process_snapshot": lambda: [(10, 42, "Z")]}):
+            self.assertFalse(guard(42))
+        with mock.patch.object(os, "killpg"), mock.patch.dict(guard.__globals__, {"process_snapshot": lambda: [(10, 42, "Z"), (11, 42, "S")]}):
+            self.assertTrue(guard(42))
+        with mock.patch.object(os, "killpg"), mock.patch.dict(guard.__globals__, {"process_snapshot": lambda: None}):
+            self.assertTrue(guard(42))
+        with mock.patch.object(os, "killpg"), mock.patch.dict(guard.__globals__, {"process_snapshot": lambda: []}):
+            self.assertTrue(guard(42))
+
+    @unittest.skipUnless(os.name == "posix", "POSIX process state is required")
+    def test_zombie_owner_is_not_treated_as_running(self):
+        guard = runpy.run_path(str(SCRIPT))["process_is_alive"]
+        with mock.patch.object(os, "kill"), mock.patch.dict(guard.__globals__, {"process_snapshot": lambda: [(42, 42, "Z")]}):
+            self.assertFalse(guard(42))
+        with mock.patch.object(os, "kill"), mock.patch.dict(guard.__globals__, {"process_snapshot": lambda: [(42, 42, "S")]}):
+            self.assertTrue(guard(42))
+        with mock.patch.object(os, "kill"), mock.patch.dict(guard.__globals__, {"process_snapshot": lambda: None}):
+            self.assertTrue(guard(42))
+
+    @unittest.skipUnless(sys.platform == "linux", "Linux process states are required")
+    def test_linux_real_zombie_group_is_not_treated_as_running(self):
+        guard = runpy.run_path(str(SCRIPT))["group_is_alive"]
+        pid = os.fork()
+        if pid == 0:
+            os.setsid()
+            os._exit(0)
+        try:
+            deadline = time.monotonic() + 5
+            while time.monotonic() < deadline:
+                stat = (Path("/proc") / str(pid) / "stat").read_text(encoding="utf-8")
+                if stat.rsplit(") ", 1)[1].startswith("Z "):
+                    break
+                time.sleep(0.02)
+            else:
+                self.fail("child did not become a zombie")
+            os.killpg(pid, 0)
+            self.assertFalse(guard(pid))
+        finally:
+            os.waitpid(pid, 0)
+
     def test_allocation_counts_hardlinks_once(self):
         allocated_bytes = runpy.run_path(str(SCRIPT))["allocated_bytes"]
         with tempfile.TemporaryDirectory() as directory:
@@ -64,7 +143,7 @@ fn main() {
         unsafe { signal(15, 1); }
     }
     if let Ok(marker) = env::var("KDV_FIXTURE_MARKER") {
-        std::fs::write(marker, b"child-alive").unwrap();
+        std::fs::write(marker, std::process::id().to_string()).unwrap();
     }
     if let Ok(release) = env::var("KDV_FIXTURE_RELEASE") {
         while !std::path::Path::new(&release).exists() {
@@ -84,7 +163,30 @@ fn main() {
         command.extend(extra or ["build", "--offline", "--manifest-path", str(fixture / "Cargo.toml")])
         child_env = os.environ.copy()
         child_env.update(env or {})
-        return subprocess.run(command, env=child_env, capture_output=True, text=True, check=False)
+        return self.run_scoped(command, root, child_env)
+
+    def run_scoped(self, command, root: Path, env=None, timeout=90):
+        process = subprocess.Popen(command, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        try:
+            stdout, stderr = process.communicate(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            process.terminate()
+            try:
+                stdout, stderr = process.communicate(timeout=5)
+            except subprocess.TimeoutExpired:
+                if os.name == "posix":
+                    for marker in root.glob("kdv-cargo-*/.kdv-scoped-cargo.json"):
+                        try:
+                            data = json.loads(marker.read_text(encoding="utf-8"))
+                            group = data.get("process_group")
+                            if data.get("owner_pid") == process.pid and isinstance(group, int) and group > 0:
+                                os.killpg(group, signal.SIGKILL)
+                        except (OSError, ValueError):
+                            continue
+                process.kill()
+                stdout, stderr = process.communicate(timeout=5)
+            self.fail(f"scoped Cargo timed out: stdout={stdout!r} stderr={stderr!r}")
+        return subprocess.CompletedProcess(command, process.returncode, stdout, stderr)
 
     @staticmethod
     def child_directories(root: Path):
@@ -129,19 +231,22 @@ fn main() {
             fixture = self.make_fixture(workspace)
             first_receipt = workspace / "first.json"
             second_receipt = workspace / "second.json"
+            release = workspace / "release-first"
             first_args = [sys.executable, str(SCRIPT), "--root", str(root), "--receipt", str(first_receipt), "--", "build", "--offline", "--manifest-path", str(fixture / "Cargo.toml")]
             second_args = [sys.executable, str(SCRIPT), "--root", str(root), "--receipt", str(second_receipt), "--", "build", "--offline", "--manifest-path", str(fixture / "Cargo.toml")]
-            first = subprocess.Popen(first_args, env={**os.environ, "KDV_FIXTURE_SLEEP": "3"}, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, text=True)
+            first = subprocess.Popen(first_args, env={**os.environ, "KDV_FIXTURE_RELEASE": str(release)}, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, text=True)
             second = None
             try:
                 self.wait_for_children(root, 1, first)
-                second = subprocess.Popen(second_args, env={**os.environ, "KDV_FIXTURE_SLEEP": "0.2"}, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, text=True)
+                second = subprocess.Popen(second_args, env=os.environ.copy(), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, text=True)
                 self.wait_for_children(root, 2, second)
-                self.assertEqual(second.wait(timeout=15), 0)
+                self.assertEqual(second.wait(timeout=90), 0)
                 self.assertIsNone(first.poll(), "the slower build must still own its output")
                 self.assertGreaterEqual(len(self.child_directories(root)), 1)
-                self.assertEqual(first.wait(timeout=15), 0)
+                release.touch()
+                self.assertEqual(first.wait(timeout=90), 0)
             finally:
+                release.touch()
                 if first.poll() is None:
                     first.kill()
                     first.wait(timeout=5)
@@ -175,7 +280,7 @@ fn main() {
             fixture = self.make_fixture(workspace)
             receipt = workspace / "limited.json"
             command = [sys.executable, str(SCRIPT), "--root", str(root), "--receipt", str(receipt), "--limit-bytes", "1", "--", "build", "--offline", "--manifest-path", str(fixture / "Cargo.toml")]
-            result = subprocess.run(command, capture_output=True, text=True, check=False)
+            result = self.run_scoped(command, root)
             self.assertNotEqual(result.returncode, 0)
             data = json.loads(receipt.read_text(encoding="utf-8"))
             self.assertTrue(data["limit_exceeded"])
@@ -273,11 +378,21 @@ fn main() {
             try:
                 old = self.wait_for_children(root, 1, process)[0]
                 deadline = time.monotonic() + 20
-                while not marker.exists() and time.monotonic() < deadline:
+                child_pid = None
+                while child_pid is None and time.monotonic() < deadline:
+                    try:
+                        child_pid = int(marker.read_text(encoding="utf-8"))
+                    except (OSError, ValueError):
+                        pass
                     time.sleep(0.05)
-                self.assertTrue(marker.exists())
+                self.assertIsNotNone(child_pid, "build child did not report its process ID")
                 process.kill()
                 process.wait(timeout=5)
+                exited = runpy.run_path(str(SCRIPT.parent / "scoped_cargo_windows.py"))["owner_pid_exited"]
+                deadline = time.monotonic() + 20
+                while not exited(child_pid) and time.monotonic() < deadline:
+                    time.sleep(0.05)
+                self.assertTrue(exited(child_pid), "the Windows job must terminate its build child")
                 deadline = time.monotonic() + 20
                 while old.exists() and time.monotonic() < deadline:
                     result = self.invoke(root, workspace / f"retry-{time.monotonic_ns()}.json", fixture)
@@ -288,6 +403,29 @@ fn main() {
                 if process.poll() is None:
                     process.kill()
                     process.wait(timeout=5)
+
+    @unittest.skipUnless(os.name == "nt", "Windows Job Objects are required")
+    def test_windows_timeout_terminates_build_child(self):
+        with tempfile.TemporaryDirectory() as directory:
+            workspace = Path(directory)
+            root = workspace / "scoped"
+            root.mkdir()
+            fixture = self.make_fixture(workspace)
+            marker = workspace / "child-alive"
+            release = workspace / "release-child"
+            args = [sys.executable, str(SCRIPT), "--root", str(root), "--receipt", str(workspace / "timeout.json"), "--", "build", "--offline", "--manifest-path", str(fixture / "Cargo.toml")]
+            try:
+                with self.assertRaisesRegex(AssertionError, "scoped Cargo timed out"):
+                    self.run_scoped(args, root, {**os.environ, "KDV_FIXTURE_RELEASE": str(release), "KDV_FIXTURE_MARKER": str(marker)}, timeout=20)
+                self.assertTrue(marker.exists(), "build child did not reach its hold point")
+                child_pid = int(marker.read_text(encoding="utf-8"))
+                exited = runpy.run_path(str(SCRIPT.parent / "scoped_cargo_windows.py"))["owner_pid_exited"]
+                deadline = time.monotonic() + 10
+                while not exited(child_pid) and time.monotonic() < deadline:
+                    time.sleep(0.05)
+                self.assertTrue(exited(child_pid), "timed-out wrapper must terminate its build child")
+            finally:
+                release.touch()
 
 
 if __name__ == "__main__":
