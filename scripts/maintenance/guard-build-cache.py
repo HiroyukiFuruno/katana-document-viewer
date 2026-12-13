@@ -39,7 +39,7 @@ def output_directories(command: list[str]) -> list[Path]:
     return [path for index, path in enumerate(directories) if not any(parent in path.parents for parent in directories[:index])]
 
 
-def target_size(target: Path) -> int:
+def target_size(target: Path, seen: set[tuple[int, int]]) -> int:
     if not target.exists():
         return 0
     size = 0
@@ -51,7 +51,12 @@ def target_size(target: Path) -> int:
             path = Path(directory) / name
             try:
                 if not path.is_symlink():
-                    size += path.stat().st_size
+                    stat = path.stat()
+                    identity = (stat.st_dev, stat.st_ino)
+                    if stat.st_ino == 0 or identity not in seen:
+                        size += stat.st_size
+                        if stat.st_ino != 0:
+                            seen.add(identity)
             except FileNotFoundError:
                 continue
     return size
@@ -71,12 +76,13 @@ def run(command: list[str]) -> int:
     if subcommand in BUILD_COMMANDS:
         try:
             directories = output_directories(command)
-            size = sum(target_size(path) for path in directories)
+            seen: set[tuple[int, int]] = set()
+            size = sum(target_size(path, seen) for path in directories)
         except (OSError, ValueError, KeyError, StopIteration, subprocess.CalledProcessError) as error:
             print(f"Cannot determine Cargo build output capacity: {error}", file=sys.stderr)
             return 1
         if size > MAX_BYTES:
-            print(f"Cargo build output exceeds 40 GiB: {', '.join(map(str, directories))}. Stop builds before cleaning the output.", file=sys.stderr)
+            print(f"Cargo build output exceeds 40 GiB ({size} bytes): {', '.join(map(str, directories))}. Stop builds before cleaning the output.", file=sys.stderr)
             return 1
     return subprocess.call(command)
 

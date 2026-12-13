@@ -68,6 +68,35 @@ class BuildCacheTest(unittest.TestCase):
             finally:
                 os.chdir(previous)
 
+    def test_real_cargo_does_not_double_count_hardlinked_artifacts(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "src").mkdir()
+            (root / "Cargo.toml").write_text('[package]\nname = "guard_links_fixture"\nversion = "0.1.0"\nedition = "2021"\n', encoding="utf-8")
+            (root / "src" / "lib.rs").write_text('pub fn fixture() {}\n', encoding="utf-8")
+            target = root / "output"
+            target.mkdir()
+            artifact = target / "artifact"
+            artifact.write_bytes(b"x" * (700 * 1024))
+            os.link(artifact, target / "linked-artifact")
+            fixture_script = root / "guard.py"
+            fixture_script.write_text(SCRIPT.read_text(encoding="utf-8").replace("MAX_BYTES = 40 * 1024**3", "MAX_BYTES = 1024**2"), encoding="utf-8")
+            result = subprocess.run([sys.executable, str(fixture_script), "--", "cargo", "check", "--offline", "--target-dir", str(target)], cwd=root, capture_output=True, text=True, encoding="utf-8")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertTrue(artifact.exists())
+
+    def test_hardlinks_across_output_directories_are_counted_once(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            first, second = root / "target", root / "build"
+            first.mkdir()
+            second.mkdir()
+            artifact = first / "artifact"
+            artifact.write_bytes(b"shared")
+            os.link(artifact, second / "link")
+            seen = set()
+            self.assertEqual(cache.target_size(first, seen) + cache.target_size(second, seen), len(b"shared"))
+
     def test_build_preserves_existing_and_unrelated_targets(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
