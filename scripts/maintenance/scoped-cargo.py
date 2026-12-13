@@ -21,12 +21,18 @@ LIMIT_BYTES = 40 * 1024 * 1024 * 1024
 
 def allocated_bytes(path: Path) -> int:
     total = 0
+    seen = set()
     for directory, _, files in os.walk(path, followlinks=False):
         for name in files:
             try:
                 info = (Path(directory) / name).lstat()
                 if not (Path(directory) / name).is_symlink():
-                    total += getattr(info, "st_blocks", 0) * 512 or info.st_size
+                    key = (info.st_dev, info.st_ino)
+                    if info.st_ino and key in seen:
+                        continue
+                    if info.st_ino:
+                        seen.add(key)
+                    total += info.st_blocks * 512 if hasattr(info, "st_blocks") else info.st_size
             except FileNotFoundError:
                 continue
     return total

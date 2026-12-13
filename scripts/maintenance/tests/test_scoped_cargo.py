@@ -1,6 +1,7 @@
 import json
 import os
 from pathlib import Path
+import runpy
 import signal
 import subprocess
 import sys
@@ -13,6 +14,33 @@ SCRIPT = Path(__file__).resolve().parents[1] / "scoped-cargo.py"
 
 
 class ScopedCargoTest(unittest.TestCase):
+    def test_allocation_counts_hardlinks_once(self):
+        allocated_bytes = runpy.run_path(str(SCRIPT))["allocated_bytes"]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            original = root / "original"
+            original.write_bytes(b"x" * 8192)
+            before = allocated_bytes(root)
+            try:
+                os.link(original, root / "link")
+            except OSError as error:
+                self.skipTest(f"hardlinks unavailable: {error}")
+            if not original.stat().st_ino:
+                self.skipTest("filesystem does not expose a file identity")
+            self.assertEqual(allocated_bytes(root), before)
+
+    def test_allocation_preserves_zero_sparse_blocks(self):
+        allocated_bytes = runpy.run_path(str(SCRIPT))["allocated_bytes"]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            sparse = root / "sparse"
+            with sparse.open("wb") as stream:
+                stream.truncate(1024 * 1024)
+            info = sparse.stat()
+            if not hasattr(info, "st_blocks"):
+                self.skipTest("filesystem does not expose allocated blocks")
+            self.assertEqual(allocated_bytes(root), info.st_blocks * 512)
+
     def make_fixture(self, directory: Path) -> Path:
         fixture = directory / "fixture"
         (fixture / "src").mkdir(parents=True)
@@ -37,6 +65,11 @@ fn main() {
     }
     if let Ok(marker) = env::var("KDV_FIXTURE_MARKER") {
         std::fs::write(marker, b"child-alive").unwrap();
+    }
+    if let Ok(release) = env::var("KDV_FIXTURE_RELEASE") {
+        while !std::path::Path::new(&release).exists() {
+            thread::sleep(Duration::from_millis(20));
+        }
     }
     let seconds = env::var("KDV_FIXTURE_SLEEP").unwrap_or_default().parse().unwrap_or(0.0);
     thread::sleep(Duration::from_secs_f64(seconds));
@@ -200,8 +233,9 @@ fn main() {
             root.mkdir()
             fixture = self.make_fixture(workspace)
             marker = workspace / "child-alive"
+            release = workspace / "release-child"
             args = [sys.executable, str(SCRIPT), "--root", str(root), "--receipt", str(workspace / "killed.json"), "--", "build", "--offline", "--manifest-path", str(fixture / "Cargo.toml")]
-            process = subprocess.Popen(args, env={**os.environ, "KDV_FIXTURE_SLEEP": "4", "KDV_FIXTURE_MARKER": str(marker)}, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            process = subprocess.Popen(args, env={**os.environ, "KDV_FIXTURE_RELEASE": str(release), "KDV_FIXTURE_MARKER": str(marker)}, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             try:
                 old = self.wait_for_children(root, 1, process)[0]
                 deadline = time.monotonic() + 10
@@ -213,6 +247,7 @@ fn main() {
                 first = self.invoke(root, workspace / "first.json", fixture)
                 self.assertEqual(first.returncode, 0, first.stderr)
                 self.assertTrue(old.exists(), "running child still owns the output")
+                release.touch()
                 deadline = time.monotonic() + 10
                 while old.exists() and time.monotonic() < deadline:
                     time.sleep(0.5)
@@ -220,6 +255,7 @@ fn main() {
                     self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertFalse(old.exists(), "abandoned output must eventually be reclaimed")
             finally:
+                release.touch()
                 if process.poll() is None:
                     process.kill()
                     process.wait(timeout=5)
