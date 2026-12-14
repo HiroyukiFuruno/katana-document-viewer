@@ -46,7 +46,7 @@ FORBIDDEN_ADAPTER_MARKERS = (
     "KRR_CHROME_BIN",
 )
 FIXED_SELECTED_ENGINES = {
-    "hayro": ("hayro", "0.9.0"),
+    "hayro": ("hayro", "0.10.0"),
     "ironcalc": ("ironcalc", "0.9.1"),
 }
 FIXED_ENGINE_TRANSITIVES = {"ironcalc_base": "0.9.1"}
@@ -768,7 +768,7 @@ def self_test() -> None:
         (root / "crates/katana-document-viewer").mkdir(parents=True)
         selected_dependencies = "\n".join(
             (
-                'hayro = "=0.9.0"',
+                'hayro = "=0.10.0"',
                 'office2pdf = { package = "office2pdf", version = "=0.7.0" }',
                 'ironcalc = "=0.9.1"',
                 'libc = "=0.2.191"',
