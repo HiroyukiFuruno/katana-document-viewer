@@ -4,9 +4,12 @@
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import subprocess
+import tempfile
 from pathlib import Path
+from unittest.mock import patch
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -38,7 +41,7 @@ def inverse_v8_versions(tree: str) -> list[str]:
     return ROOT_V8_LINE.findall(tree)
 
 
-def validation_errors() -> list[str]:
+def validation_errors(*, include_link: bool = True) -> list[str]:
     duplicates = run(
         [
             "cargo",
@@ -77,19 +80,20 @@ def validation_errors() -> list[str]:
     if errors:
         return errors
 
-    run(
-        [
-            "cargo",
-            "test",
-            "-p",
-            "katana-document-viewer",
-            "--test",
-            "v8_runtime_link_contract",
-            "--locked",
-            "--",
-            "--test-threads=1",
-        ]
-    )
+    if include_link:
+        run(
+            [
+                "cargo",
+                "test",
+                "-p",
+                "katana-document-viewer",
+                "--test",
+                "v8_runtime_link_contract",
+                "--locked",
+                "--",
+                "--test-threads=1",
+            ]
+        )
     return []
 
 
@@ -99,18 +103,35 @@ def self_test() -> None:
     assert inverse_v8_versions("v8 v152.2.0\n├── katana-document-viewer v0.5.6\n") == [
         EXPECTED_V8_VERSION
     ]
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        private_v8 = root / "vendor/private-v8"
+        private_v8.mkdir(parents=True)
+        (private_v8 / "PROVENANCE.json").write_text(json.dumps({"version": EXPECTED_V8_VERSION}))
+        (root / "build.rs").write_text("vendor/private-v8/build.rs")
+        metadata = json.dumps({"packages": [{"name": "katana-render-runtime", "manifest_path": str(root / "Cargo.toml"), "source": "registry+https://github.com/rust-lang/crates.io-index"}]})
+        with patch(__name__ + ".run", side_effect=["", metadata]) as execute:
+            assert not validation_errors(include_link=False)
+            assert execute.call_count == 2
+        with patch(__name__ + ".run", side_effect=["", metadata, ""]) as execute:
+            assert not validation_errors()
+            assert execute.call_args.args[0][:2] == ["cargo", "test"]
 
 
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--self-test", action="store_true")
+    parser.add_argument(
+        "--metadata-only", action="store_true",
+        help="check dependency metadata only; skip the Rust link test (not a release gate)",
+    )
     args = parser.parse_args()
     if args.self_test:
         self_test()
         print("V8 runtime singleton self-test passed")
         return 0
     try:
-        errors = validation_errors()
+        errors = validation_errors(include_link=not args.metadata_only)
     except RuntimeError as error:
         print(f"V8 runtime singleton check failed: {error}")
         return 1
@@ -118,7 +139,8 @@ def main() -> int:
         for error in errors:
             print(f"V8 runtime singleton check failed: {error}")
         return 1
-    print(f"V8 runtime singleton check passed: v8 {EXPECTED_V8_VERSION}")
+    suffix = " (metadata only; link test not run)" if args.metadata_only else ""
+    print(f"V8 runtime singleton check passed: v8 {EXPECTED_V8_VERSION}{suffix}")
     return 0
 
 
