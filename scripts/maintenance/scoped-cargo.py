@@ -130,18 +130,21 @@ def remove_owned(directory: Path, identity: tuple[int, int]) -> None:
     shutil.rmtree(directory)
 
 
-def wait_for_job_exit(active_processes, timeout: float) -> int:
+def wait_for_job_exit(active_processes, timeout: float, monitor=lambda _active: None) -> int:
     deadline = time.monotonic() + timeout
     while True:
         active = active_processes()
+        monitor(active)
         if not active or time.monotonic() >= deadline:
             return active
         time.sleep(min(0.1, max(0.0, deadline - time.monotonic())))
 
 
-def drain_posix_group(lease: Path, group: int, timeout: float) -> tuple[int | None, int, bool]:
+def drain_posix_group(lease: Path, group: int, timeout: float, monitor=lambda _active: None) -> tuple[int | None, int, bool]:
     deadline = time.monotonic() + timeout
     while True:
+        alive = group_is_alive(group)
+        monitor(alive)
         exclusive = acquire_lease(lease, blocking=False)
         if exclusive is not None:
             if not group_is_alive(group):
@@ -152,14 +155,14 @@ def drain_posix_group(lease: Path, group: int, timeout: float) -> tuple[int | No
         time.sleep(min(0.1, max(0.0, deadline - time.monotonic())))
 
 
-def drain_windows_job(api, job, timeout=JOB_DRAIN_TIMEOUT_SECONDS, termination_timeout=JOB_TERMINATION_TIMEOUT_SECONDS):
+def drain_windows_job(api, job, timeout=JOB_DRAIN_TIMEOUT_SECONDS, termination_timeout=JOB_TERMINATION_TIMEOUT_SECONDS, monitor=lambda _active: None):
     try:
-        active = wait_for_job_exit(lambda: api.active_processes(job), timeout)
+        active = wait_for_job_exit(lambda: api.active_processes(job), timeout, monitor)
         if not active:
             return 0, False, None
         print(f"scoped-cargo: job drain timed out with {active} processes", file=sys.stderr)
         api.terminate(job, 1)
-        active = wait_for_job_exit(lambda: api.active_processes(job), termination_timeout)
+        active = wait_for_job_exit(lambda: api.active_processes(job), termination_timeout, monitor)
         return active, True, None
     except OSError as error:
         print(f"scoped-cargo: job drain failed: {error}", file=sys.stderr)
@@ -286,6 +289,7 @@ def main() -> int:
     job = None
     peak = 0
     exceeded = False
+    termination_attempted = False
     try:
         if os.name == "posix":
             process = subprocess.Popen(["cargo", *args.cargo_args], env=env, start_new_session=True, pass_fds=(descriptor,))
@@ -321,6 +325,7 @@ def main() -> int:
             peak = max(peak, allocated_bytes(target))
             if peak > args.limit_bytes:
                 exceeded = True
+                termination_attempted = True
                 if os.name == "posix":
                     try:
                         os.killpg(process.pid, signal.SIGKILL)
@@ -331,24 +336,43 @@ def main() -> int:
                 break
             time.sleep(0.1)
         returncode = process.wait()
+        if os.name == "nt":
+            process._handle.Close()
         peak = max(peak, allocated_bytes(target))
         exceeded = exceeded or peak > args.limit_bytes
         exclusive = None
         cleanup_timeout = False
         cleanup_error = None
         active = 0
+        def monitor_drain(group_active):
+            nonlocal peak, exceeded, termination_attempted, cleanup_error
+            peak = max(peak, allocated_bytes(target))
+            exceeded = exceeded or peak > args.limit_bytes
+            if exceeded and group_active and not termination_attempted:
+                termination_attempted = True
+                if os.name == "posix":
+                    try:
+                        os.killpg(process.pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+                    except OSError as error:
+                        cleanup_error = str(error)
+                else:
+                    scoped_cargo_windows.terminate(job, 1)
         if os.name == "posix":
             os.close(descriptor)
             descriptor = -1
             exclusive, active, cleanup_timeout = drain_posix_group(
-                lease, process.pid, JOB_DRAIN_TIMEOUT_SECONDS
+                lease, process.pid, JOB_DRAIN_TIMEOUT_SECONDS, monitor_drain
             )
             if cleanup_timeout:
-                cleanup_error = "process group or output lease is active or could not be verified"
+                cleanup_error = cleanup_error or "process group or output lease is active or could not be verified"
                 print(f"scoped-cargo: {cleanup_error}", file=sys.stderr)
         else:
-            active, cleanup_timeout, cleanup_error = drain_windows_job(scoped_cargo_windows, job)
+            active, cleanup_timeout, cleanup_error = drain_windows_job(scoped_cargo_windows, job, monitor=monitor_drain)
         before_cleanup = allocated_bytes(target)
+        peak = max(peak, before_cleanup)
+        exceeded = exceeded or peak > args.limit_bytes
         try:
             if not active:
                 remove_owned(directory, identity)

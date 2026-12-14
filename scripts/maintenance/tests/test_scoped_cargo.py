@@ -18,6 +18,101 @@ SCRIPT = Path(__file__).resolve().parents[1] / "scoped-cargo.py"
 
 
 class ScopedCargoTest(unittest.TestCase):
+    def test_windows_drain_checks_capacity_before_and_after_process_exit(self):
+        drain = runpy.run_path(str(SCRIPT))["drain_windows_job"]
+        states = iter([1, 0])
+        observed = []
+        api = SimpleNamespace(active_processes=lambda _job: next(states))
+        self.assertEqual(drain(api, None, 1, 1, observed.append), (0, False, None))
+        self.assertEqual(observed, [1, 0])
+
+    @unittest.skipUnless(os.name == "nt", "Windows Job Objects are required")
+    def test_windows_exited_process_handle_releases_job_accounting(self):
+        api = runpy.run_path(str(SCRIPT.parent / "scoped_cargo_windows.py"))
+        with tempfile.TemporaryDirectory() as directory:
+            gate = Path(directory) / "gate"
+            job = api["create_job"]()
+            child = subprocess.Popen([
+                sys.executable, "-c",
+                "import pathlib,sys,time; gate=pathlib.Path(sys.argv[1]); "
+                "exec('while not gate.exists():\\n time.sleep(0.01)')", str(gate),
+            ])
+            try:
+                api["assign"](job, child._handle)
+                gate.touch()
+                self.assertEqual(child.wait(timeout=10), 0)
+                before_close = api["active_processes"](job)
+                self.assertGreaterEqual(before_close, 1)
+                closed_at = time.monotonic()
+                child._handle.Close()
+                deadline = time.monotonic() + 5
+                while api["active_processes"](job) and time.monotonic() < deadline:
+                    time.sleep(0.05)
+                print(f"job accounting: pid={child.pid} before_close={before_close} after_close={api['active_processes'](job)} elapsed_ms={(time.monotonic() - closed_at) * 1000:.0f}", flush=True)
+                self.assertEqual(api["active_processes"](job), 0)
+            finally:
+                if child.poll() is None:
+                    child.kill()
+                    child.wait(timeout=5)
+                api["close"](job)
+
+    def test_capacity_limit_is_enforced_after_cargo_exits(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            fake_source = root / "fake-cargo.rs"
+            fake_source.write_text(r'''
+use std::{env, fs, process::{Command, Stdio}, thread, time::Duration};
+fn main() {
+    if env::args().nth(1).as_deref() == Some("late-child") {
+        fs::write(env::var("KDV_CHILD_PID").unwrap(), std::process::id().to_string()).unwrap();
+        thread::sleep(Duration::from_millis(500));
+        let target = env::var("CARGO_TARGET_DIR").unwrap();
+        fs::create_dir_all(&target).unwrap();
+        fs::write(std::path::Path::new(&target).join("late-output"), vec![1u8; 1024 * 1024]).unwrap();
+        thread::sleep(Duration::from_secs(30));
+    } else {
+        Command::new(env::current_exe().unwrap()).arg("late-child")
+            .stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().unwrap();
+    }
+}
+''', encoding="utf-8")
+            fake_cargo = root / ("cargo.exe" if os.name == "nt" else "cargo")
+            subprocess.run(["rustc", str(fake_source), "-o", str(fake_cargo)], check=True, capture_output=True, timeout=60)
+            pid_path = root / "late.pid"
+            env = os.environ.copy()
+            env.update(PATH=f"{root}{os.pathsep}{env['PATH']}", KDV_CHILD_PID=str(pid_path))
+            receipt = root / "receipt.json"
+            command = [sys.executable, str(SCRIPT), "--root", str(root / "scoped"), "--receipt", str(receipt), "--limit-bytes", "65536", "--", "check"]
+            try:
+                result = subprocess.run(command, env=env, capture_output=True, text=True, timeout=20)
+                self.assertEqual(result.returncode, 1, result.stderr)
+                report = json.loads(receipt.read_text(encoding="utf-8"))
+                self.assertTrue(report["limit_exceeded"])
+                self.assertGreater(report["peak_bytes"], 65536)
+                self.assertEqual(report["retained_bytes"], 0)
+                pid = int(pid_path.read_text(encoding="utf-8"))
+                if os.name == "nt":
+                    exited = runpy.run_path(str(SCRIPT.parent / "scoped_cargo_windows.py"))["owner_pid_exited"]
+                else:
+                    alive = runpy.run_path(str(SCRIPT))["process_is_alive"]
+                    exited = lambda value: not alive(value)
+                deadline = time.monotonic() + 5
+                while not exited(pid) and time.monotonic() < deadline:
+                    time.sleep(0.05)
+                self.assertTrue(exited(pid), "over-limit child must have exited")
+                pid_path.unlink()
+                self.assertFalse(list((root / "scoped").glob("kdv-cargo-*")))
+            finally:
+                if pid_path.exists():
+                    pid = int(pid_path.read_text(encoding="utf-8"))
+                    if os.name == "nt":
+                        subprocess.run(["taskkill", "/PID", str(pid), "/F"], capture_output=True, timeout=5)
+                    else:
+                        try:
+                            os.kill(pid, signal.SIGKILL)
+                        except ProcessLookupError:
+                            pass
+
     @unittest.skipUnless(os.name == "posix", "POSIX leases are required")
     def test_posix_drain_times_out_when_output_lease_is_held(self):
         drain = runpy.run_path(str(SCRIPT))["drain_posix_group"]
@@ -394,10 +489,11 @@ fn main() {
             process = subprocess.Popen(args, env={**os.environ, "KDV_FIXTURE_SLEEP": "5", "KDV_FIXTURE_MARKER": str(marker), "KDV_FIXTURE_IGNORE_TERM": "1"}, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, text=True)
             try:
                 self.wait_for_children(root, 1, process)
-                deadline = time.monotonic() + 5
-                while not marker.exists() and time.monotonic() < deadline:
+                # エミュレーション環境では初回コンパイルが10秒を超える。
+                deadline = time.monotonic() + 30
+                while not marker.exists() and process.poll() is None and time.monotonic() < deadline:
                     time.sleep(0.02)
-                self.assertTrue(marker.exists(), "the real cargo child did not reach the hold point")
+                self.assertTrue(marker.exists(), f"the real cargo child did not reach the hold point; wrapper exit={process.poll()}")
                 process.send_signal(signal.SIGTERM)
                 time.sleep(0.05)
                 self.assertIsNone(process.poll(), "wrapper must wait for its child before cleanup")
