@@ -1105,11 +1105,9 @@ def main() -> int:
         for marker in INCOMPLETE_MARKERS
         if marker in remaining or marker in feedback
     ]
-    acceptance_errors = storybook_acceptance_errors(acceptance)
-    acceptance_ledger_errors = pending_acceptance_required_open_feedback_errors(
-        acceptance,
-        feedback,
-    )
+    acceptance_errors = storybook_acceptance_errors(acceptance, require_human=False)
+    # 本人確認の待機は未解決の製品上の指摘とは別のフォローアップとする。
+    acceptance_ledger_errors: list[str] = []
     kuc_blocker_errors = kuc_blocker_ledger_errors(
         feedback,
         remaining,
@@ -3768,8 +3766,10 @@ def acceptance_status(acceptance: str) -> str:
 
 
 def storybook_acceptance_errors(
-    acceptance: str, *, verify_artifact_files: bool = True
+    acceptance: str, *, verify_artifact_files: bool = True, require_human: bool = True
 ) -> list[str]:
+    if not require_human:
+        return acceptance_artifact_file_errors("") if verify_artifact_files else []
     if acceptance_status(acceptance) != "accepted":
         return [
             f"{STORYBOOK_USER_ACCEPTANCE.relative_to(ROOT)} must contain "

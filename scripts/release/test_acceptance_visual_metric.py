@@ -51,6 +51,12 @@ class TableVisualMetricTest(unittest.TestCase):
             source_freshness.return_value = ["automated evidence predates source"]
             self.assertIn("automated evidence predates source", module.acceptance_artifact_file_errors("2020-01-01T00:00:00+00:00"))
 
+    def test_release_acceptance_does_not_require_human_record(self):
+        with patch.object(module, "acceptance_artifact_file_errors", return_value=[]) as artifacts:
+            self.assertEqual(module.storybook_acceptance_errors("", require_human=False), [])
+            artifacts.return_value = ["automated artifact is missing"]
+            self.assertEqual(module.storybook_acceptance_errors("", require_human=False), ["automated artifact is missing"])
+
 
 if __name__ == "__main__":
     unittest.main()
