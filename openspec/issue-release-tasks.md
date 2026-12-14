@@ -2,6 +2,10 @@
 
 棚卸し開始時の確認日: 2026-12-07。棚卸し開始時の `release/v0.5.15` の基点は `b2a5d7a8e27f528444efbad1ff9dacec866d4b25`。v0.5.14 は公開済みで、次版 v0.5.15 の実装・検証中。過去の未チェック項目は現行証拠と照合できたものだけを完了へ更新し、証拠がない条件は未完のまま残す。#65 の現行測定は `tmp/issue65-astra-20261207/report.md` に保持する。
 
+## ユーザーフィードバック
+
+- [/] ミスそのものより、原因と事前に検知できる条件を記録し、次回のハーネスで再発を防ぐ。重い検査の前に source・依存版・親環境・既知失敗の最小再現を照合し、負例でも検査が失敗することを確かめる。ビルド時間を理由に品質条件を下げない。今回の親 Cargo 設定の継承は明示的な負例付き回帰テストで検出し、KUC 版は複数の古い固定値に依存しない境界検査へ修正。証跡 `tmp/v0515-release/guard-env-regression-final.log`、`guard-env-negative-control.log`、`kuc081-document-boundary-after.log`。記憶領域への追記は作業領域外編集ガードに拒否され、記憶ファイルは更新できていない。
+
 ## 対象と完了条件
 
 - [ ] #65: cold/warm/独立プロセス再起動で取得・変換・decode・raster・初回frameを計測し、KDVが所有する遅延を改善する。匿名入力の再現入口は公開済み。v0.5.14公開後も公開fixtureのDOCX cold初回frameは2.427–2.506秒で暫定約2秒目安未達のため、性能改善完了とは扱わない。Issue: <https://github.com/HiroyukiFuruno/katana-document-viewer/issues/65>。

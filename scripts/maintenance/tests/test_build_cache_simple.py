@@ -24,6 +24,21 @@ class BuildCacheTest(unittest.TestCase):
         isolation.start()
         self.addCleanup(isolation.stop)
 
+    def test_fixture_ignores_inherited_cargo_output_settings(self):
+        with tempfile.TemporaryDirectory() as directory:
+            inherited = str(Path(directory) / "parent-output")
+            environment = dict(os.environ, PYTHONPATH=str(Path(__file__).parent))
+            for name in ("CARGO_TARGET_DIR", "CARGO_BUILD_TARGET_DIR", "CARGO_BUILD_BUILD_DIR"):
+                environment[name] = inherited
+            result = subprocess.run(
+                [sys.executable, "-m", "unittest", "test_build_cache_simple.BuildCacheTest.test_git_install_uses_cargo_home_config_without_local_config"],
+                env=environment,
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def test_install_relative_build_target_env_is_measured_from_invocation(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
