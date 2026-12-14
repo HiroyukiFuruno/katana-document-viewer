@@ -115,7 +115,7 @@ impl ViewerNodePlanMetrics {
     }
 
     /// Derives the heading-to-diagram gap from the complete section advance.
-    /// The rounding mirrors egui's `Rect::round_ui` in logical coordinates.
+    /// The rounding uses logical coordinates at the renderer precision.
     pub fn heading_to_diagram_gap(self, level: u8) -> Option<f32> {
         let heading_height = self.heading_row_height(level);
         let section_advance = self.section_transition_advance(level)?;
