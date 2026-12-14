@@ -16,6 +16,14 @@ spec.loader.exec_module(cache)
 
 
 class BuildCacheTest(unittest.TestCase):
+    def setUp(self):
+        environment = os.environ.copy()
+        for name in ("CARGO_TARGET_DIR", "CARGO_BUILD_TARGET_DIR", "CARGO_BUILD_BUILD_DIR"):
+            environment.pop(name, None)
+        isolation = patch.dict(os.environ, environment, clear=True)
+        isolation.start()
+        self.addCleanup(isolation.stop)
+
     def test_install_relative_build_target_env_is_measured_from_invocation(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
