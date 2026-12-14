@@ -18,6 +18,33 @@ SCRIPT = Path(__file__).resolve().parents[1] / "scoped-cargo.py"
 
 
 class ScopedCargoTest(unittest.TestCase):
+    @unittest.skipUnless(os.name == "posix", "POSIX leases are required")
+    def test_posix_drain_times_out_when_output_lease_is_held(self):
+        drain = runpy.run_path(str(SCRIPT))["drain_posix_group"]
+        with tempfile.TemporaryDirectory() as directory:
+            lease = Path(directory) / "lease"
+            ready = Path(directory) / "ready"
+            lease.touch()
+            child = subprocess.Popen([
+                sys.executable, "-c",
+                "import fcntl,pathlib,sys,time; f=open(sys.argv[1], 'r+'); "
+                "fcntl.flock(f, fcntl.LOCK_SH); pathlib.Path(sys.argv[2]).touch(); time.sleep(30)",
+                str(lease), str(ready),
+            ])
+            try:
+                deadline = time.monotonic() + 5
+                while not ready.exists() and time.monotonic() < deadline:
+                    time.sleep(0.02)
+                self.assertTrue(ready.exists(), "child did not acquire the lease")
+                self.assertEqual(drain(lease, 99999999, 0.1), (None, -1, True))
+            finally:
+                child.terminate()
+                child.wait(timeout=5)
+            descriptor, active, timed_out = drain(lease, 99999999, 0.1)
+            self.assertIsNotNone(descriptor)
+            self.assertEqual((active, timed_out), (0, False))
+            os.close(descriptor)
+
     @unittest.skipUnless(os.name == "posix", "POSIX process groups are required")
     def test_live_descendant_times_out_without_deleting_its_output(self):
         with tempfile.TemporaryDirectory() as directory:
