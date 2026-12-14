@@ -4,7 +4,7 @@
 
 ## ユーザーフィードバック
 
-- [/] ミスそのものより、原因と事前に検知できる条件を記録し、次回のハーネスで再発を防ぐ。重い検査の前に source・依存版・親環境・既知失敗の最小再現を照合し、負例でも検査が失敗することを確かめる。ビルド時間を理由に品質条件を下げない。今回の親 Cargo 設定の継承は明示的な負例付き回帰テストで検出し、KUC 版は複数の古い固定値に依存しない境界検査へ修正。証跡 `tmp/v0515-release/guard-env-regression-final.log`、`guard-env-negative-control.log`、`kuc081-document-boundary-after.log`。記憶領域への追記は作業領域外編集ガードに拒否され、記憶ファイルは更新できていない。
+- [/] ミスそのものより、原因と事前に検知できる条件を記録し、次回のハーネスで再発を防ぐ。重い検査の前に source・依存版・親環境・既知失敗の最小再現を照合し、負例でも検査が失敗することを確かめる。ビルド時間を理由に品質条件を下げない。今回の親 Cargo 設定の継承は明示的な負例付き回帰テストで検出し、KUC 版は境界検査と受入 DoD の整合をビルド前の公開契約で確認。旧版や固定解決の負例も拒否。証跡 `tmp/v0515-release/guard-env-regression-final.log`、`guard-env-negative-control.log`、`kuc-preflight-negative-test.log`、`kuc-preflight-current.log`。記憶領域への追記は作業領域外編集ガードに拒否され、記憶ファイルは更新できていない。
 
 ## 対象と完了条件
 

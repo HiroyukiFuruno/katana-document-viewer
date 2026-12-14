@@ -669,6 +669,17 @@ def v8_cache_refresh_errors(workflows: dict[str, str]) -> list[str]:
     return errors
 
 
+def kuc_guard_consistency_errors(recovery_scanner: str, boundary_check: str) -> list[str]:
+    errors = []
+    match = re.search(r'^KUC_REGISTRY_VERSION = "([0-9]+\.[0-9]+\.[0-9]+)"$', recovery_scanner, re.MULTILINE)
+    if match is None or match.group(1) != KUC_VERSION:
+        errors.append("recovery DoD KUC version must match the release contract")
+    for resolver in ("resolve_cargo_package_root", "resolve_cargo_package_tree"):
+        if f'{resolver} katana-ui-core registry+ "$kuc_version"' not in boundary_check:
+            errors.append(f"document boundary {resolver} must use the declared KUC version")
+    return errors
+
+
 def validate(root: Path, target_version: str) -> list[str]:
     try:
         contract = release_contract(root, target_version)
@@ -677,6 +688,10 @@ def validate(root: Path, target_version: str) -> list[str]:
     if contract != RELEASE_CONTRACT:
         return [f"unsupported KDV release contract: {contract}"]
     errors = manifest_errors((root / "Cargo.toml").read_text(encoding="utf-8"))
+    errors.extend(kuc_guard_consistency_errors(
+        (root / "scripts/release/assert-viewer-recovery-dod.py").read_text(encoding="utf-8"),
+        (root / "scripts/document-surface-boundary-check.sh").read_text(encoding="utf-8"),
+    ))
     errors.extend(lockfile_errors((root / "Cargo.lock").read_text(encoding="utf-8")))
     errors.extend(multi_format_manifest_errors(root, target_version))
     errors.extend(multi_format_lockfile_errors((root / "Cargo.toml").read_text(encoding="utf-8"), (root / "Cargo.lock").read_text(encoding="utf-8")))
@@ -717,6 +732,14 @@ def validate(root: Path, target_version: str) -> list[str]:
 
 
 def self_test() -> None:
+    boundary = '\n'.join(
+        f'{name} katana-ui-core registry+ "$kuc_version"'
+        for name in ("resolve_cargo_package_root", "resolve_cargo_package_tree")
+    )
+    scanner = f'KUC_REGISTRY_VERSION = "{KUC_VERSION}"'
+    assert not kuc_guard_consistency_errors(scanner, boundary)
+    assert kuc_guard_consistency_errors('KUC_REGISTRY_VERSION = "0.7.8"', boundary)
+    assert kuc_guard_consistency_errors(scanner, boundary.replace('"$kuc_version"', '0.7.8'))
     repository = Path(__file__).resolve().parents[2]
     justfile = (repository / "Justfile").read_text(encoding="utf-8")
     assert not justfile_errors(justfile), "normal checks must validate the release source contract first"
