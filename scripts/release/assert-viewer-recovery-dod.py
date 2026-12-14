@@ -684,18 +684,18 @@ REQUIRED_ACCEPTANCE_CROP_CHANGED_PIXELS = (
 )
 REQUIRED_ACCEPTANCE_HOVER_HIGHLIGHT_BANDS = (
     (
-        ROOT / "target/acceptance/text-regression-crops/title-body.png",
-        ROOT / "target/acceptance/text-regression-crops/hover-highlight.png",
-        20,
-        740,
-        30,
-        82,
-        680,
-        730,
-        35,
-        45,
-        30_000,
-        32_000,
+        ROOT / "target/kdv-storybook-window-hover-smoke.png",
+        ROOT / "target/kdv-storybook-window-hover-smoke-hover.png",
+        515,
+        1264,
+        80,
+        113,
+        747,
+        749,
+        31,
+        33,
+        23_400,
+        24_400,
     ),
 )
 REQUIRED_ACCEPTANCE_TITLE_BODY_TEXT_BANDS = (
@@ -2071,13 +2071,13 @@ katana-render-runtime = { path = "/tmp/katana-render-runtime" }
         failures.append("acceptance link underline scanner must reject missing underline")
     hover_highlight_errors = acceptance_artifact_hover_highlight_errors_from_values(
         {
-            "target/acceptance/text-regression-crops/title-body.png -> "
-            "target/acceptance/text-regression-crops/hover-highlight.png": (
-                28,
-                739,
-                39,
+            "target/kdv-storybook-window-hover-smoke.png -> "
+            "target/kdv-storybook-window-hover-smoke-hover.png": (
+                516,
+                1263,
                 81,
-                30_616,
+                112,
+                23_936,
             ),
         },
         {
@@ -2113,12 +2113,12 @@ katana-render-runtime = { path = "/tmp/katana-render-runtime" }
         failures.append("acceptance hover highlight scanner must accept expected geometry")
     hover_highlight_errors = acceptance_artifact_hover_highlight_errors_from_values(
         {
-            "target/acceptance/text-regression-crops/title-body.png -> "
-            "target/acceptance/text-regression-crops/hover-highlight.png": (
-                28,
-                739,
-                35,
-                140,
+            "target/kdv-storybook-window-hover-smoke.png -> "
+            "target/kdv-storybook-window-hover-smoke-hover.png": (
+                516,
+                1263,
+                81,
+                180,
                 60_000,
             ),
         },
@@ -2155,12 +2155,12 @@ katana-render-runtime = { path = "/tmp/katana-render-runtime" }
         failures.append("acceptance hover highlight scanner must reject body-covering highlight")
     hover_highlight_errors = acceptance_artifact_hover_highlight_errors_from_values(
         {
-            "target/acceptance/text-regression-crops/title-body.png -> "
-            "target/acceptance/text-regression-crops/hover-highlight.png": (
-                28,
-                200,
-                35,
-                74,
+            "target/kdv-storybook-window-hover-smoke.png -> "
+            "target/kdv-storybook-window-hover-smoke-hover.png": (
+                516,
+                700,
+                81,
+                112,
                 8_000,
             ),
         },
