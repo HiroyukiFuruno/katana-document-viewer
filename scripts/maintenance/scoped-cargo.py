@@ -139,6 +139,19 @@ def wait_for_job_exit(active_processes, timeout: float) -> int:
         time.sleep(min(0.1, max(0.0, deadline - time.monotonic())))
 
 
+def drain_posix_group(lease: Path, group: int, timeout: float) -> tuple[int | None, int, bool]:
+    deadline = time.monotonic() + timeout
+    while True:
+        exclusive = acquire_lease(lease, blocking=False)
+        if exclusive is not None:
+            if not group_is_alive(group):
+                return exclusive, 0, False
+            os.close(exclusive)
+        if time.monotonic() >= deadline:
+            return None, -1, True
+        time.sleep(min(0.1, max(0.0, deadline - time.monotonic())))
+
+
 def drain_windows_job(api, job, timeout=JOB_DRAIN_TIMEOUT_SECONDS, termination_timeout=JOB_TERMINATION_TIMEOUT_SECONDS):
     try:
         active = wait_for_job_exit(lambda: api.active_processes(job), timeout)
@@ -327,13 +340,12 @@ def main() -> int:
         if os.name == "posix":
             os.close(descriptor)
             descriptor = -1
-            while True:
-                exclusive = acquire_lease(lease, blocking=False)
-                if exclusive is not None:
-                    if not group_is_alive(process.pid):
-                        break
-                    os.close(exclusive)
-                time.sleep(0.1)
+            exclusive, active, cleanup_timeout = drain_posix_group(
+                lease, process.pid, JOB_DRAIN_TIMEOUT_SECONDS
+            )
+            if cleanup_timeout:
+                cleanup_error = "process group or output lease is active or could not be verified"
+                print(f"scoped-cargo: {cleanup_error}", file=sys.stderr)
         else:
             active, cleanup_timeout, cleanup_error = drain_windows_job(scoped_cargo_windows, job)
         before_cleanup = allocated_bytes(target)

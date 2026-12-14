@@ -18,6 +18,59 @@ SCRIPT = Path(__file__).resolve().parents[1] / "scoped-cargo.py"
 
 
 class ScopedCargoTest(unittest.TestCase):
+    @unittest.skipUnless(os.name == "posix", "POSIX process groups are required")
+    def test_live_descendant_times_out_without_deleting_its_output(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            cargo = root / "cargo"
+            cargo.write_text(
+                "#!/usr/bin/env python3\n"
+                "import os, pathlib, subprocess\n"
+                "target = pathlib.Path(os.environ['CARGO_TARGET_DIR'])\n"
+                "target.mkdir()\n"
+                "(target / 'output').write_bytes(b'kept')\n"
+                "if os.environ.get('KDV_SPAWN_CHILD'):\n"
+                "    child = subprocess.Popen(['sleep', '30'], stdin=subprocess.DEVNULL, "
+                "stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)\n"
+                "    pathlib.Path(os.environ['KDV_CHILD_PID']).write_text(str(child.pid))\n",
+                encoding="utf-8",
+            )
+            cargo.chmod(0o755)
+            child_pid_path = root / "child.pid"
+            env = os.environ.copy()
+            env.update(PATH=f"{root}{os.pathsep}{env['PATH']}", KDV_SPAWN_CHILD="1", KDV_CHILD_PID=str(child_pid_path))
+            receipt = root / "first.json"
+            command = [sys.executable, "-c", "import runpy,sys; f=runpy.run_path(sys.argv.pop(1))['main']; f.__globals__['JOB_DRAIN_TIMEOUT_SECONDS']=0.2; sys.exit(f())", str(SCRIPT), "--root", str(root / "scoped"), "--receipt", str(receipt), "--", "check"]
+            try:
+                result = subprocess.run(command, env=env, capture_output=True, text=True, timeout=10)
+                self.assertEqual(result.returncode, 1, result.stderr)
+                report = json.loads(receipt.read_text(encoding="utf-8"))
+                self.assertTrue(report["cleanup_timeout"])
+                self.assertEqual(report["active_processes"], -1)
+                self.assertIn("could not be verified", report["cleanup_error"])
+                self.assertGreater(report["retained_bytes"], 0)
+                output = next((root / "scoped").glob("kdv-cargo-*/target/output"))
+                self.assertEqual(output.read_bytes(), b"kept")
+                marker = json.loads((output.parent.parent / ".kdv-scoped-cargo.json").read_text(encoding="utf-8"))
+                os.kill(int(child_pid_path.read_text(encoding="utf-8")), signal.SIGTERM)
+                child_pid_path.unlink()
+                group_alive = runpy.run_path(str(SCRIPT))["group_is_alive"]
+                deadline = time.monotonic() + 5
+                while group_alive(marker["process_group"]) and time.monotonic() < deadline:
+                    time.sleep(0.05)
+                self.assertFalse(group_alive(marker["process_group"]))
+                env.pop("KDV_SPAWN_CHILD")
+                command[command.index(str(receipt))] = str(root / "second.json")
+                retry = subprocess.run(command, env=env, capture_output=True, text=True, timeout=10)
+                self.assertEqual(retry.returncode, 0, retry.stderr)
+                self.assertFalse(output.exists())
+            finally:
+                if child_pid_path.exists():
+                    try:
+                        os.kill(int(child_pid_path.read_text(encoding="utf-8")), signal.SIGTERM)
+                    except ProcessLookupError:
+                        pass
+
     def test_job_exit_wait_is_bounded(self):
         wait = runpy.run_path(str(SCRIPT))["wait_for_job_exit"]
         self.assertEqual(wait(lambda: 0, 0), 0)
