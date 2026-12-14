@@ -637,6 +637,7 @@ release-target-check:
 # Verify package metadata and dry-run the crates.io publish target.
 release-dod-check:
     python3 scripts/release/assert-viewer-recovery-dod.py --self-test
+    python3 -m unittest discover -s scripts/release -p test_acceptance_visual_metric.py
     python3 scripts/release/assert-viewer-recovery-dod.py
 
 # ビルド前に公開契約と回帰の対応漏れを検出し、CIだけで発覚する手戻りを防ぐ。

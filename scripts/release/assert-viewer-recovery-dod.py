@@ -71,7 +71,7 @@ KUC_INTERACTION_TARGET_STALE_CARGO_LOCK_SOURCE = (
     f"?tag={KUC_INTERACTION_TARGET_STALE_CARGO_TAG}"
     f"#{KUC_INTERACTION_TARGET_STALE_CARGO_REV}"
 )
-KUC_REGISTRY_VERSION = "0.7.8"
+KUC_REGISTRY_VERSION = "0.8.1"
 KUC_REGISTRY_SOURCE = "registry+https://github.com/rust-lang/crates.io-index"
 KUC_CARGO_DEPENDENCY_NAMES = ("katana-ui-core",)
 KUC_CARGO_FORBIDDEN_SIBLING_MARKERS = (
@@ -1598,16 +1598,16 @@ def self_test() -> int:
         valid_kuc_cargo_lock,
         "mod document_viewer;\nmod test_assert;\n",
     ):
-        failures.append("KUC Cargo dependency scanner must allow exact registry v0.7.8 deps")
+        failures.append(f"KUC Cargo dependency scanner must allow exact registry v{KUC_REGISTRY_VERSION} deps")
     if not kuc_cargo_dependency_errors(
-        valid_kuc_cargo_toml.replace('version = "=0.7.8"', 'version = "=0.3.17"'),
+        valid_kuc_cargo_toml.replace(f'version = "={KUC_REGISTRY_VERSION}"', 'version = "=0.3.17"'),
         valid_kuc_cargo_lock,
         "mod document_viewer;\n",
     ):
         failures.append("KUC Cargo dependency scanner must reject stale Cargo.toml version")
     if not kuc_cargo_dependency_errors(
         valid_kuc_cargo_toml,
-        valid_kuc_cargo_lock.replace('version = "0.7.8"', 'version = "0.3.17"'),
+        valid_kuc_cargo_lock.replace(f'version = "{KUC_REGISTRY_VERSION}"', 'version = "0.3.17"'),
         "mod document_viewer;\n",
     ):
         failures.append("KUC Cargo dependency scanner must reject stale Cargo.lock version")
@@ -4441,13 +4441,7 @@ def acceptance_artifact_visual_metric_errors() -> list[str]:
             continue
         label = str(path.relative_to(ROOT))
         result = subprocess.run(
-            [
-                magick,
-                "identify",
-                "-format",
-                "%k %[fx:mean] %[fx:standard_deviation]",
-                str(path),
-            ],
+            acceptance_visual_metric_command(magick, path),
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
@@ -4484,6 +4478,14 @@ def acceptance_artifact_visual_metric_errors() -> list[str]:
     return acceptance_artifact_visual_metric_errors_from_values(
         observed, thresholds
     )
+
+
+def acceptance_visual_metric_command(magick: str, path: pathlib.Path) -> list[str]:
+    metric_format = "%k %[fx:mean] %[fx:standard_deviation]"
+    if path == ROOT / "target/acceptance/text-regression-crops/table-section.png":
+        # 不透明 alpha を明度に加えず、RGB と RGBA で同じ表画像を同じ値として扱う。
+        return [magick, str(path), "-alpha", "off", "-format", metric_format, "info:"]
+    return [magick, "identify", "-format", metric_format, str(path)]
 
 
 def magick_binary() -> str | None:
