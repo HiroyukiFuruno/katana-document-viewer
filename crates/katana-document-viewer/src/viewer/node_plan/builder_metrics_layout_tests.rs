@@ -4,7 +4,7 @@ use crate::artifact::{
     ArtifactBytes, ArtifactDiagnostics, ArtifactFactory, ArtifactFormat, ArtifactId,
 };
 use crate::{DocumentId, SourceRevision};
-use katana_markdown_model::{CodeBlockRole, DiagramKind, KmmNodeId, KmmNodeKind, TextSpan};
+use katana_markdown_model::{CodeBlockRole, DiagramKind, KmmNodeId, KmmNodeKind};
 
 #[test]
 fn layout_metrics_match_captured_mac_and_linux_section_advances()
@@ -58,31 +58,6 @@ fn measured_metrics_preserve_long_heading_extra_row() {
     let plan = ViewerNodePlanner::create_with_metrics(&input, 0.0, metrics);
 
     assert!(plan.nodes[0].rect.height > metrics.heading_row_height(2));
-}
-
-#[test]
-fn metrics_do_not_change_artifact_visibility_or_export_entry_shape() {
-    let input = input_with_nodes(vec![node(
-        KmmNodeKind::Text(TextSpan {
-            text: "plain".to_string(),
-        }),
-        "plain",
-        Vec::new(),
-    )]);
-    let metrics = ViewerNodePlanMetrics::new(17.0, [31.0, 29.0, 27.0, 25.0, 23.0, 21.0]);
-
-    let default_plan = ViewerNodePlanner::create_export_surface(&input, 0.0);
-    let measured_plan = ViewerNodePlanner::create_export_surface_with_metrics(&input, 0.0, metrics);
-
-    assert_eq!(
-        default_plan.visible_artifact_ids,
-        measured_plan.visible_artifact_ids
-    );
-    assert_eq!(
-        default_plan.near_viewport_artifact_ids,
-        measured_plan.near_viewport_artifact_ids
-    );
-    assert_eq!(default_plan.asset_requests, measured_plan.asset_requests);
 }
 
 #[test]

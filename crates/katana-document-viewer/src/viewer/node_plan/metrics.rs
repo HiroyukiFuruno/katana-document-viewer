@@ -249,6 +249,24 @@ mod tests {
     use crate::viewer::settings_update::ViewerTypographyConfig;
 
     #[test]
+    fn measured_heading_height_is_used_by_block_height() {
+        let typography = ViewerTypographyConfig {
+            preview_font_size: 14,
+        };
+        let metrics = super::ViewerNodePlanMetrics::new(20.0, [30.0; 6]);
+        assert_eq!(
+            30.0,
+            ViewerNodeMetrics::block_height_with_profile(
+                &ViewerNodeKind::Heading { level: 2 },
+                "short",
+                typography,
+                80,
+                Some(&metrics),
+            ),
+        );
+    }
+
+    #[test]
     fn markdown_heading_height_grows_for_long_level_2_title() {
         let typography = ViewerTypographyConfig {
             preview_font_size: 24,

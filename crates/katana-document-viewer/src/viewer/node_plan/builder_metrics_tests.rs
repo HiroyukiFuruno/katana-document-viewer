@@ -20,6 +20,15 @@ fn metrics_new_rejects_invalid_rows() {
 }
 
 #[test]
+fn layout_metrics_expose_newline_and_section_gap() {
+    let metrics = ViewerNodePlanMetrics::new_with_layout(20.0, [30.0; 6], 21.0, 4.0);
+    assert_eq!(metrics.newline_advance(), 21.0);
+    assert_eq!(metrics.heading_to_diagram_gap(1), Some(2.0));
+    let without_spacing = ViewerNodePlanMetrics::new(20.0, [30.0; 6]);
+    assert_eq!(without_spacing.heading_to_diagram_gap(1), None);
+}
+
+#[test]
 fn measured_metrics_are_applied_by_the_same_plan() {
     let input = input_with_nodes(vec![
         node(
