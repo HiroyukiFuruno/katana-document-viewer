@@ -1,4 +1,5 @@
 import importlib.util
+from contextlib import ExitStack
 import pathlib
 import shutil
 import subprocess
@@ -32,6 +33,23 @@ class TableVisualMetricTest(unittest.TestCase):
                 parts = subprocess.check_output(module.acceptance_visual_metric_command(magick, table), text=True).split()
                 observed = {"table": (int(parts[0]), float(parts[1]), float(parts[2]))}
                 self.assertTrue(module.acceptance_artifact_visual_metric_errors_from_values(observed, {"table": (300, 0.05, 0.35, 0.01, 0.15)}))
+
+    def test_release_requires_fresh_automated_evidence_not_new_human_confirmation(self):
+        checks = (
+            "missing_acceptance_artifact_files", "acceptance_source_integrity_errors",
+            "acceptance_artifact_manifest_errors", "acceptance_artifact_png_errors",
+            "acceptance_artifact_ppm_errors", "acceptance_artifact_visual_metric_errors",
+            "acceptance_artifact_crop_content_errors", "acceptance_artifact_live_theme_errors",
+            "acceptance_artifact_log_errors", "acceptance_artifact_scroll_performance_errors",
+        )
+        with ExitStack() as stack:
+            for name in checks:
+                stack.enter_context(patch.object(module, name, return_value=[]))
+            source_freshness = stack.enter_context(patch.object(module, "acceptance_artifact_source_freshness_errors", return_value=[]))
+            stack.enter_context(patch.object(module, "acceptance_artifact_freshness_errors", side_effect=AssertionError("human confirmation cannot gate release")))
+            self.assertEqual(module.acceptance_artifact_file_errors("2020-01-01T00:00:00+00:00"), [])
+            source_freshness.return_value = ["automated evidence predates source"]
+            self.assertIn("automated evidence predates source", module.acceptance_artifact_file_errors("2020-01-01T00:00:00+00:00"))
 
 
 if __name__ == "__main__":

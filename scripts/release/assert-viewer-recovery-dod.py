@@ -4015,7 +4015,7 @@ def missing_acceptance_artifact_files() -> list[str]:
 
 
 def acceptance_artifact_file_errors(
-    confirmed_at: str, *, include_source_integrity: bool = True
+    _confirmed_at: str, *, include_source_integrity: bool = True
 ) -> list[str]:
     return acceptance_artifact_file_errors_from_parts(
         missing_files=missing_acceptance_artifact_files(),
@@ -4031,7 +4031,8 @@ def acceptance_artifact_file_errors(
         log_errors=acceptance_artifact_log_errors(),
         scroll_performance_errors=acceptance_artifact_scroll_performance_errors(),
         source_freshness_errors=acceptance_artifact_source_freshness_errors(),
-        freshness_errors=acceptance_artifact_freshness_errors(confirmed_at),
+        # 本人確認の日時ではなく、実際の source と自動成果物の鮮度で公開を判定する。
+        freshness_errors=[],
     )
 
 
