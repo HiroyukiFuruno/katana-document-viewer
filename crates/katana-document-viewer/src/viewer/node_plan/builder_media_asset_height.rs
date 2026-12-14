@@ -220,6 +220,27 @@ mod tests {
     }
 
     #[test]
+    fn interactive_diagram_height_uses_same_1187px_content_width_as_preview_target()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let artifact_id = ArtifactId("doc:gantt-content-width:Svg".to_string());
+        let artifact = gantt_width_artifact(artifact_id.clone());
+        let planned = diagram_planned_node(artifact_id);
+
+        assert_near(
+            190.54474,
+            ViewerMediaHeight::diagram_height(
+                &[artifact],
+                &planned,
+                ViewerDiagramKind::Mermaid,
+                1187,
+                ViewerHeightMode::InteractivePreview,
+            )
+            .ok_or("diagram height")?,
+        );
+        Ok(())
+    }
+
+    #[test]
     fn interactive_diagram_height_uses_katana_reference_width_cap_for_large_viewports()
     -> Result<(), Box<dyn std::error::Error>> {
         let artifact_id = ArtifactId("doc:large-diagram:Svg".to_string());
@@ -342,6 +363,22 @@ mod tests {
             "math and generic SVG surfaces retain the shared media margin"
         );
         Ok(())
+    }
+
+    fn gantt_width_artifact(artifact_id: ArtifactId) -> crate::Artifact {
+        ArtifactFactory::image_asset_with_id(
+            artifact_id,
+            ArtifactFormat::Svg,
+            DocumentId("doc".to_string()),
+            SourceRevision("rev".to_string()),
+            ArtifactBytes {
+                bytes: r#"<svg xmlns="http://www.w3.org/2000/svg" width="1520" height="244"><rect width="1520" height="244"/></svg>"#
+                    .as_bytes()
+                    .to_vec(),
+            },
+            "test",
+            ArtifactDiagnostics { entries: Vec::new() },
+        )
     }
 
     fn materialized_svg_artifact(artifact_id: ArtifactId) -> crate::Artifact {

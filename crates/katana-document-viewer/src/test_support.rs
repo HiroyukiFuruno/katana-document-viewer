@@ -4,6 +4,9 @@ use crate::document::{
 };
 use katana_markdown_model::{KatanaMarkdownModel, MarkdownInput};
 
+#[path = "dependency_tests.rs"]
+mod dependency_tests;
+
 pub(crate) struct SampleSnapshotFactory;
 
 impl SampleSnapshotFactory {

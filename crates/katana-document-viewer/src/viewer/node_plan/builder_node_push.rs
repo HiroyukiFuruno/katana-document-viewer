@@ -1,4 +1,5 @@
-use super::super::media_height::{ViewerHeightMode, ViewerMediaHeight};
+use super::super::media_height::{ViewerHeightMode, ViewerHeightProfile, ViewerMediaHeight};
+use super::super::metrics::ViewerNodeMetrics;
 use super::super::planned_node::PlannedNode;
 use super::super::types::{ViewerHtmlRole, ViewerNodeKind};
 use super::context::ViewerNodeContext;
@@ -57,6 +58,14 @@ impl<'a> ViewerNodePlanBuilder<'a> {
     }
 
     fn planned_rect_height(&self, node: &KmmNode, planned: &PlannedNode) -> f32 {
+        if let (Some(metrics), ViewerNodeKind::Heading { level }) = (self.metrics, &planned.kind) {
+            return ViewerNodeMetrics::markdown_heading_height_with_profile(
+                *level,
+                &planned.text,
+                self.input.typography,
+                &metrics,
+            );
+        }
         if matches!(planned.kind, ViewerNodeKind::Table)
             && let Some(metrics) = self
                 .table_rows
@@ -91,14 +100,17 @@ impl<'a> ViewerNodePlanBuilder<'a> {
     }
 
     fn planned_height(&self, node: &KmmNode, planned: &PlannedNode, width: f32) -> f32 {
-        ViewerMediaHeight::block_height(
+        ViewerMediaHeight::block_height_with_metrics(
             self.graph.as_ref(),
             &self.input.artifacts,
             node,
             planned,
             self.input.typography,
             width,
-            self.height_mode(),
+            ViewerHeightProfile {
+                mode: self.height_mode(),
+                metrics: self.metrics.as_ref(),
+            },
         )
     }
 
@@ -206,7 +218,11 @@ impl<'a> ViewerNodePlanBuilder<'a> {
         if matches!(previous_kind, ViewerNodeKind::Rule)
             && matches!(next_kind, ViewerNodeKind::Heading { .. })
         {
-            return Some(self.html_body_line_height());
+            return Some(
+                self.metrics
+                    .and_then(|metrics| metrics.rule_to_heading_gap())
+                    .unwrap_or_else(|| self.html_body_line_height()),
+            );
         }
         None
     }
@@ -238,10 +254,18 @@ impl<'a> ViewerNodePlanBuilder<'a> {
         next_kind: &ViewerNodeKind,
     ) -> f32 {
         match (previous_kind, next_kind) {
+            (ViewerNodeKind::Diagram { .. }, ViewerNodeKind::Heading { level }) => {
+                self.metrics.map_or(PREVIEW_BLOCK_GAP, |metrics| {
+                    metrics.diagram_to_heading_gap(*level)
+                })
+            }
             (ViewerNodeKind::Paragraph, ViewerNodeKind::Html { .. }) => {
                 self.html_body_line_height() - self.html_top_adjustment()
             }
-            (ViewerNodeKind::Heading { .. }, ViewerNodeKind::Diagram { .. }) => 6.0,
+            (ViewerNodeKind::Heading { level }, ViewerNodeKind::Diagram { .. }) => self
+                .metrics
+                .and_then(|metrics| metrics.heading_to_diagram_gap(*level))
+                .unwrap_or(6.0),
             _ => PREVIEW_BLOCK_GAP,
         }
     }
@@ -291,7 +315,10 @@ impl<'a> ViewerNodePlanBuilder<'a> {
     }
 
     fn html_body_line_height(&self) -> f32 {
-        f32::from(self.input.typography.preview_font_size) * HTML_BODY_LINE_HEIGHT_RATIO
+        self.metrics.map_or_else(
+            || f32::from(self.input.typography.preview_font_size) * HTML_BODY_LINE_HEIGHT_RATIO,
+            |metrics| metrics.body_row_height(),
+        )
     }
 
     fn html_top_adjustment(&self) -> f32 {
@@ -312,7 +339,10 @@ impl<'a> ViewerNodePlanBuilder<'a> {
     }
 
     fn canonical_body_row_height(&self) -> f32 {
-        f32::from(self.input.typography.preview_font_size) * CANONICAL_BODY_ROW_HEIGHT_RATIO
+        self.metrics.map_or_else(
+            || f32::from(self.input.typography.preview_font_size) * CANONICAL_BODY_ROW_HEIGHT_RATIO,
+            |metrics| metrics.body_row_height(),
+        )
     }
 
     fn planned_node_x(

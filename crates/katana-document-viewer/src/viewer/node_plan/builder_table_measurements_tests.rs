@@ -1,6 +1,6 @@
 use super::html_height_test_support::{input_with_nodes, node, table_row};
 use super::{ViewerNodePlanner, ViewerTableMeasurementError, ViewerTableRowMetrics};
-use katana_markdown_model::{KmmNodeKind, TableNode, TextSpan};
+use katana_markdown_model::{HeadingNode, KmmNodeKind, TableNode, TextSpan};
 use std::collections::BTreeMap;
 
 fn fixture() -> crate::ViewerInput {
@@ -103,5 +103,30 @@ fn planner_rejects_metrics_for_a_table_rendered_as_a_paragraph()
             "node-not-a-table".to_string()
         ))
     );
+    Ok(())
+}
+
+#[test]
+fn measured_text_and_table_rows_share_the_same_layout() -> Result<(), Box<dyn std::error::Error>> {
+    let mut input = fixture();
+    input.snapshot.document.nodes.insert(
+        0,
+        node(
+            KmmNodeKind::Heading(HeadingNode {
+                level: 1,
+                text: "Heading".to_string(),
+            }),
+            "# Heading",
+            Vec::new(),
+        ),
+    );
+    let metrics = crate::ViewerNodePlanMetrics::new(17.0, [31.0, 29.0, 27.0, 25.0, 23.0, 21.0]);
+    let rows = ViewerTableRowMetrics::try_new(&[29.1, 37.0]).ok_or("invalid rows")?;
+    let measurements = BTreeMap::from([("node-table".to_string(), rows)]);
+    let plan =
+        ViewerNodePlanner::create_with_metrics_and_table_rows(&input, 0.0, metrics, &measurements)?;
+    assert_eq!(plan.nodes[0].rect.height, 31.0);
+    assert_eq!(plan.nodes[1].rect.height, 67.0);
+    assert!(plan.nodes[2].rect.y >= plan.nodes[1].rect.y + 67.0);
     Ok(())
 }

@@ -9,22 +9,59 @@ impl super::ViewerNodePlanner {
         scroll_y: f32,
         table_rows: &BTreeMap<String, ViewerTableRowMetrics>,
     ) -> Result<super::ViewerNodePlan, ViewerTableMeasurementError> {
+        Self::plan_with_measured_table_rows(input, scroll_y, table_rows, None)
+    }
+
+    /// Applies text and table measurements to the same interactive layout.
+    pub fn create_with_metrics_and_table_rows(
+        input: &ViewerInput,
+        scroll_y: f32,
+        metrics: super::ViewerNodePlanMetrics,
+        table_rows: &BTreeMap<String, ViewerTableRowMetrics>,
+    ) -> Result<super::ViewerNodePlan, ViewerTableMeasurementError> {
+        Self::plan_with_measured_table_rows(input, scroll_y, table_rows, Some(metrics))
+    }
+
+    fn plan_with_measured_table_rows(
+        input: &ViewerInput,
+        scroll_y: f32,
+        table_rows: &BTreeMap<String, ViewerTableRowMetrics>,
+        metrics: Option<super::ViewerNodePlanMetrics>,
+    ) -> Result<super::ViewerNodePlan, ViewerTableMeasurementError> {
         validate(input, table_rows)?;
-        let plan = Self::create_with_layout_and_table_rows(
-            input,
-            scroll_y,
-            super::ParagraphLayout::SoftWrap,
-            Some(table_rows),
-        );
-        for node_id in table_rows.keys() {
-            if !plan.nodes.iter().any(|node| {
-                node.node_id.0 == *node_id && matches!(node.kind, super::ViewerNodeKind::Table)
-            }) {
-                return Err(ViewerTableMeasurementError::UnplannedTable(node_id.clone()));
-            }
-        }
+        let plan = if let Some(metrics) = metrics {
+            Self::create_with_layout_metrics_and_table_rows(
+                input,
+                scroll_y,
+                super::ParagraphLayout::SoftWrap,
+                Some(metrics),
+                Some(table_rows),
+            )
+        } else {
+            Self::create_with_layout_and_table_rows(
+                input,
+                scroll_y,
+                super::ParagraphLayout::SoftWrap,
+                Some(table_rows),
+            )
+        };
+        validate_planned_tables(&plan, table_rows)?;
         Ok(plan)
     }
+}
+
+fn validate_planned_tables(
+    plan: &super::ViewerNodePlan,
+    table_rows: &BTreeMap<String, ViewerTableRowMetrics>,
+) -> Result<(), ViewerTableMeasurementError> {
+    for node_id in table_rows.keys() {
+        if !plan.nodes.iter().any(|node| {
+            node.node_id.0 == *node_id && matches!(node.kind, super::ViewerNodeKind::Table)
+        }) {
+            return Err(ViewerTableMeasurementError::UnplannedTable(node_id.clone()));
+        }
+    }
+    Ok(())
 }
 
 /// Logical pixel heights measured by the renderer for a table's visible rows.

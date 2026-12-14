@@ -2,13 +2,13 @@ pub(super) use super::classifier::ViewerNodeClassifier;
 #[cfg(test)]
 pub(super) use super::planned_node::PlannedNode;
 pub(super) use super::types::ViewerNodeKind;
-use super::types::{ViewerNode, ViewerNodePlan};
+use super::types::{ViewerNode, ViewerNodePlan, ViewerNodePlanMetrics};
 use crate::artifact::ArtifactId;
 use crate::forge::BuildGraph;
 use crate::viewer::asset::ViewerAssetReference;
 use crate::viewer::types::ViewerInput;
 use context::ViewerNodeContext;
-use katana_markdown_model::{KmmNode, KmmNodeKind};
+use katana_markdown_model::KmmNode;
 use std::collections::BTreeMap;
 pub use table_measurements::{ViewerTableMeasurementError, ViewerTableRowMetrics};
 
@@ -27,52 +27,11 @@ enum ParagraphLayout {
     PreserveSourceRows,
 }
 
-impl ViewerNodePlanner {
-    pub fn create(input: &ViewerInput, scroll_y: f32) -> ViewerNodePlan {
-        Self::create_with_layout(input, scroll_y, ParagraphLayout::SoftWrap)
-    }
-
-    pub fn create_export_surface(input: &ViewerInput, scroll_y: f32) -> ViewerNodePlan {
-        Self::create_with_layout(input, scroll_y, ParagraphLayout::PreserveSourceRows)
-    }
-
-    fn create_with_layout(
-        input: &ViewerInput,
-        scroll_y: f32,
-        paragraph_layout: ParagraphLayout,
-    ) -> ViewerNodePlan {
-        Self::create_with_layout_and_table_rows(input, scroll_y, paragraph_layout, None)
-    }
-
-    fn create_with_layout_and_table_rows<'a>(
-        input: &'a ViewerInput,
-        scroll_y: f32,
-        paragraph_layout: ParagraphLayout,
-        table_rows: Option<&'a BTreeMap<String, ViewerTableRowMetrics>>,
-    ) -> ViewerNodePlan {
-        let mut builder = ViewerNodePlanBuilder::new_with_layout(input, scroll_y, paragraph_layout);
-        builder.table_rows = table_rows;
-        let mut footnote_separator_inserted = false;
-        for (index, node) in
-            Self::document_nodes_with_footnotes_last(&input.snapshot.document.nodes)
-        {
-            if matches!(node.kind, KmmNodeKind::FootnoteDefinition(_))
-                && !footnote_separator_inserted
-            {
-                builder.push_footnote_separator(node);
-                footnote_separator_inserted = true;
-            }
-            let context = ViewerNodeContext::top_level(&input.snapshot.document.nodes, index);
-            builder.push_node(node, context);
-        }
-        builder.finish()
-    }
-}
-
 struct ViewerNodePlanBuilder<'a> {
     input: &'a ViewerInput,
     graph: Option<BuildGraph>,
     paragraph_layout: ParagraphLayout,
+    metrics: Option<ViewerNodePlanMetrics>,
     table_rows: Option<&'a BTreeMap<String, ViewerTableRowMetrics>>,
     scroll_y: f32,
     y: f32,
@@ -88,15 +47,26 @@ impl<'a> ViewerNodePlanBuilder<'a> {
         Self::new_with_layout(input, scroll_y, ParagraphLayout::SoftWrap)
     }
 
+    #[cfg(test)]
     fn new_with_layout(
         input: &'a ViewerInput,
         scroll_y: f32,
         paragraph_layout: ParagraphLayout,
     ) -> Self {
+        Self::new_with_layout_and_metrics(input, scroll_y, paragraph_layout, None)
+    }
+
+    fn new_with_layout_and_metrics(
+        input: &'a ViewerInput,
+        scroll_y: f32,
+        paragraph_layout: ParagraphLayout,
+        metrics: Option<ViewerNodePlanMetrics>,
+    ) -> Self {
         Self {
             input,
             graph: Self::build_graph(input, paragraph_layout),
             paragraph_layout,
+            metrics,
             table_rows: None,
             scroll_y,
             y: 0.0,
@@ -162,6 +132,14 @@ mod skip_tests;
 mod spacing_tests;
 
 #[cfg(test)]
+#[path = "builder_metrics_tests.rs"]
+mod metrics_tests;
+
+#[cfg(test)]
+#[path = "builder_metrics_layout_tests.rs"]
+mod metrics_layout_tests;
+
+#[cfg(test)]
 #[path = "builder_surface_height_tests.rs"]
 mod surface_height_tests;
 
@@ -169,6 +147,8 @@ mod surface_height_tests;
 mod assets;
 #[path = "builder_context.rs"]
 mod context;
+#[path = "builder_entry.rs"]
+mod entry;
 #[path = "builder_footnotes.rs"]
 mod footnotes;
 #[path = "builder_graph.rs"]
@@ -179,6 +159,8 @@ mod lifecycle;
 mod node_push;
 #[path = "builder_node_resolve.rs"]
 mod node_resolve;
+#[path = "builder_planner_layout.rs"]
+mod planner_layout;
 #[path = "builder_skip.rs"]
 mod skip;
 #[path = "builder_soft_merge.rs"]

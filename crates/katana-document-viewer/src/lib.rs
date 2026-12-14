@@ -181,20 +181,19 @@ pub use viewer::{
     ViewerImageSurface, ViewerImageSurfaceError, ViewerImageSurfaceFactory, ViewerInput,
     ViewerInteractionConfig, ViewerLayoutEngine, ViewerLayoutResult, ViewerMediaControlAction,
     ViewerMediaControlKind, ViewerMediaControlSet, ViewerMediaControlSpec, ViewerMode,
-    ViewerModeSwitch, ViewerNode, ViewerNodeKind, ViewerNodePlan, ViewerNodePlanner, ViewerPoint,
-    ViewerRect, ViewerRectFactory, ViewerRenderedAnchor, ViewerScrollCommand, ViewerSearchCommand,
-    ViewerSearchDirection, ViewerSearchEngine, ViewerSearchHighlight, ViewerSearchHighlightKind,
-    ViewerSearchLayoutResolver, ViewerSearchMatch, ViewerSearchMatchId, ViewerSearchState,
-    ViewerSearchTarget, ViewerSearchTextMatch, ViewerSearchTextMatcher, ViewerSession,
-    ViewerSettingsField, ViewerSettingsState, ViewerSettingsUpdate, ViewerSettingsUpdateError,
-    ViewerSettingsValue, ViewerSlideshowControlAction, ViewerStateEngine, ViewerStateSnapshot,
-    ViewerTableAlignment, ViewerTableCellProjection, ViewerTableMeasurementError,
-    ViewerTableProjection, ViewerTableRowMetrics, ViewerTableRowProjection,
-    ViewerTableVerticalAlignment, ViewerTarget, ViewerTaskControlTarget, ViewerTaskState,
-    ViewerTextRange, ViewerTextSpan, ViewerTextStyle, ViewerTocCommandFactory, ViewerTocItem,
-    ViewerTocModel, ViewerTypographyConfig, ViewerVector, ViewerViewport, ViewerVisibleRange,
+    ViewerModeSwitch, ViewerNode, ViewerNodeKind, ViewerNodePlan, ViewerNodePlanMetrics,
+    ViewerNodePlanner, ViewerPoint, ViewerRect, ViewerRectFactory, ViewerRenderedAnchor,
+    ViewerScrollCommand, ViewerSearchCommand, ViewerSearchDirection, ViewerSearchEngine,
+    ViewerSearchHighlight, ViewerSearchHighlightKind, ViewerSearchLayoutResolver,
+    ViewerSearchMatch, ViewerSearchMatchId, ViewerSearchState, ViewerSearchTarget,
+    ViewerSearchTextMatch, ViewerSearchTextMatcher, ViewerSession, ViewerSettingsField,
+    ViewerSettingsState, ViewerSettingsUpdate, ViewerSettingsUpdateError, ViewerSettingsValue,
+    ViewerSlideshowControlAction, ViewerStateEngine, ViewerStateSnapshot, ViewerTableAlignment,
+    ViewerTableProjection, ViewerTableRowProjection, ViewerTableVerticalAlignment, ViewerTarget,
+    ViewerTaskControlTarget, ViewerTaskState, ViewerTextRange, ViewerTextSpan, ViewerTextStyle,
+    ViewerTocCommandFactory, ViewerTocItem, ViewerTocModel, ViewerTypographyConfig, ViewerVector,
+    ViewerViewport, ViewerVisibleRange,
 };
-#[cfg(test)]
-mod dependency_tests;
+pub use viewer::{ViewerTableCellProjection, ViewerTableMeasurementError, ViewerTableRowMetrics};
 #[cfg(test)]
 mod test_support;
