@@ -293,7 +293,7 @@ mod tests {
     }
 
     #[test]
-    fn html_heading_and_accordion_use_measured_rows() {
+    fn html_heading_uses_measured_heading_row() {
         let typography = ViewerTypographyConfig {
             preview_font_size: 14,
         };
@@ -304,26 +304,34 @@ mod tests {
                 alignment: super::super::types::ViewerHtmlAlignment::Left,
             },
         };
-        let accordion = ViewerNodeKind::Html {
-            role: ViewerHtmlRole::Accordion,
-        };
         assert_eq!(
             ViewerNodeMetrics::block_height_with_profile(
                 &heading,
                 "heading",
                 typography,
                 1200,
-                Some(&metrics)
+                Some(&metrics),
             ),
             30.0
         );
+    }
+
+    #[test]
+    fn html_accordion_uses_measured_body_rows() {
+        let typography = ViewerTypographyConfig {
+            preview_font_size: 14,
+        };
+        let metrics = super::ViewerNodePlanMetrics::new(17.0, [30.0; 6]);
+        let accordion = ViewerNodeKind::Html {
+            role: ViewerHtmlRole::Accordion,
+        };
         assert_eq!(
             ViewerNodeMetrics::block_height_with_profile(
                 &accordion,
                 "body",
                 typography,
                 1200,
-                Some(&metrics)
+                Some(&metrics),
             ),
             34.0
         );
