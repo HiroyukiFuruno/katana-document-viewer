@@ -282,11 +282,14 @@ impl<'a> ViewerNodePlanBuilder<'a> {
         }
         match &planned.kind {
             ViewerNodeKind::Html {
-                role: ViewerHtmlRole::Heading { .. },
-            } => {
-                f32::from(self.input.typography.preview_font_size)
-                    * HTML_HEADING_CONTENT_HEIGHT_RATIO
-            }
+                role: ViewerHtmlRole::Heading { level, .. },
+            } => self.metrics.map_or_else(
+                || {
+                    f32::from(self.input.typography.preview_font_size)
+                        * HTML_HEADING_CONTENT_HEIGHT_RATIO
+                },
+                |metrics| metrics.heading_row_height(*level),
+            ),
             ViewerNodeKind::Html {
                 role: ViewerHtmlRole::BadgeRow,
             } => self.html_parent_line_height(),
