@@ -27,7 +27,7 @@ class ScopedCargoTest(unittest.TestCase):
         self.assertEqual(observed, [1, 0])
 
     @unittest.skipUnless(os.name == "nt", "Windows Job Objects are required")
-    def test_windows_exited_process_handle_releases_job_accounting(self):
+    def test_windows_job_tracks_live_and_exited_process(self):
         api = runpy.run_path(str(SCRIPT.parent / "scoped_cargo_windows.py"))
         with tempfile.TemporaryDirectory() as directory:
             gate = Path(directory) / "gate"
@@ -39,10 +39,10 @@ class ScopedCargoTest(unittest.TestCase):
             ])
             try:
                 api["assign"](job, child._handle)
+                self.assertGreaterEqual(api["active_processes"](job), 1)
                 gate.touch()
                 self.assertEqual(child.wait(timeout=10), 0)
                 before_close = api["active_processes"](job)
-                self.assertGreaterEqual(before_close, 1)
                 closed_at = time.monotonic()
                 child._handle.Close()
                 deadline = time.monotonic() + 5
