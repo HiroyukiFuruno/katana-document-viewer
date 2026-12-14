@@ -23,17 +23,4 @@ impl ViewerNodePlanner {
             Some(metrics),
         )
     }
-
-    pub fn create_export_surface_with_metrics(
-        input: &ViewerInput,
-        scroll_y: f32,
-        metrics: ViewerNodePlanMetrics,
-    ) -> ViewerNodePlan {
-        Self::create_with_layout_and_metrics(
-            input,
-            scroll_y,
-            ParagraphLayout::PreserveSourceRows,
-            Some(metrics),
-        )
-    }
 }

@@ -65,10 +65,10 @@ impl ViewerNodeMetrics {
             }
             ViewerNodeKind::Image => MEDIA_BLOCK_HEIGHT,
             ViewerNodeKind::Html { role } => {
-                Self::html_block_height(*role, text, typography, content_width)
+                Self::html_block_height(*role, text, typography, content_width, metrics)
             }
             ViewerNodeKind::Alert { label } => {
-                Self::alert_block_height(label, text, typography, content_width)
+                Self::alert_block_height(label, text, typography, content_width, metrics)
             }
             ViewerNodeKind::Rule => RULE_BLOCK_HEIGHT,
             _ => Self::wrapped_body_height(text, typography, content_width, metrics),
@@ -103,12 +103,21 @@ impl ViewerNodeMetrics {
         text: &str,
         typography: ViewerTypographyConfig,
         content_width: usize,
+        metrics: Option<&ViewerNodePlanMetrics>,
     ) -> f32 {
         match role {
-            ViewerHtmlRole::Heading { level, .. } => Self::heading_height(level, typography),
+            ViewerHtmlRole::Heading { level, .. } => metrics.map_or_else(
+                || Self::heading_height(level, typography),
+                |metrics| metrics.heading_row_height(level),
+            ),
             ViewerHtmlRole::BadgeRow => BADGE_ROW_BLOCK_HEIGHT,
-            ViewerHtmlRole::Accordion => Self::body_line_height(typography) * 2.0,
-            _ => Self::wrapped_body_height(text, typography, content_width, None),
+            ViewerHtmlRole::Accordion => {
+                metrics.map_or_else(
+                    || Self::body_line_height(typography),
+                    |metrics| metrics.body_row_height(),
+                ) * 2.0
+            }
+            _ => Self::wrapped_body_height(text, typography, content_width, metrics),
         }
     }
 
@@ -174,12 +183,17 @@ impl ViewerNodeMetrics {
         text: &str,
         typography: ViewerTypographyConfig,
         content_width: usize,
+        metrics: Option<&ViewerNodePlanMetrics>,
     ) -> f32 {
         let max_chars = Self::body_max_chars(content_width);
         let body = Self::alert_body_text(label, text);
         let body_line_count = Self::alert_body_line_count(body, max_chars);
         let line_count = body_line_count + 1;
-        line_count as f32 * Self::body_line_height(typography) + ALERT_VERTICAL_PADDING
+        let line_height = metrics.map_or_else(
+            || Self::body_line_height(typography),
+            |metrics| metrics.body_row_height(),
+        );
+        line_count as f32 * line_height + ALERT_VERTICAL_PADDING
     }
 
     fn alert_body_line_count(body: &str, max_chars: usize) -> usize {
@@ -247,6 +261,99 @@ mod table;
 mod tests {
     use super::{ViewerHtmlRole, ViewerNodeKind, ViewerNodeMetrics};
     use crate::viewer::settings_update::ViewerTypographyConfig;
+
+    #[test]
+    fn alert_height_uses_measured_body_rows_and_preserves_padding() {
+        let typography = ViewerTypographyConfig {
+            preview_font_size: 14,
+        };
+        let metrics = super::ViewerNodePlanMetrics::new(17.0, [30.0; 6]);
+        let kind = ViewerNodeKind::Alert {
+            label: "NOTE".to_string(),
+        };
+        let measured = ViewerNodeMetrics::block_height_with_profile(
+            &kind,
+            "NOTE: body",
+            typography,
+            1200,
+            Some(&metrics),
+        );
+        let default = ViewerNodeMetrics::block_height_with_profile(
+            &kind,
+            "NOTE: body",
+            typography,
+            1200,
+            None,
+        );
+        assert_eq!(measured, 2.0 * 17.0 + super::ALERT_VERTICAL_PADDING);
+        assert_eq!(
+            default,
+            2.0 * ViewerNodeMetrics::body_line_height(typography) + super::ALERT_VERTICAL_PADDING
+        );
+    }
+
+    #[test]
+    fn html_heading_uses_measured_heading_row() {
+        let typography = ViewerTypographyConfig {
+            preview_font_size: 14,
+        };
+        let metrics = super::ViewerNodePlanMetrics::new(17.0, [30.0; 6]);
+        let heading = ViewerNodeKind::Html {
+            role: ViewerHtmlRole::Heading {
+                level: 2,
+                alignment: super::super::types::ViewerHtmlAlignment::Left,
+            },
+        };
+        assert_eq!(
+            ViewerNodeMetrics::block_height_with_profile(
+                &heading,
+                "heading",
+                typography,
+                1200,
+                Some(&metrics),
+            ),
+            30.0
+        );
+    }
+
+    #[test]
+    fn html_accordion_uses_measured_body_rows() {
+        let typography = ViewerTypographyConfig {
+            preview_font_size: 14,
+        };
+        let metrics = super::ViewerNodePlanMetrics::new(17.0, [30.0; 6]);
+        let accordion = ViewerNodeKind::Html {
+            role: ViewerHtmlRole::Accordion,
+        };
+        assert_eq!(
+            ViewerNodeMetrics::block_height_with_profile(
+                &accordion,
+                "body",
+                typography,
+                1200,
+                Some(&metrics),
+            ),
+            34.0
+        );
+    }
+
+    #[test]
+    fn measured_heading_height_is_used_by_block_height() {
+        let typography = ViewerTypographyConfig {
+            preview_font_size: 14,
+        };
+        let metrics = super::ViewerNodePlanMetrics::new(20.0, [30.0; 6]);
+        assert_eq!(
+            30.0,
+            ViewerNodeMetrics::block_height_with_profile(
+                &ViewerNodeKind::Heading { level: 2 },
+                "short",
+                typography,
+                80,
+                Some(&metrics),
+            ),
+        );
+    }
 
     #[test]
     fn markdown_heading_height_grows_for_long_level_2_title() {

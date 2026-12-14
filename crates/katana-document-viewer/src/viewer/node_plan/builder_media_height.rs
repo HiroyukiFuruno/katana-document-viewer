@@ -3,7 +3,9 @@ use super::planned_node::PlannedNode;
 use super::types::{ViewerHtmlRole, ViewerNodeKind, ViewerNodePlanMetrics};
 use crate::Artifact;
 use crate::forge::BuildGraph;
-use crate::preview_surface::KDV_VIEWER_SURFACE_PADDING_PX;
+use crate::preview_surface::{
+    KDV_INTERACTIVE_PREVIEW_SURFACE_HORIZONTAL_PADDING_PX, KDV_VIEWER_SURFACE_PADDING_PX,
+};
 use crate::viewer::settings_update::ViewerTypographyConfig;
 use katana_markdown_model::KmmNode;
 
@@ -22,6 +24,7 @@ struct MediaHeightContext<'a> {
     planned: &'a PlannedNode,
     typography: ViewerTypographyConfig,
     content_width: u32,
+    viewport_width: u32,
     height_mode: ViewerHeightMode,
     metrics: Option<&'a ViewerNodePlanMetrics>,
 }
@@ -94,6 +97,7 @@ impl ViewerMediaHeight {
             planned,
             typography,
             content_width,
+            viewport_width: viewport_width.round().max(1.0) as u32,
             height_mode: profile.mode,
             metrics: profile.metrics,
         };
@@ -219,8 +223,11 @@ impl ViewerMediaHeight {
     fn content_width(viewport_width: f32, height_mode: ViewerHeightMode) -> u32 {
         let width = viewport_width.round().max(1.0) as u32;
         match height_mode {
-            // interactive の KUC surface は論理 viewport 全幅を media に渡す。
-            ViewerHeightMode::InteractivePreview => width,
+            ViewerHeightMode::InteractivePreview => width
+                .saturating_sub(
+                    u32::from(KDV_INTERACTIVE_PREVIEW_SURFACE_HORIZONTAL_PADDING_PX) * 2,
+                )
+                .max(1),
             ViewerHeightMode::ExportSurface => width
                 .saturating_sub(u32::from(KDV_VIEWER_SURFACE_PADDING_PX) * 2)
                 .max(1),
@@ -229,7 +236,7 @@ impl ViewerMediaHeight {
 
     fn diagram_layout_width(context: MediaHeightContext<'_>) -> u32 {
         match context.height_mode {
-            ViewerHeightMode::InteractivePreview => context.content_width.max(1),
+            ViewerHeightMode::InteractivePreview => context.viewport_width,
             ViewerHeightMode::ExportSurface => context.content_width.max(1),
         }
     }
@@ -249,9 +256,9 @@ mod tests {
     };
 
     #[test]
-    fn interactive_content_width_matches_kuc_media_width() {
+    fn interactive_content_width_preserves_text_padding() {
         assert_eq!(
-            1280,
+            1256,
             ViewerMediaHeight::content_width(1280.0, ViewerHeightMode::InteractivePreview)
         );
     }
@@ -274,6 +281,11 @@ mod tests {
         assert_eq!(
             ViewerNodeMetrics::body_line_height(typography) * 2.0,
             ViewerMediaHeight::accordion_or_default_height(&planned, typography, None)
+        );
+        let metrics = super::ViewerNodePlanMetrics::new(19.0, [30.0; 6]);
+        assert_eq!(
+            38.0,
+            ViewerMediaHeight::accordion_or_default_height(&planned, typography, Some(&metrics))
         );
     }
 
