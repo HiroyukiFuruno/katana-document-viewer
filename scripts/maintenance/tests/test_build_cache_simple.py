@@ -5,6 +5,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 
@@ -15,6 +16,47 @@ spec.loader.exec_module(cache)
 
 
 class BuildCacheTest(unittest.TestCase):
+    def test_over_limit_preserves_concurrent_sidebar_output_directory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "src").mkdir()
+            (root / "src" / "lib.rs").write_text("pub fn fixture() {}\n", encoding="utf-8")
+            (root / "Cargo.toml").write_text('[package]\nname="guard_sidebar_fixture"\nversion="0.1.0"\nedition="2021"\n[workspace]\n', encoding="utf-8")
+            target = root / "target"
+            target.mkdir()
+            (target / "existing").write_bytes(b"occupied")
+            ready = root / "ready"
+            release = root / "release"
+            output = target / "kdv-storybook-window-sidebar-large-smoke.png"
+            writer = subprocess.Popen([
+                sys.executable, "-c",
+                "import pathlib,sys,time; pathlib.Path(sys.argv[1]).touch(); release=pathlib.Path(sys.argv[2]); "
+                "exec('while not release.exists():\\n time.sleep(0.01)'); "
+                "pathlib.Path(sys.argv[3]).write_bytes(b'png')",
+                str(ready), str(release), str(output),
+            ])
+            previous = Path.cwd()
+            try:
+                deadline = time.monotonic() + 5
+                while not ready.exists() and time.monotonic() < deadline:
+                    time.sleep(0.01)
+                self.assertTrue(ready.exists(), "writer did not start")
+                os.chdir(root)
+                env = os.environ.copy()
+                env.pop("CARGO_TARGET_DIR", None)
+                env.pop("CARGO_BUILD_BUILD_DIR", None)
+                env.pop("CARGO_BUILD_TARGET_DIR", None)
+                with patch.dict(os.environ, env, clear=True), patch.object(cache, "MAX_BYTES", 1):
+                    self.assertEqual(cache.run(["cargo", "check", "--offline"]), 1)
+                release.touch()
+                self.assertEqual(writer.wait(timeout=10), 0)
+                self.assertEqual(output.read_bytes(), b"png")
+            finally:
+                os.chdir(previous)
+                if writer.poll() is None:
+                    writer.terminate()
+                    writer.wait(timeout=5)
+
     def test_git_install_with_source_template_fails_before_running_cargo(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
