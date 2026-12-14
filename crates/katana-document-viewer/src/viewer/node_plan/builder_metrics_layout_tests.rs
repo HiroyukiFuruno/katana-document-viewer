@@ -61,6 +61,27 @@ fn measured_metrics_preserve_long_heading_extra_row() {
 }
 
 #[test]
+fn measured_section_spacing_positions_diagrams_around_heading() {
+    let heading = node(
+        KmmNodeKind::Heading(katana_markdown_model::HeadingNode {
+            level: 2,
+            text: "Section".to_string(),
+        }),
+        "## Section",
+        Vec::new(),
+    );
+    let input = input_with_nodes(vec![diagram_node("first"), heading, diagram_node("second")]);
+    let metrics = ViewerNodePlanMetrics::new_with_layout(20.0, [30.0; 6], 21.0, 4.0);
+    let plan = ViewerNodePlanner::create_with_metrics(&input, 0.0, metrics);
+    assert_eq!(plan.nodes.len(), 3);
+    let first = &plan.nodes[0].rect;
+    let heading = &plan.nodes[1].rect;
+    let second = &plan.nodes[2].rect;
+    assert_eq!(heading.y - (first.y + first.height), 26.0);
+    assert_eq!(second.y - (heading.y + heading.height), 2.0);
+}
+
+#[test]
 fn metrics_keep_diagram_visibility_consistent_at_scroll_boundary() {
     let mut input = input_with_nodes(vec![diagram_node("first"), diagram_node("second")]);
     input.viewport.height = 150.0;
