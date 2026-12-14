@@ -449,7 +449,13 @@ fn heading_before_table_preserves_the_planned_vertical_spacing()
     let basic_table = target("Feature | Status | Notes")?;
     let single_heading = target("5.3 Single Row Table")?;
     let single_table = target("| Header |")?;
-    assert_eq!(556.0, single_table.rect.y - basic_table.rect.y);
+    // 独立 KatanA の同条件画像では447 logical px、既存の画素位置許容は2 physical px。
+    let reference_gap = 447.0;
+    let measured_gap = single_table.rect.y - basic_table.rect.y;
+    assert!(
+        (measured_gap - reference_gap).abs() <= 1.0,
+        "table gap {measured_gap} differs from reference {reference_gap}"
+    );
     assert!(
         basic_heading.rect.y + basic_heading.rect.height <= basic_table.rect.y,
         "5.1 heading must not overlap its table"
@@ -2456,4 +2462,63 @@ fn right_edge_scrollbar_pixels(crop: &PreviewCrop) -> usize {
 fn logical_extent(physical_extent: u32, content_scale: u32) -> u32 {
     let scale = u64::from(content_scale.max(1));
     ((u64::from(physical_extent) * 100).div_ceil(scale) as u32).max(1)
+}
+
+#[test]
+fn table_measured_row_height_increases_at_rendered_wrap_boundary()
+-> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
+    let typography = ViewerTypographyConfig {
+        preview_font_size: 14,
+    };
+    let renderer = KucThemeBridge::try_document_host(
+        katana_ui_core::theme::ThemeSnapshot::dark(),
+        typography,
+    )?;
+    let appearance = katana_ui_core::render_model::UiGridCellAppearance {
+        font_size_px: typography.preview_font_size,
+        font_role: "document-body".to_owned(),
+        wrap_text: true,
+        wrap_mode: katana_ui_core::render_model::UiGridWrapMode::Grapheme,
+        ..Default::default()
+    };
+    let boundary = (2..200)
+        .find(|&n| renderer.grid_cell_line_count(&"W".repeat(n), &appearance, 1163) > 1)
+        .ok_or("no wrap boundary found")?;
+    let row_height = |n: usize| -> Result<f32, Box<dyn std::error::Error>> {
+        let path = dir.path().join(format!("boundary-{n}.md"));
+        std::fs::write(
+            &path,
+            format!("| Header |\n| --- |\n| {} |\n", "W".repeat(n)),
+        )?;
+        let fixture = StorybookFixture {
+            label: format!("boundary-{n}"),
+            path,
+        };
+        let scene = PreviewBuilder::default().build_with_typography_and_interaction(
+            &fixture,
+            ViewerViewport {
+                width: 1187.0,
+                height: 600.0,
+            },
+            false,
+            ViewerTypographyConfig {
+                preview_font_size: 14,
+            },
+            score_visual_interaction(),
+        )?;
+        let table = scene
+            .targets
+            .iter()
+            .find(|target| target.source.raw.text.contains("Header"))
+            .ok_or("table target missing")?;
+        Ok(table.rect.height)
+    };
+    let before = row_height(boundary - 1)?;
+    let after = row_height(boundary)?;
+    assert!(
+        after > before,
+        "wrapped cell must increase the planned table height: {before} -> {after}"
+    );
+    Ok(())
 }

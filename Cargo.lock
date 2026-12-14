@@ -2909,9 +2909,9 @@ checksum = "cc7e5d560e16d2b9dcc26c30eebb1f6fe7f5e43ebdfaded7d84019ee43babc44"
 
 [[package]]
 name = "katana-ui-core"
-version = "0.7.12"
+version = "0.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "23aa641244b025ea1747b6a8bfa1a2f4cb7d260440d44bea3f6a5cec45fb57d0"
+checksum = "86cc1a074f0c63136aaf51d58f8a4e529d06c751e7002c9402b08212730e8ff9"
 dependencies = [
  "cosmic-text",
  "image",

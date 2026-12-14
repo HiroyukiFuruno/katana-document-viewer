@@ -90,7 +90,7 @@ impl KucThemeBridge {
             plan: ViewerNodePlanMetrics::new_with_layout(
                 body.line_height_px,
                 heading_row_heights,
-                body.line_height_px,
+                body.line_height_px - KATANA_MARKDOWN_ITEM_SPACING_Y,
                 KATANA_MARKDOWN_ITEM_SPACING_Y,
             ),
             body_baseline: body.baseline_px,
@@ -112,9 +112,12 @@ impl KucThemeBridge {
             },
             1.0,
         );
-        rasterizer
+        let mut metrics = rasterizer
             .measure_text(&request)
-            .map_err(|error| format!("KUC viewer line-height measurement failed: {error:?}"))
+            .map_err(|error| format!("KUC viewer line-height measurement failed: {error:?}"))?;
+        metrics.baseline_px +=
+            (metrics.line_height_px - metrics.ascent_px - metrics.descent_px) / 2.0;
+        Ok(metrics)
     }
 
     pub(crate) fn body_line_height(typography: ViewerTypographyConfig) -> f32 {

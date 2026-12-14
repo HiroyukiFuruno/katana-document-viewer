@@ -4,15 +4,19 @@ use crate::document_viewer::config::KucViewerConfig;
 use crate::document_viewer::error::KucViewerError;
 use crate::document_viewer::node_factory::KucNodeFactory;
 use crate::preview_theme_bridge::KucThemeBridge;
-use katana_document_viewer::{PreviewOutput, ViewerNode, ViewerNodeKind, ViewerTableProjection};
+use katana_document_viewer::{
+    PreviewOutput, ViewerNode, ViewerNodeKind, ViewerTableProjection, ViewerTableRowMetrics,
+};
 use katana_document_viewer::{ViewerNodePlan, ViewerNodePlanner};
 use katana_ui_core::atom::Text;
 use katana_ui_core::layout::{Column, ScrollArea, ScrollAxis};
 use katana_ui_core::render_model::{UiDimension, UiNode, UiNodeKind, UiTree};
 use katana_ui_core::surface::{PaintRequest, SurfaceMetrics};
 use katana_ui_core_storybook::UiTreeRenderArea;
+use std::collections::BTreeMap;
 
 const EMPTY_VIEWER_TEXT: &str = "empty document";
+const TABLE_CELL_PAD_Y: f32 = 4.0;
 
 impl KucViewerAdapter {
     pub fn render(
@@ -20,8 +24,10 @@ impl KucViewerAdapter {
         output: &PreviewOutput,
         config: &KucViewerConfig,
     ) -> Result<KucViewerPlan, KucViewerError> {
-        let node_plan = Self::node_plan(output, config)?;
-        let (viewer_child, added_height) = Self::viewer_child(output, &node_plan, config)?;
+        let table_row_metrics = Self::table_row_metrics(output, config)?;
+        let node_plan = Self::node_plan(output, config, table_row_metrics.as_ref())?;
+        let (viewer_child, added_height) =
+            Self::viewer_child(output, &node_plan, config, table_row_metrics.as_ref())?;
         let content_height = Self::content_height(output, &node_plan, config) + added_height;
         let paint_request =
             Self::paint_request(config, output, &node_plan, content_height, viewer_child);
@@ -35,6 +41,7 @@ impl KucViewerAdapter {
     fn node_plan(
         output: &PreviewOutput,
         config: &KucViewerConfig,
+        table_row_metrics: Option<&BTreeMap<String, ViewerTableRowMetrics>>,
     ) -> Result<ViewerNodePlan, KucViewerError> {
         let metrics = if config.export_surface {
             None
@@ -50,11 +57,18 @@ impl KucViewerAdapter {
                 &output.input,
                 config.export_surface,
                 metrics,
+                table_row_metrics,
             );
         }
         let mut input = output.input.clone();
         input.viewport = config.viewport;
-        Self::node_plan_for_input(output, &input, config.export_surface, metrics)
+        Self::node_plan_for_input(
+            output,
+            &input,
+            config.export_surface,
+            metrics,
+            table_row_metrics,
+        )
     }
 
     fn node_plan_for_input(
@@ -62,6 +76,7 @@ impl KucViewerAdapter {
         input: &katana_document_viewer::ViewerInput,
         export_surface: bool,
         metrics: Option<katana_document_viewer::ViewerNodePlanMetrics>,
+        table_row_metrics: Option<&BTreeMap<String, ViewerTableRowMetrics>>,
     ) -> Result<ViewerNodePlan, KucViewerError> {
         if export_surface {
             return Ok(ViewerNodePlanner::create_export_surface(
@@ -69,15 +84,33 @@ impl KucViewerAdapter {
                 output.scroll_offset,
             ));
         }
-        Ok(ViewerNodePlanner::create_with_metrics(
+        let metrics = metrics.ok_or_else(|| {
+            KucViewerError::ViewerMetrics(
+                "interactive viewer metrics were not provided".to_string(),
+            )
+        })?;
+        let provisional =
+            ViewerNodePlanner::create_with_metrics(input, output.scroll_offset, metrics);
+        let mut rows = table_row_metrics
+            .ok_or_else(|| {
+                KucViewerError::ViewerMetrics(
+                    "interactive table row metrics were not provided".to_string(),
+                )
+            })?
+            .clone();
+        rows.retain(|id, _| {
+            provisional
+                .nodes
+                .iter()
+                .any(|node| node.node_id.0 == *id && matches!(node.kind, ViewerNodeKind::Table))
+        });
+        ViewerNodePlanner::create_with_metrics_and_table_rows(
             input,
             output.scroll_offset,
-            metrics.ok_or_else(|| {
-                KucViewerError::ViewerMetrics(
-                    "interactive viewer metrics were not provided".to_string(),
-                )
-            })?,
-        ))
+            metrics,
+            &rows,
+        )
+        .map_err(|error| KucViewerError::ViewerMetrics(error.to_string()))
     }
 
     fn paint_request(
@@ -136,6 +169,7 @@ impl KucViewerAdapter {
         output: &PreviewOutput,
         node_plan: &ViewerNodePlan,
         config: &KucViewerConfig,
+        table_row_metrics: Option<&BTreeMap<String, ViewerTableRowMetrics>>,
     ) -> Result<(UiNode, f32), KucViewerError> {
         if node_plan.nodes.is_empty() {
             return Ok((Text::new(EMPTY_VIEWER_TEXT).into(), 0.0));
@@ -155,6 +189,7 @@ impl KucViewerAdapter {
             Self::media_content_width(config.viewport.width, config),
         )
         .viewer_node_plan_metrics(measured_metrics)
+        .table_row_metrics(table_row_metrics.cloned().unwrap_or_default())
         .measured_body_line_height(if config.export_surface {
             KucThemeBridge::body_line_height(output.input.typography)
         } else {
@@ -244,6 +279,60 @@ impl KucViewerAdapter {
             cursor_y = node.rect.y + node.rect.height;
         }
         Ok((Self::viewer_content_node(column, config), added_height))
+    }
+
+    fn table_row_metrics(
+        output: &PreviewOutput,
+        config: &KucViewerConfig,
+    ) -> Result<Option<BTreeMap<String, ViewerTableRowMetrics>>, KucViewerError> {
+        if config.export_surface {
+            return Ok(None);
+        }
+        let typography = output.input.typography;
+        let body_height = KucThemeBridge::viewer_node_plan_metrics(typography)
+            .map_err(KucViewerError::ViewerMetrics)?
+            .body_row_height();
+        let host = KucThemeBridge::try_document_host(
+            katana_ui_core::theme::ThemeSnapshot::dark(),
+            typography,
+        )
+        .map_err(KucViewerError::ViewerMetrics)?;
+        let mut input = output.input.clone();
+        input.viewport = config.viewport;
+        let planner_metrics = KucThemeBridge::viewer_node_plan_metrics(typography)
+            .map_err(KucViewerError::ViewerMetrics)?;
+        let provisional =
+            ViewerNodePlanner::create_with_metrics(&input, output.scroll_offset, planner_metrics);
+        let mut measured = BTreeMap::new();
+        for (table_id, projection) in ViewerTableProjection::from_input(&output.input) {
+            let Some(node) = provisional.nodes.iter().find(|node| {
+                node.node_id.0 == table_id && matches!(node.kind, ViewerNodeKind::Table)
+            }) else {
+                continue;
+            };
+            let content_width = node.rect.width.round().max(1.0) as u32;
+            let widths = projection.column_widths(content_width);
+            let mut row_heights = Vec::with_capacity(projection.rows.len());
+            for (row_index, row) in projection.rows.iter().enumerate() {
+                let mut max_cell_height = body_height;
+                for (column_index, cell) in row.cells.iter().enumerate() {
+                    let width = widths.get(column_index).copied().unwrap_or(1).max(1);
+                    let appearance =
+                        KucNodeFactory::table_text_appearance(typography, row_index == 0);
+                    let lines = host.grid_cell_line_count(&cell.text, &appearance, width as usize);
+                    let height = (body_height * lines as f32).ceil() as usize;
+                    max_cell_height = max_cell_height.max(height as f32);
+                }
+                let row_height =
+                    max_cell_height + TABLE_CELL_PAD_Y * (row.cells.len() as f32 + 1.0);
+                row_heights.push(row_height);
+            }
+            let metrics = ViewerTableRowMetrics::try_new(&row_heights).ok_or_else(|| {
+                KucViewerError::ViewerMetrics(format!("invalid measured table rows: {table_id}"))
+            })?;
+            measured.insert(table_id, metrics);
+        }
+        Ok(Some(measured))
     }
 
     fn fullscreen_diagram_child(

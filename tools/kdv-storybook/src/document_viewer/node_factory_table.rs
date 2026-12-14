@@ -1,14 +1,31 @@
 use super::KucNodeFactory;
 use katana_document_viewer::{
     ViewerNode, ViewerTableAlignment, ViewerTableProjection, ViewerTableVerticalAlignment,
+    ViewerTypographyConfig,
 };
 use katana_ui_core::molecule::{
     GenericGrid, GridCellAppearance, GridCellContent, GridCellSpan, GridCoordinate,
     GridHorizontalAlignment, GridTrackSizeProvider, GridVerticalAlignment, GridViewport,
 };
-use katana_ui_core::render_model::{UiDimension, UiEdgeInsets, UiNode, UiNodeKind, UiTextProps};
+use katana_ui_core::render_model::{
+    UiDimension, UiEdgeInsets, UiGridWrapMode, UiNode, UiNodeKind, UiTextProps,
+};
 
 impl KucNodeFactory<'_> {
+    pub(crate) fn table_text_appearance(
+        typography: ViewerTypographyConfig,
+        bold: bool,
+    ) -> GridCellAppearance {
+        GridCellAppearance {
+            font_size_px: typography.preview_font_size,
+            bold,
+            wrap_text: true,
+            wrap_mode: UiGridWrapMode::Grapheme,
+            font_role: "document-body".to_owned(),
+            ..GridCellAppearance::default()
+        }
+    }
+
     pub(super) fn table_node(&self, node: &ViewerNode) -> UiNode {
         let Some(projection) = self.table_projections.get(&node.node_id.0) else {
             return self.text_node(node);
@@ -16,7 +33,11 @@ impl KucNodeFactory<'_> {
         // interactive preview の左右12px余白は planner が所有するため、planner の幅を使う。
         // raw viewport 幅へ戻すと table だけ余白を失い、他の node と geometry がずれる。
         let content_width = node.rect.width.round().max(1.0) as u32;
-        let row_heights = projection.row_heights(content_width, self.typography);
+        let row_heights = self
+            .table_row_metrics
+            .get(&node.node_id.0)
+            .map(|metrics| metrics.rounded_heights().to_vec())
+            .unwrap_or_else(|| projection.row_heights(content_width, self.typography));
         let column_widths = projection.column_widths(content_width);
         let total_height = row_heights.iter().copied().sum::<u32>().max(1);
         let cells = projection
@@ -33,7 +54,6 @@ impl KucNodeFactory<'_> {
                             cell.text.clone(),
                         )
                         .appearance(GridCellAppearance {
-                            font_size_px: self.typography.preview_font_size,
                             fill_color: if row_index == 0 {
                                 self.table_backgrounds[0].clone()
                             } else if row_index % 2 == 0 {
@@ -41,11 +61,9 @@ impl KucNodeFactory<'_> {
                             } else {
                                 None
                             },
-                            bold: row_index == 0,
                             horizontal_alignment: grid_alignment(cell.alignment),
                             vertical_alignment: grid_vertical_alignment(cell.vertical_alignment),
-                            wrap_text: true,
-                            ..GridCellAppearance::default()
+                            ..Self::table_text_appearance(self.typography, row_index == 0)
                         })
                     })
             })

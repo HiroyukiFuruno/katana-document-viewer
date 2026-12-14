@@ -783,20 +783,23 @@ REQUIRED_ACCEPTANCE_SIDEBAR_SELECTED_ROW_BANDS = (
         10_000,
     ),
 )
+# WHY: 独立 KatanA 参照の表高と位置に合わせ、行数・文字間隔の検査は維持する。
 REQUIRED_ACCEPTANCE_TABLE_SECTION_BANDS = (
     ("5. Tables heading", 0, 40),
     ("5.1 Basic Table heading", 50, 90),
     ("basic table header row", 105, 145),
-    ("basic table bottom row", 315, 350),
-    ("5.2 Table with Alignment heading", 385, 420),
-    ("alignment table first row", 440, 470),
-    ("alignment table bottom row", 545, 575),
-    ("5.3 Single Row Table heading", 610, 645),
+    ("basic table bottom row", 250, 275),
+    ("5.2 Table with Alignment heading", 310, 345),
+    ("alignment table first row", 365, 395),
+    ("alignment table bottom row", 435, 465),
+    ("5.3 Single Row Table heading", 495, 530),
 )
 REQUIRED_ACCEPTANCE_TABLE_SECTION_ROW_COUNTS = (
-    ("basic table rows", 100, 370, 5, 5),
-    ("alignment table rows", 430, 590, 3, 3),
+    ("basic table rows", 100, 290, 5, 5),
+    ("alignment table rows", 365, 465, 3, 3),
 )
+# WHY: 基本表の参照外周は 722×185、横6本・縦4本の1px罫線は 5048px。
+# 旧基準と同じ±150pxを許容し、倍率2の端数で欠けた参照画素は補完して扱う。
 REQUIRED_ACCEPTANCE_TABLE_GRID_COMPONENTS = (
     (
         ROOT / "target/acceptance/text-regression-crops/table-section.png",
@@ -807,22 +810,22 @@ REQUIRED_ACCEPTANCE_TABLE_GRID_COMPONENTS = (
         102,
         722,
         726,
-        250,
-        275,
-        5_300,
-        5_600,
+        182,
+        188,
+        4_898,
+        5_198,
     ),
     (
         ROOT / "target/acceptance/text-regression-crops/table-section.png",
         "alignment table grid",
         0,
         4,
-        428,
-        434,
+        359,
+        365,
         722,
         726,
-        150,
-        165,
+        108,
+        114,
         3_300,
         3_700,
     ),
@@ -831,12 +834,12 @@ REQUIRED_ACCEPTANCE_TABLE_GRID_COMPONENTS = (
         "single-row table grid",
         0,
         4,
-        654,
-        660,
+        546,
+        552,
         722,
         726,
-        100,
-        110,
+        55,
+        61,
         2_200,
         2_500,
     ),
@@ -2473,33 +2476,33 @@ katana-render-runtime = { path = "/tmp/katana-render-runtime" }
             "target/acceptance/text-regression-crops/table-section.png:basic table grid": (
                 2,
                 725,
-                100,
-                359,
-                5_360,
+                101,
+                285,
+                5_060,
             ),
             "target/acceptance/text-regression-crops/table-section.png:alignment table grid": (
                 2,
                 725,
-                430,
-                585,
-                3_504,
+                362,
+                472,
+                3_324,
             ),
             "target/acceptance/text-regression-crops/table-section.png:single-row table grid": (
                 2,
                 725,
-                656,
-                759,
-                2_374,
+                549,
+                606,
+                2_282,
             ),
         },
         table_grid_thresholds,
     )
     if table_grid_errors:
         failures.append("acceptance table grid scanner must accept expected grid geometry")
-    displaced = CropBand(2, 725, 652, 755, 2374)
-    if locate_table_grid_component([displaced], 654, 660, 100, 110) is not displaced:
+    displaced = CropBand(2, 725, 544, 601, 2282)
+    if locate_table_grid_component([displaced], 546, 552, 55, 61) is not displaced:
         failures.append("acceptance table grid scanner must report displaced grid position")
-    if locate_table_grid_component([displaced, displaced], 654, 660, 100, 110) is not None:
+    if locate_table_grid_component([displaced, displaced], 546, 552, 55, 61) is not None:
         failures.append("acceptance table grid scanner must reject ambiguous displaced grids")
     table_grid_errors = acceptance_artifact_table_grid_errors_from_values(
         {
@@ -2513,16 +2516,16 @@ katana-render-runtime = { path = "/tmp/katana-render-runtime" }
             "target/acceptance/text-regression-crops/table-section.png:alignment table grid": (
                 2,
                 725,
-                430,
-                585,
-                3_504,
+                362,
+                472,
+                3_324,
             ),
             "target/acceptance/text-regression-crops/table-section.png:single-row table grid": (
                 2,
                 725,
-                656,
-                759,
-                2_374,
+                549,
+                606,
+                2_282,
             ),
         },
         table_grid_thresholds,
@@ -2535,28 +2538,44 @@ katana-render-runtime = { path = "/tmp/katana-render-runtime" }
                 2,
                 725,
                 130,
-                359,
-                5_360,
+                314,
+                5_060,
             ),
             "target/acceptance/text-regression-crops/table-section.png:alignment table grid": (
                 2,
                 725,
-                430,
-                585,
-                3_504,
+                362,
+                472,
+                3_324,
             ),
             "target/acceptance/text-regression-crops/table-section.png:single-row table grid": (
                 2,
                 725,
-                656,
-                759,
-                2_374,
+                549,
+                606,
+                2_282,
             ),
         },
         table_grid_thresholds,
     )
     if not any("wrong table grid y position" in error for error in table_grid_errors):
         failures.append("acceptance table grid scanner must reject shifted grid")
+    table_grid_errors = acceptance_artifact_table_grid_errors_from_values(
+        {
+            "target/acceptance/text-regression-crops/table-section.png:basic table grid": (
+                2, 725, 101, 285, 4_600,
+            ),
+            "target/acceptance/text-regression-crops/table-section.png:alignment table grid": (
+                2, 725, 362, 472, 3_324,
+            ),
+            "target/acceptance/text-regression-crops/table-section.png:single-row table grid": (
+                2, 725, 549, 606, 2_282,
+            ),
+        },
+        table_grid_thresholds,
+    )
+    if not any("wrong table grid area" in error for error in table_grid_errors):
+        failures.append("acceptance table grid scanner must reject missing border area")
     reference_content_errors = acceptance_artifact_reference_content_errors_from_values(
         {
             "target/acceptance/text-regression-crops/reference-comparison/sample-top-reference.png": (
@@ -2730,16 +2749,16 @@ katana-render-runtime = { path = "/tmp/katana-render-runtime" }
         [
             CropBand(10, 158, 10, 28, 687),
             CropBand(9, 145, 63, 77, 589),
-            CropBand(25, 540, 120, 128, 350),
-            CropBand(25, 558, 170, 183, 457),
-            CropBand(25, 598, 222, 235, 563),
-            CropBand(25, 576, 274, 287, 521),
-            CropBand(25, 564, 326, 337, 418),
-            CropBand(3, 228, 393, 409, 981),
-            CropBand(19, 530, 450, 461, 284),
-            CropBand(18, 522, 503, 510, 210),
-            CropBand(19, 538, 554, 565, 386),
-            CropBand(3, 192, 619, 635, 831),
+            CropBand(25, 540, 108, 118, 350),
+            CropBand(25, 558, 144, 158, 457),
+            CropBand(25, 598, 181, 195, 563),
+            CropBand(25, 576, 218, 232, 521),
+            CropBand(25, 564, 255, 267, 418),
+            CropBand(3, 228, 319, 337, 981),
+            CropBand(19, 530, 369, 382, 284),
+            CropBand(18, 522, 407, 416, 210),
+            CropBand(19, 538, 443, 456, 386),
+            CropBand(3, 192, 506, 524, 831),
         ],
         "target/acceptance/text-regression-crops/table-section.png",
     )
@@ -2749,16 +2768,16 @@ katana-render-runtime = { path = "/tmp/katana-render-runtime" }
         [
             CropBand(10, 158, 10, 28, 687),
             CropBand(9, 145, 63, 77, 589),
-            CropBand(25, 540, 120, 128, 350),
-            CropBand(25, 558, 170, 183, 457),
-            CropBand(25, 598, 222, 235, 563),
-            CropBand(25, 576, 274, 287, 521),
-            CropBand(9, 234, 360, 376, 981),
-            CropBand(25, 564, 326, 337, 418),
-            CropBand(19, 530, 450, 461, 284),
-            CropBand(18, 522, 503, 510, 210),
-            CropBand(19, 538, 554, 565, 386),
-            CropBand(3, 192, 619, 635, 831),
+            CropBand(25, 540, 108, 118, 350),
+            CropBand(25, 558, 144, 158, 457),
+            CropBand(25, 598, 181, 195, 563),
+            CropBand(25, 576, 218, 232, 521),
+            CropBand(9, 234, 260, 276, 981),
+            CropBand(25, 564, 255, 267, 418),
+            CropBand(19, 530, 369, 382, 284),
+            CropBand(18, 522, 407, 416, 210),
+            CropBand(19, 538, 443, 456, 386),
+            CropBand(3, 192, 506, 524, 831),
         ],
         "target/acceptance/text-regression-crops/table-section.png",
     )
@@ -2768,17 +2787,17 @@ katana-render-runtime = { path = "/tmp/katana-render-runtime" }
         [
             CropBand(10, 158, 10, 28, 687),
             CropBand(9, 145, 63, 77, 589),
-            CropBand(25, 540, 120, 128, 350),
-            CropBand(25, 558, 170, 183, 457),
-            CropBand(25, 598, 222, 235, 563),
-            CropBand(25, 576, 274, 287, 521),
-            CropBand(25, 564, 326, 337, 418),
-            CropBand(25, 300, 348, 359, 220),
-            CropBand(3, 228, 393, 409, 981),
-            CropBand(19, 530, 450, 461, 284),
-            CropBand(18, 522, 503, 510, 210),
-            CropBand(19, 538, 554, 565, 386),
-            CropBand(3, 192, 619, 635, 831),
+            CropBand(25, 540, 108, 118, 350),
+            CropBand(25, 558, 144, 158, 457),
+            CropBand(25, 598, 181, 195, 563),
+            CropBand(25, 576, 218, 232, 521),
+            CropBand(25, 564, 255, 267, 418),
+            CropBand(25, 300, 276, 286, 220),
+            CropBand(3, 228, 319, 337, 981),
+            CropBand(19, 530, 369, 382, 284),
+            CropBand(18, 522, 407, 416, 210),
+            CropBand(19, 538, 443, 456, 386),
+            CropBand(3, 192, 506, 524, 831),
         ],
         "target/acceptance/text-regression-crops/table-section.png",
     )

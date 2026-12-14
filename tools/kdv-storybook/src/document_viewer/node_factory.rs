@@ -4,8 +4,8 @@ use crate::document_viewer::node_labels::{CODE_FONT_ROLE, KucNodeLabels};
 use crate::preview_theme_bridge::KucThemeBridge;
 use katana_document_viewer::{
     Artifact, DiagramViewportState, ViewerHtmlRole, ViewerInteractionConfig, ViewerNode,
-    ViewerNodeKind, ViewerNodePlanMetrics, ViewerTableProjection, ViewerTaskState,
-    ViewerTypographyConfig,
+    ViewerNodeKind, ViewerNodePlanMetrics, ViewerTableProjection, ViewerTableRowMetrics,
+    ViewerTaskState, ViewerTypographyConfig,
 };
 use katana_ui_core::atom::{Divider, Text};
 use katana_ui_core::layout::{Alignment, Row, Stack};
@@ -40,6 +40,7 @@ pub(crate) struct KucNodeFactory<'a> {
     fullscreen_viewport_width: Option<u32>,
     fullscreen_viewport_height: Option<u32>,
     table_projections: BTreeMap<String, ViewerTableProjection>,
+    table_row_metrics: BTreeMap<String, ViewerTableRowMetrics>,
 }
 
 impl<'a> KucNodeFactory<'a> {
@@ -71,6 +72,7 @@ impl<'a> KucNodeFactory<'a> {
             fullscreen_viewport_width: None,
             fullscreen_viewport_height: None,
             table_projections: BTreeMap::new(),
+            table_row_metrics: BTreeMap::new(),
         }
     }
 
@@ -92,6 +94,14 @@ impl<'a> KucNodeFactory<'a> {
         projections: BTreeMap<String, ViewerTableProjection>,
     ) -> Self {
         self.table_projections = projections;
+        self
+    }
+
+    pub(crate) fn table_row_metrics(
+        mut self,
+        metrics: BTreeMap<String, ViewerTableRowMetrics>,
+    ) -> Self {
+        self.table_row_metrics = metrics;
         self
     }
 

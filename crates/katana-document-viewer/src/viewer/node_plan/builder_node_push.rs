@@ -254,6 +254,12 @@ impl<'a> ViewerNodePlanBuilder<'a> {
         next_kind: &ViewerNodeKind,
     ) -> f32 {
         match (previous_kind, next_kind) {
+            (ViewerNodeKind::Table, ViewerNodeKind::Heading { .. }) => {
+                self.canonical_body_row_height() + 6.0
+            }
+            (ViewerNodeKind::Heading { .. }, ViewerNodeKind::Table) => {
+                self.canonical_body_row_height()
+            }
             (ViewerNodeKind::Diagram { .. }, ViewerNodeKind::Heading { level }) => {
                 self.metrics.map_or(PREVIEW_BLOCK_GAP, |metrics| {
                     metrics.diagram_to_heading_gap(*level)
