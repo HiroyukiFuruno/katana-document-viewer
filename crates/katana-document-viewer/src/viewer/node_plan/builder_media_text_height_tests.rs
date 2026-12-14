@@ -1,7 +1,7 @@
 use super::{
     super::super::metrics::ViewerNodeMetrics,
     super::super::planned_node::PlannedNode,
-    super::super::types::{ViewerHtmlRole, ViewerNodeKind, ViewerTextSpan},
+    super::super::types::{ViewerHtmlRole, ViewerNodeKind, ViewerNodePlanMetrics, ViewerTextSpan},
     ViewerMediaHeight,
 };
 use crate::viewer::settings_update::ViewerTypographyConfig;
@@ -56,7 +56,7 @@ fn list_or_table_text_height_is_available_for_list_nodes() {
 
 #[test]
 fn details_body_replaces_html_tokens() {
-    let body = ViewerMediaHeight::details_body(
+    let body = super::details_body::details_body(
         "<details><summary>Title</summary><p>Body</p><br/>After<br>done</details>",
     );
     assert_eq!(Some("Body\nAfter\ndone".to_string()), body);
@@ -77,6 +77,26 @@ fn accordion_height_falls_back_to_two_line_minimum() {
     assert_eq!(
         Some(2.0 * ViewerNodeMetrics::body_line_height(typography)),
         ViewerMediaHeight::accordion_height(&planned, typography)
+    );
+}
+
+#[test]
+fn accordion_height_uses_measured_body_row_height_for_outer_node() {
+    let planned = planned_node(
+        ViewerNodeKind::Html {
+            role: ViewerHtmlRole::Accordion,
+        },
+        "<details><summary>Title</summary></details>",
+        16,
+    );
+    let typography = ViewerTypographyConfig {
+        preview_font_size: 14,
+    };
+    let metrics = ViewerNodePlanMetrics::new(20.281, [31.5, 28.75, 27.031, 26.0, 24.0, 22.0]);
+
+    assert_eq!(
+        Some(40.562),
+        ViewerMediaHeight::accordion_height_with_metrics(&planned, typography, Some(&metrics))
     );
 }
 

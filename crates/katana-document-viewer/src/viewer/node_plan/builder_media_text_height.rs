@@ -1,6 +1,9 @@
+#[path = "builder_media_details_body.rs"]
+mod details_body;
+
 use super::super::metrics::ViewerNodeMetrics;
 use super::super::planned_node::PlannedNode;
-use super::super::types::{ViewerHtmlRole, ViewerNodeKind, ViewerTextSpan};
+use super::super::types::{ViewerHtmlRole, ViewerNodeKind, ViewerNodePlanMetrics, ViewerTextSpan};
 use super::ViewerMediaHeight;
 use super::span_line_counter::SpanLineCounter;
 use crate::html_sanitizer::HtmlFragmentNormalizer;
@@ -11,51 +14,90 @@ use crate::viewer::settings_update::ViewerTypographyConfig;
 mod tests;
 
 impl ViewerMediaHeight {
+    #[cfg(test)]
     pub(super) fn text_height(
         planned: &PlannedNode,
         typography: ViewerTypographyConfig,
         content_width: u32,
     ) -> Option<f32> {
+        Self::text_height_with_metrics(planned, typography, content_width, None)
+    }
+
+    pub(super) fn text_height_with_metrics(
+        planned: &PlannedNode,
+        typography: ViewerTypographyConfig,
+        content_width: u32,
+        metrics: Option<&ViewerNodePlanMetrics>,
+    ) -> Option<f32> {
         if Self::uses_no_wrap_html_text_height(planned) {
-            return Some(ViewerNodeMetrics::body_line_height(typography));
+            return Some(Self::body_line_height(typography, metrics));
         }
         if Self::uses_span_text_height(&planned.kind) {
             return Some(Self::span_or_block_text_height(
                 planned,
                 typography,
                 content_width,
+                metrics,
             ));
         }
-        Self::list_or_table_text_height(planned, typography, content_width)
+        Self::list_or_table_text_height(planned, typography, content_width, metrics)
     }
 
+    #[cfg(test)]
     pub(super) fn accordion_height(
         planned: &PlannedNode,
         typography: ViewerTypographyConfig,
     ) -> Option<f32> {
-        let body = Self::details_body(&planned.source.raw.text)?;
+        Self::accordion_height_with_metrics(planned, typography, None)
+    }
+
+    pub(super) fn accordion_height_with_metrics(
+        planned: &PlannedNode,
+        typography: ViewerTypographyConfig,
+        metrics: Option<&ViewerNodePlanMetrics>,
+    ) -> Option<f32> {
+        let body = details_body::details_body(&planned.source.raw.text)?;
         let body_lines = body.lines().filter(|line| !line.trim().is_empty()).count();
         let line_count = body_lines.saturating_add(1).max(2);
-        Some(line_count as f32 * ViewerNodeMetrics::body_line_height(typography))
+        let row_height = metrics.map_or_else(
+            || ViewerNodeMetrics::body_line_height(typography),
+            |metrics| metrics.body_row_height(),
+        );
+        Some(line_count as f32 * row_height)
     }
 
     fn span_or_block_text_height(
         planned: &PlannedNode,
         typography: ViewerTypographyConfig,
         content_width: u32,
+        metrics: Option<&ViewerNodePlanMetrics>,
     ) -> f32 {
-        Self::span_text_height(planned, typography, content_width).unwrap_or_else(|| {
-            Self::block_text_height(&planned.kind, &planned.text, typography, content_width)
-        })
+        Self::span_text_height_with_metrics(planned, typography, content_width, metrics)
+            .unwrap_or_else(|| {
+                Self::block_text_height(
+                    &planned.kind,
+                    &planned.text,
+                    typography,
+                    content_width,
+                    metrics,
+                )
+            })
     }
 
     fn list_or_table_text_height(
         planned: &PlannedNode,
         typography: ViewerTypographyConfig,
         content_width: u32,
+        metrics: Option<&ViewerNodePlanMetrics>,
     ) -> Option<f32> {
         matches!(planned.kind, ViewerNodeKind::List).then(|| {
-            Self::block_text_height(&planned.kind, &planned.text, typography, content_width)
+            Self::block_text_height(
+                &planned.kind,
+                &planned.text,
+                typography,
+                content_width,
+                metrics,
+            )
         })
     }
 
@@ -64,8 +106,15 @@ impl ViewerMediaHeight {
         text: &str,
         typography: ViewerTypographyConfig,
         content_width: u32,
+        metrics: Option<&ViewerNodePlanMetrics>,
     ) -> f32 {
-        ViewerNodeMetrics::block_height_with_width(kind, text, typography, content_width as usize)
+        ViewerNodeMetrics::block_height_with_profile(
+            kind,
+            text,
+            typography,
+            content_width as usize,
+            metrics,
+        )
     }
 
     fn uses_span_text_height(kind: &ViewerNodeKind) -> bool {
@@ -92,10 +141,20 @@ impl ViewerMediaHeight {
             )
     }
 
+    #[cfg(test)]
     fn span_text_height(
         planned: &PlannedNode,
         typography: ViewerTypographyConfig,
         content_width: u32,
+    ) -> Option<f32> {
+        Self::span_text_height_with_metrics(planned, typography, content_width, None)
+    }
+
+    fn span_text_height_with_metrics(
+        planned: &PlannedNode,
+        typography: ViewerTypographyConfig,
+        content_width: u32,
+        metrics: Option<&ViewerNodePlanMetrics>,
     ) -> Option<f32> {
         if matches!(planned.kind, ViewerNodeKind::Alert { .. }) {
             return Some(Self::block_text_height(
@@ -103,6 +162,7 @@ impl ViewerMediaHeight {
                 &planned.text,
                 typography,
                 content_width,
+                metrics,
             ));
         }
         let fallback_spans;
@@ -116,21 +176,16 @@ impl ViewerMediaHeight {
             &planned.spans
         };
         let line_count = SpanLineCounter::count(spans, content_width, typography);
-        Some(line_count as f32 * ViewerNodeMetrics::body_line_height(typography))
+        Some(line_count as f32 * Self::body_line_height(typography, metrics))
     }
 
-    fn details_body(raw: &str) -> Option<String> {
-        let lower = raw.to_ascii_lowercase();
-        let summary_end = lower.find("</summary>")? + "</summary>".len();
-        let details_end = lower.rfind("</details>")?;
-        let body = raw[summary_end..details_end]
-            .replace("<div>", "")
-            .replace("</div>", "")
-            .replace("<p>", "")
-            .replace("</p>", "")
-            .replace("<br>", "\n")
-            .replace("<br/>", "\n")
-            .replace("<br />", "\n");
-        Some(body.trim().to_string())
+    fn body_line_height(
+        typography: ViewerTypographyConfig,
+        metrics: Option<&ViewerNodePlanMetrics>,
+    ) -> f32 {
+        metrics.map_or_else(
+            || ViewerNodeMetrics::body_line_height(typography),
+            |metrics| metrics.body_row_height(),
+        )
     }
 }
