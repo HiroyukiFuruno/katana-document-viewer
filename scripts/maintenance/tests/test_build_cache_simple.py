@@ -43,6 +43,7 @@ class BuildCacheTest(unittest.TestCase):
                 self.assertTrue(ready.exists(), "writer did not start")
                 os.chdir(root)
                 env = os.environ.copy()
+                env["CARGO_HOME"] = str(root / "cargo-home")
                 env.pop("CARGO_TARGET_DIR", None)
                 env.pop("CARGO_BUILD_BUILD_DIR", None)
                 env.pop("CARGO_BUILD_TARGET_DIR", None)
