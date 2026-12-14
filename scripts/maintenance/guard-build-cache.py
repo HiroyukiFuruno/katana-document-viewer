@@ -113,7 +113,7 @@ def output_directories(command: list[str]) -> list[Path]:
         for name in ("CARGO_HOME", "RUSTUP_HOME"):
             if name in environment and not Path(environment[name]).is_absolute():
                 environment[name] = str((Path.cwd() / environment[name]).resolve())
-        for name in ("CARGO_TARGET_DIR", "CARGO_BUILD_BUILD_DIR"):
+        for name in ("CARGO_TARGET_DIR", "CARGO_BUILD_TARGET_DIR", "CARGO_BUILD_BUILD_DIR"):
             if name in environment and not Path(environment[name]).is_absolute():
                 value = environment[name]
                 if name != "CARGO_BUILD_BUILD_DIR" or not value.startswith(("{workspace-root}", "{cargo-cache-home}")):

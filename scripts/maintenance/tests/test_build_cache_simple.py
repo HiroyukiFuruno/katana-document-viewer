@@ -16,6 +16,29 @@ spec.loader.exec_module(cache)
 
 
 class BuildCacheTest(unittest.TestCase):
+    def test_install_relative_build_target_env_is_measured_from_invocation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source, outside = root / "crate", root / "outside"
+            (source / "src").mkdir(parents=True)
+            outside.mkdir()
+            (source / "Cargo.toml").write_text('[package]\nname="guard_env_fixture"\nversion="0.1.0"\nedition="2021"\n[workspace]\n', encoding="utf-8")
+            (source / "src/main.rs").write_text("fn main() {}\n", encoding="utf-8")
+            target = outside / "relative-target"
+            target.mkdir()
+            marker = target / "active"
+            marker.write_bytes(b"occupied")
+            guard = root / "guard.py"
+            guard.write_text(SCRIPT.read_text(encoding="utf-8").replace("MAX_BYTES = 40 * 1024**3", "MAX_BYTES = 1"), encoding="utf-8")
+            env = dict(os.environ, CARGO_HOME=str(root / "cargo-home"), CARGO_BUILD_TARGET_DIR="relative-target")
+            env.pop("CARGO_TARGET_DIR", None)
+            env.pop("CARGO_BUILD_BUILD_DIR", None)
+            result = subprocess.run([sys.executable, str(guard), "--", "cargo", "install", "--offline", "--path", str(source), "--root", str(root / "installed")], cwd=outside, env=env, capture_output=True, text=True, timeout=30)
+            self.assertNotEqual(result.returncode, 0, result.stderr)
+            self.assertIn("exceeds 40 GiB", result.stderr)
+            self.assertEqual(marker.read_bytes(), b"occupied")
+            self.assertFalse((root / "installed").exists())
+
     def test_over_limit_preserves_concurrent_sidebar_output_directory(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
