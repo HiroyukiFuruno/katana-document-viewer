@@ -1225,10 +1225,23 @@ fn storybook_score_gate_keeps_diagram_scale_and_scroll_flake_contract_sources()
     );
 
     let cargo_toml = std::fs::read_to_string(root.join("Cargo.toml"))?;
-    assert_contains_all(
-        "KUC Cargo dependency is pinned through Cargo.toml",
-        &cargo_toml,
-        &["katana-ui-core = { version = \"=0.8.2\", features = [\"raster-host\"] }"],
+    let manifest: toml::Value = toml::from_str(&cargo_toml)?;
+    let kuc = &manifest["workspace"]["dependencies"]["katana-ui-core"];
+    assert!(
+        kuc["version"]
+            .as_str()
+            .is_some_and(|version| version.starts_with('=')),
+        "KUC Cargo dependency must use an exact version"
+    );
+    assert!(
+        kuc["features"].as_array().is_some_and(|features| features
+            .iter()
+            .any(|feature| feature.as_str() == Some("raster-host"))),
+        "KUC Cargo dependency must enable raster-host"
+    );
+    assert!(
+        kuc.get("path").is_none() && kuc.get("git").is_none() && kuc.get("registry").is_none(),
+        "KUC must come from the default registry"
     );
     assert!(
         !cargo_toml.contains("katana-ui-core-storybook"),
