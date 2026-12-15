@@ -20,7 +20,7 @@
 
 個別の build / check / test は `python3 scripts/maintenance/scoped-cargo.py --receipt tmp/scoped-receipt.json -- check --locked` のように実行できます。専用出力は検査後に削除されるため、実行ファイルなど保持する成果物の生成には使いません。異常終了時に残った専用出力も、次回の実行時に使用中でないことを確認してから回収します。
 
-macOS / Linux で sccache がある場合、この単発検証はレジストリ由来のライブラリだけを OS・CPU 別の `~/.cache/katana/sccache-<OS>-<CPU>` に共有します。上限は 8 GiB で、自作コードや path / Git 依存は共有しません。`WORKSPACE_RUST_CACHE=0` で無効にできます。sccache がない場合は通常どおりビルドします。明示された wrapper・出力先・sccache 設定、CI、release ビルドは自動設定の対象外です。公開・性能・coverage の手順は従来どおり実行してください。
+macOS / Linux で sccache がある場合、この単発検証はレジストリ由来のライブラリだけを OS・CPU 別の `~/.cache/katana/sccache-<OS>-<CPU>` に共有します。上限は macOS arm64 が 4 GiB、その他は 8 GiB で、自作コードや path / Git 依存は共有しません。`WORKSPACE_RUST_CACHE=0` で無効にできます。sccache がない場合は通常どおりビルドします。明示された wrapper・出力先・sccache 設定、CI、release ビルドは自動設定の対象外です。公開・性能・coverage の手順は従来どおり実行してください。
 
 Cargo 本体の終了後も子プロセスが残る間は容量を監視し、上限を超えた場合はプロセス群を終了させます。終了を確認できない出力は削除しません。
 
