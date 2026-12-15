@@ -4,6 +4,7 @@
 
 ## ユーザーフィードバック
 
+- [/] 比較用コンテナは、必要な倍率・幅・テーマの参照取得と比較を終えてから回収する。途中で削除して参照ツールを再ビルドした失敗を繰り返さない。
 - [/] 前面化防止 guard の最終回帰は2/2成功。正式公開依存を使う現行バイナリで Linux Xvfb の13操作を再実行し全て成功した。画面と clipboard はユーザーのデスクトップから分離。証跡 `tmp/v0515-release/background-native/foreground-guard-reused-binary.log`、`background-native/registry-final/all-smokes.log`。
 - [/] ユーザーの作業画面を奪う Storybook の macOS 実窓テストを止める。KatanA の `scripts/screenshot` は egui_kittest で画面を開かず描画することを確認。KDV の headless 描画を活用し、実窓の検証は独立した Linux Xvfb / CI に移す。ローカル macOS の screenshot smoke を窓作成前に拒否する guard の回帰1/1成功。実行中だった前面化テストは SIGINT で停止（`tmp/v0515-release/office012-acceptance-frozen.log`、exit 130）。独立 Linux Xvfb と専用 clipboard で実アプリの sidebar・hover・表・コピー・選択・図・スライドの13操作が成功し、元の ENOENT 調査に備え大型 sidebar の初回 file trace も取得した。旧 ENOENT の原因は未確定。証跡 `tmp/v0515-release/macos-foreground-guard-tests.log`、`background-native/all-smokes.log`、`background-native/sidebar-large.trace`。正式受入の再実施は未完。
 - [/] ミスそのものより、原因と事前に検知できる条件を記録し、次回のハーネスで再発を防ぐ。重い検査の前に source・依存版・親環境・既知失敗の最小再現を照合し、負例でも検査が失敗することを確かめる。ビルド時間を理由に品質条件を下げない。今回の親 Cargo 設定の継承は明示的な負例付き回帰テストで検出し、KUC 版は境界検査と受入 DoD の整合をビルド前の公開契約で確認。旧版や固定解決の負例も拒否。証跡 `tmp/v0515-release/guard-env-regression-final.log`、`guard-env-negative-control.log`、`kuc-preflight-negative-test.log`、`kuc-preflight-current.log`。記憶領域への追記は作業領域外編集ガードに拒否され、記憶ファイルは更新できていない。
@@ -286,3 +287,7 @@ KDV-local DoD。関数/行 coverage 100% と既存品質・score・互換性基�
 
 - [ ] KUC の H1 描画は専用の垂直 coverage により参照より太い。[KUC #233](https://github.com/HiroyukiFuruno/katana-ui-core/issues/233) 起票前に一時修正を KDV に組み込み、同一 Linux 環境の独立 KatanA 参照と比較して改善を確認。macOS の画面を開かないスコア試験は3件成功し、本文・図は各99/95。Linux の実ウィンドウ表 smoke も成功。正式版公開後の取り込みと再検証は未完。証跡 `tmp/v0515-release/background-native/kuc-patched-comparison.json`、`kuc-patched-score-macos.log`、`table-kuc-patched.log`。
 - [x] #106 の共有キャッシュは公開済み KatanA 製クレートも除外し、実 Cargo の中断・子プロセス終了後の回収を含む検査が成功。固定 lock・flags、空の出力先を使う2回の検査は16.31秒／8.34秒、2回目の Rust hit 28、終了後の残量はいずれも0。独立 PR #107 はレビュー・必須 CI 成功後にマージし、リリース候補へ統合済み。証跡 `tmp/v0515-release/issue106-build-cache-gate-owned-final.log`、`issue106-measure-owned-final/`。
+
+- [ ] #76 の Linux 参照を同一 OS・Noto CJK・暗色・幅748・1倍表示で再取得。基本表から単列表までの位置は KatanA 434 px、変更前 KDV 442 px。KatanA は文字行高20.28125を20 pxに丸め、KDV は20.272を21 pxに切り上げていたため、単一行セルを同様に丸め、折返しは従来以上の高さを維持する。Linux 実ウィンドウは434 px・3行の画素数も変更前後で一致し、Linux 回帰は旧実装442で失敗・修正後434で成功。Linux 表関連31件、macOS 表・スコア39件も成功。CI・正式受入・公開は未完。証跡 `tmp/v0515-release/background-native/table-reference-linux-scale1/comparison.json`、`table-row-final-result.json`、`table-row-linux-negative.log`、`table-row-linux-positive-final.log`、`table-row-prototype-safe-macos-tests.log`。
+
+- [ ] 端末切断時の SIGHUP が一時 Cargo 検証の子プロセスへ転送されない問題を [#108](https://github.com/HiroyukiFuruno/katana-document-viewer/issues/108) で追跡。実 Cargo で旧実装の失敗を再現し、修正後は SIGHUP / SIGINT と容量管理テスト一式が成功。独立 PR・必須 CI・マージは未完。証跡 `tmp/v0515-release/background-native/sighup-red.log`、`sighup-int-green.log`、`sighup-full-regression.log`。
