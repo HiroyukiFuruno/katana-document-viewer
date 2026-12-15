@@ -417,6 +417,31 @@ fn stable_table_header_fill_starts(rows: impl Iterator<Item = bool>) -> Vec<usiz
     starts
 }
 
+fn linux_reference_table_gap() -> Result<f32, Box<dyn std::error::Error>> {
+    let reference = PreviewCrop::load(
+        "assets/reference/katana/preview_crops/table-positions-linux-scale1.png",
+    )?;
+    let rows = reference.rgba.chunks(reference.width * 4).map(|row| {
+        row.as_chunks::<4>()
+            .0
+            .iter()
+            .filter(|pixel| pixel[..3] == [32, 45, 57])
+            .count()
+            > 100
+    });
+    let starts = stable_table_header_fill_starts(rows);
+    if starts.len() < 3 {
+        return Err(format!("Linux reference table headers missing: {starts:?}").into());
+    }
+    Ok((starts[2] - starts[0]) as f32)
+}
+
+#[test]
+fn linux_table_reference_records_the_expected_gap() -> Result<(), Box<dyn std::error::Error>> {
+    assert_eq!(linux_reference_table_gap()?, 434.0);
+    Ok(())
+}
+
 #[test]
 fn table_header_fill_detection_ignores_single_row_before_border() {
     let rows = [
@@ -449,7 +474,22 @@ fn heading_before_table_preserves_the_planned_vertical_spacing()
     let basic_table = target("Feature | Status | Notes")?;
     let single_heading = target("5.3 Single Row Table")?;
     let single_table = target("| Header |")?;
-    // 独立 KatanA の同条件画像では447 logical px、既存の画素位置許容は2 physical px。
+    // 同じフォント・倍率の独立 KatanA 参照に合わせ、許容幅は変えない。
+    #[cfg(target_os = "linux")]
+    let reference_gap = {
+        assert!(
+            [
+                "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
+                "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+                "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",
+            ]
+            .iter()
+            .any(|path| std::path::Path::new(path).is_file()),
+            "Linux table reference requires Noto Sans CJK"
+        );
+        linux_reference_table_gap()?
+    };
+    #[cfg(not(target_os = "linux"))]
     let reference_gap = 447.0;
     let measured_gap = single_table.rect.y - basic_table.rect.y;
     assert!(
@@ -770,7 +810,12 @@ fn sample_heading_uses_regular_preview_spans() -> Result<(), Box<dyn std::error:
         .ok_or("sample heading text node must be present")?;
     assert_eq!("heading", heading.props().text.role);
     assert!(
-        heading.props().text.spans.iter().all(|span| !span.style.bold),
+        heading
+            .props()
+            .text
+            .spans
+            .iter()
+            .all(|span| !span.style.bold),
         "ordinary Markdown heading must not acquire bold inline spans: {:?}",
         heading.props().text.spans
     );

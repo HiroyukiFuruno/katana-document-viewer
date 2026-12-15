@@ -1,0 +1,32 @@
+{
+  "producer": "KatanA 0.22.50 screenshot runner",
+  "render_runtime": "KRR 0.4.26",
+  "platform": "Linux ARM64, Noto Sans CJK Regular",
+  "theme": "KatanaDark",
+  "logical_window": [
+    1278,
+    2395
+  ],
+  "logical_preview_width": 1187,
+  "pixels_per_point": 1.0,
+  "diagnostic_harness_change": "HARNESS_PIXELS_PER_POINT 2.0 -> 1.0 only",
+  "header_rgb": [
+    32,
+    45,
+    57
+  ],
+  "header_start_rows": [
+    319,
+    572,
+    753,
+    882,
+    1031
+  ],
+  "basic_to_single_row": 434,
+  "image_sha256": "f1f7906912f12dc6f90b50010af1ac10a092b5d65183696b6cd182a381df2b6b",
+  "source_cargo_lock_sha256": "831dbc27c3fb99fa987c86de734fd46eb9dbd7907c360550427a0152f689450a",
+  "producer_request_sha256": "6617f0dd5525a4ca8c090e99ebd6efda42f532e57e23065bdf5ef35e0924750e",
+  "source_patch": "HARNESS_PIXELS_PER_POINT: 2.0 -> 1.0",
+  "fixture_sha256": "489360a81d60af20d67f8ea47e251732a194983431ea1ab261627490cc9009e1",
+  "request_file": "table-positions-linux-scale1.request.json"
+}

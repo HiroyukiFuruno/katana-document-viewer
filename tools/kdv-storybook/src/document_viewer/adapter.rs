@@ -18,6 +18,14 @@ use std::collections::BTreeMap;
 const EMPTY_VIEWER_TEXT: &str = "empty document";
 const TABLE_CELL_PAD_Y: f32 = 4.0;
 
+fn table_cell_height(body_height: f32, lines: usize) -> f32 {
+    if lines <= 1 {
+        body_height.round().max(1.0)
+    } else {
+        (body_height * lines as f32).ceil()
+    }
+}
+
 impl KucViewerAdapter {
     pub fn render(
         &self,
@@ -314,14 +322,14 @@ impl KucViewerAdapter {
             let widths = projection.column_widths(content_width);
             let mut row_heights = Vec::with_capacity(projection.rows.len());
             for (row_index, row) in projection.rows.iter().enumerate() {
-                let mut max_cell_height = body_height;
+                let mut max_cell_height = table_cell_height(body_height, 1);
                 for (column_index, cell) in row.cells.iter().enumerate() {
                     let width = widths.get(column_index).copied().unwrap_or(1).max(1);
                     let appearance =
                         KucNodeFactory::table_text_appearance(typography, row_index == 0);
                     let lines = host.grid_cell_line_count(&cell.text, &appearance, width as usize);
-                    let height = (body_height * lines as f32).ceil() as usize;
-                    max_cell_height = max_cell_height.max(height as f32);
+                    let height = table_cell_height(body_height, lines);
+                    max_cell_height = max_cell_height.max(height);
                 }
                 let row_height =
                     max_cell_height + TABLE_CELL_PAD_Y * (row.cells.len() as f32 + 1.0);
@@ -398,9 +406,17 @@ impl KucViewerAdapter {
 
 #[cfg(test)]
 mod tests {
-    use super::{KucViewerAdapter, KucViewerConfig};
+    use super::{KucViewerAdapter, KucViewerConfig, table_cell_height};
     use katana_document_viewer::ViewerViewport;
     use katana_ui_core::theme::ThemeSnapshot;
+
+    #[test]
+    fn table_cell_height_snaps_single_lines_without_shortening_wrapped_text() {
+        assert_eq!(table_cell_height(20.272, 1), 20.0);
+        assert_eq!(table_cell_height(20.272, 3), 61.0);
+        assert_eq!(table_cell_height(20.272, 100), 2028.0);
+        assert_eq!(table_cell_height(21.0, 1), 21.0);
+    }
 
     #[test]
     fn preview_content_and_media_width_split_matches_katana_preview_contract() {
