@@ -156,6 +156,32 @@ class SidebarDiagnosticsTests(unittest.TestCase):
                 )
             self.assertTrue(record["source_identifier"].startswith(("git:", "unavailable")))
 
+    def test_hash_read_permission_error_is_recorded_without_failing_collection(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            binary = root / "binary"
+            binary.write_bytes(b"binary")
+            args = type(
+                "Args",
+                (),
+                {
+                    "phase": "preflight",
+                    "exit_status": 0,
+                    "source_id": "fixture-source",
+                    "binary": binary,
+                    "cargo_lock": root / "Cargo.lock",
+                    "receipt": None,
+                    "trace": root / "trace",
+                    "trace_enabled": False,
+                    "output_path": [root / "output.png"],
+                },
+            )()
+            with mock.patch.object(diagnostics, "sha256", side_effect=PermissionError("denied")):
+                record = diagnostics.collect(args)
+            self.assertTrue(record["binary"]["exists"])
+            self.assertIsNone(record["binary"]["sha256"])
+            self.assertIn("denied", record["binary"]["sha256_error"])
+
 
 if __name__ == "__main__":
     unittest.main()

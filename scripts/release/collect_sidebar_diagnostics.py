@@ -48,13 +48,20 @@ def file_record(path: Path) -> dict[str, Any]:
             "error": str(error),
             "sha256": None,
         }
+    try:
+        digest = sha256(resolved)
+        read_error = None
+    except OSError as error:
+        digest = None
+        read_error = str(error)
     return {
         "path": str(resolved),
         "exists": True,
         "regular_file": resolved.is_file(),
         "size": stat.st_size,
         "mtime_ns": stat.st_mtime_ns,
-        "sha256": sha256(resolved),
+        "sha256": digest,
+        "sha256_error": read_error,
     }
 
 
