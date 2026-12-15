@@ -280,6 +280,9 @@ def main() -> int:
     elif os.name != "nt":
         raise RuntimeError("safe process-tree cleanup is unavailable on this platform")
     env = os.environ.copy()
+    from runpy import run_path
+    cache_settings = run_path(str(Path(__file__).with_name("registry_cache.py")))["settings"]
+    env.update(cache_settings(Path.cwd().resolve(), args.cargo_args, env))
     env["CARGO_TARGET_DIR"] = str(target)
     env["CARGO_BUILD_BUILD_DIR"] = str(target)
     env.pop("CARGO_BUILD_TARGET_DIR", None)
