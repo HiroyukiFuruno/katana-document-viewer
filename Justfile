@@ -54,9 +54,9 @@ ast-lint:
 kdv-lint: ast-lint
 
 test:
-    {{CARGO}} test --workspace --all-targets --all-features --locked --exclude kdv-storybook
-    {{CARGO}} test -p kdv-storybook --locked -- --test-threads=1 --skip katana_intro_text_keeps_readable_frame_band_heights --skip katana_language_link_underline_reaches_frame_pixels --skip direct_html_margin_left_fixture_reaches_frame_pixels --skip storybook_score_visual_ --skip storybook_sample_ --skip storybook_preview_crop_score_ --skip storybook_score_export_surface_excludes_overlay_controls --skip mouse_click_uses_external_scroll_for_scroll_independent_scene
-    {{CARGO}} test -p kdv-storybook --locked mouse_click_uses_external_scroll_for_scroll_independent_scene -- --test-threads=1
+    {{CARGO}} test -j {{JOBS}} --workspace --all-targets --all-features --locked --exclude kdv-storybook
+    {{CARGO}} test -j {{JOBS}} -p kdv-storybook --locked -- --test-threads=1 --skip katana_intro_text_keeps_readable_frame_band_heights --skip katana_language_link_underline_reaches_frame_pixels --skip direct_html_margin_left_fixture_reaches_frame_pixels --skip storybook_score_visual_ --skip storybook_sample_ --skip storybook_preview_crop_score_ --skip storybook_score_export_surface_excludes_overlay_controls --skip mouse_click_uses_external_scroll_for_scroll_independent_scene
+    {{CARGO}} test -j {{JOBS}} -p kdv-storybook --locked mouse_click_uses_external_scroll_for_scroll_independent_scene -- --test-threads=1
 
 # 部分再開でも既存RUSTFLAGSとジョブ数を継承し、別fingerprintの不要buildを防ぐ。
 workspace-test:
@@ -129,6 +129,7 @@ current-preview-crop-sample-score-check:
 # Run release-line mapping tests without contacting external services.
 release-target-script-test:
     python3 scripts/release/verify-openspec-release-target.py --self-test
+    python3 -m unittest scripts.release.test_collect_sidebar_diagnostics
 
 # Verify the fixed multi-format score rubric and recorded candidate evidence.
 multi-format-scorecard-script-test:
@@ -245,11 +246,46 @@ storybook-window-sidebar-narrow-screenshot-smoke:
 storybook-window-sidebar-large-screenshot-smoke:
     #!/usr/bin/env bash
     set -euo pipefail
+    binary="${KDV_SIDEBAR_BINARY:-${CARGO_TARGET_DIR:-target}/release/kdv-storybook}"
+    trace="${KDV_SIDEBAR_FILE_TRACE:-target/kdv-storybook-window-sidebar-large-smoke.trace}"
+    trace_args=()
+    if [[ -n "${KDV_SIDEBAR_FILE_TRACE:-}" ]]; then
+        trace_args+=(--trace-enabled)
+    fi
+    diagnostic="${KDV_SIDEBAR_DIAGNOSTIC:-target/kdv-storybook-window-sidebar-large-smoke-diagnostic.json}"
+    receipt="{{STORYBOOK_PROVENANCE_RECEIPT}}"
+    output="target/kdv-storybook-window-sidebar-large-smoke.png"
+    output_paths=(
+        "$output"
+        "${output%.png}-file-hover.png"
+        "${output%.png}-file-click.png"
+        "${output%.png}-settings-hover.png"
+        "${output%.png}-settings-click.png"
+    )
+    output_args=()
+    for output_path in "${output_paths[@]}"; do
+        output_args+=(--output-path "$output_path")
+    done
+    collect_sidebar_diagnostics() {
+        python3 scripts/release/collect_sidebar_diagnostics.py \
+            --diagnostic "$diagnostic" \
+            --phase "$1" \
+            --exit-status "$2" \
+            --binary "$binary" \
+            --cargo-lock Cargo.lock \
+            --trace "$trace" \
+            "${trace_args[@]}" \
+            --receipt "$receipt" \
+            "${output_args[@]}"
+    }
+    capture_status=0
+    trap 'capture_status=$?; collect_sidebar_diagnostics exit "$capture_status" || true; exit "$capture_status"' EXIT
+    collect_sidebar_diagnostics preflight 0
     if [[ -n "${KDV_SIDEBAR_FILE_TRACE:-}" ]]; then
         host="$(rustc -vV | sed -n 's/^host: //p' | tr '[:lower:]-' '[:upper:]_')"
         export "CARGO_TARGET_${host}_RUNNER=strace -f -e trace=%file -o $KDV_SIDEBAR_FILE_TRACE"
     fi
-    {{RTK_CMD}}{{CARGO}} run --release --locked -p kdv-storybook -- --window-sidebar-screenshot-smoke --width 2048 --height 1496 --screenshot-output target/kdv-storybook-window-sidebar-large-smoke.png
+    {{RTK_CMD}}{{CARGO}} run --release --locked -p kdv-storybook -- --window-sidebar-screenshot-smoke --width 2048 --height 1496 --screenshot-output "$output"
     test -s target/kdv-storybook-window-sidebar-large-smoke.png
     test -s target/kdv-storybook-window-sidebar-large-smoke-file-hover.png
     test -s target/kdv-storybook-window-sidebar-large-smoke-file-click.png

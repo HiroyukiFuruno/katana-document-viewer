@@ -16,6 +16,21 @@ spec.loader.exec_module(cache)
 
 
 class BuildCacheTest(unittest.TestCase):
+    def test_just_test_honors_requested_cargo_jobs(self):
+        root = Path(__file__).resolve().parents[3]
+        result = subprocess.run(
+            ["just", "--dry-run", "test"],
+            cwd=root,
+            env=dict(os.environ, JOBS="1"),
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        commands = [line for line in (result.stdout + result.stderr).splitlines() if " test -j " in line]
+        self.assertEqual(len(commands), 3)
+        for command in commands:
+            self.assertIn(" test -j 1 ", command)
+
     def setUp(self):
         environment = os.environ.copy()
         for name in ("CARGO_TARGET_DIR", "CARGO_BUILD_TARGET_DIR", "CARGO_BUILD_BUILD_DIR"):

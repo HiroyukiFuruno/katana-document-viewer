@@ -324,6 +324,7 @@ fn storybook_acceptance_artifact_is_reproducible_from_just()
         recipe,
         ACCEPTANCE_ARTIFACT_RECIPE_REQUIRED_SNIPPETS,
     );
+    assert_reference_score_artifact_recipe(&justfile)?;
 
     let script = std::fs::read_to_string(
         root.join("scripts/release/generate-storybook-acceptance-artifact.sh"),
@@ -339,6 +340,21 @@ fn storybook_acceptance_artifact_is_reproducible_from_just()
     );
     assert_hover_screenshot_artifact_contract(&root)?;
 
+    Ok(())
+}
+
+fn assert_reference_score_artifact_recipe(
+    justfile: &str,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let recipe = recipe_body(justfile, "storybook-reference-score-artifact")?;
+    assert_contains_all(
+        "storybook-reference-score-artifact recipe",
+        recipe,
+        &[
+            "KDV_STORYBOOK_PREVIEW_CROP_DUMP_DIR=\"{{REPO_ROOT}}/target/acceptance/preview-crop-reference\"",
+            "storybook_score_visual_uses_katana_",
+        ],
+    );
     Ok(())
 }
 
@@ -470,7 +486,7 @@ fn assert_registry_kuc_artifact_contract(script: &str) {
             "metadata --locked --format-version 1",
             "kuc_core_source_root",
             "registry+",
-            "0.7.8",
+            "resolve_cargo_package_root katana-ui-core registry+ \"$kuc_version\"",
             "KUC_ROOT overrides are forbidden",
         ],
     );
@@ -494,7 +510,7 @@ fn assert_kuc_optional_backend_contract(script: &str) -> Result<(), Box<dyn std:
         "document-surface-boundary-check.sh",
         script,
         &[
-            "resolve_cargo_package_tree katana-ui-core registry+ 0.7.8",
+            "resolve_cargo_package_tree katana-ui-core registry+ \"$kuc_version\"",
             "kuc_tree=",
             "check_kuc_core_semantic_boundary \"katana-ui-core\"",
             "check_embedded_kuc_source_boundary",
@@ -727,11 +743,11 @@ const CI_PLANTUML_RUNTIME_REQUIRED_SNIPPETS: &[&str] = &[
 ];
 
 const JUST_TEST_STORYBOOK_ISOLATION_REQUIRED_SNIPPETS: &[&str] = &[
-    "{{CARGO}} test --workspace --all-targets --all-features --locked --exclude kdv-storybook",
-    "{{CARGO}} test -p kdv-storybook --locked -- --test-threads=1 --skip katana_intro_text_keeps_readable_frame_band_heights",
+    "{{CARGO}} test -j {{JOBS}} --workspace --all-targets --all-features --locked --exclude kdv-storybook",
+    "{{CARGO}} test -j {{JOBS}} -p kdv-storybook --locked -- --test-threads=1 --skip katana_intro_text_keeps_readable_frame_band_heights",
     "--skip storybook_score_visual_",
     "--skip mouse_click_uses_external_scroll_for_scroll_independent_scene",
-    "{{CARGO}} test -p kdv-storybook --locked mouse_click_uses_external_scroll_for_scroll_independent_scene -- --test-threads=1",
+    "{{CARGO}} test -j {{JOBS}} -p kdv-storybook --locked mouse_click_uses_external_scroll_for_scroll_independent_scene -- --test-threads=1",
 ];
 
 const PREFLIGHT_PLANTUML_RUNTIME_REQUIRED_SNIPPETS: &[&str] = &[
@@ -1212,7 +1228,7 @@ fn storybook_score_gate_keeps_diagram_scale_and_scroll_flake_contract_sources()
     assert_contains_all(
         "KUC Cargo dependency is pinned through Cargo.toml",
         &cargo_toml,
-        &["katana-ui-core = { version = \"=0.7.8\", features = [\"raster-host\"] }"],
+        &["katana-ui-core = { version = \"=0.8.2\", features = [\"raster-host\"] }"],
     );
     assert!(
         !cargo_toml.contains("katana-ui-core-storybook"),
@@ -1440,8 +1456,7 @@ const ACCEPTANCE_ARTIFACT_RECIPE_REQUIRED_SNIPPETS: &[&str] = &[
     "storybook-window-drawio-diagram-screenshot-smoke",
     "storybook-window-slideshow-screenshot-smoke",
     "storybook-scroll-performance-artifact",
-    "KDV_STORYBOOK_PREVIEW_CROP_DUMP_DIR=\"{{REPO_ROOT}}/target/acceptance/preview-crop-reference\"",
-    "storybook_score_visual_uses_katana_",
+    "storybook-reference-score-artifact",
     "scripts/release/generate-storybook-acceptance-artifact.sh",
 ];
 
@@ -1499,7 +1514,7 @@ const ACCEPTANCE_ARTIFACT_SCRIPT_REQUIRED_SNIPPETS: &[&str] = &[
     "110x150+1160+145",
     r#"require_min_blue_pixels "$crop_dir/diagram-control-icons.png" 100"#,
     "table-section.png",
-    "740x780+526+80",
+    "740x780+514+80",
     r#""$crop_dir/title-body.png" \"#,
     r#""$crop_dir/language-link.png" \"#,
     r#""$crop_dir/html-margin-center.png" \"#,

@@ -13,6 +13,10 @@ const REFERENCE_REQUIREMENTS: &[ReferenceRequirement] = &[
 const VISUAL_PARITY_REFERENCE_FILES: &[&str] = &[
     "assets/reference/katana/preview_crops/sample-top.png",
     "assets/reference/katana/preview_crops/sample-diagrams-top.png",
+    "assets/reference/katana/preview_crops/sample-diagrams-top-linux.png",
+    "assets/reference/katana/preview_crops/sample-diagrams-tall.png",
+    "assets/reference/katana/preview_crops/sample-diagrams-tall-linux.png",
+    "assets/reference/katana/preview_crops/table-positions-linux-scale1.png",
     "assets/reference/katana/screenshots/direct-kdv-icon-svg.png",
     "assets/reference/katana/screenshots/drawio-basic-flow.png",
     "assets/reference/katana/screenshots/sample.png",
