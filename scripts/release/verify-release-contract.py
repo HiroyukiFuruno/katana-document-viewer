@@ -482,7 +482,7 @@ def justfile_errors(justfile: str) -> list[str]:
         "verify-release-contract.py --target-version \"{{TAG}}\"",
         "{{CARGO}} test -p katana-document-viewer --test browser_session_adapter_contract --locked",
         "release-verify: release-contract-check semver-check check",
-        "{{CARGO}} clean\n    {{RTK_CMD}}just coverage\n    {{VERIFICATION_STATE}} admit --require check --require coverage\n    {{CARGO}} clean --target-dir target/llvm-cov-target",
+        "{{CARGO}} clean --profile dev\n    {{CARGO}} clean --profile release\n    {{RTK_CMD}}just coverage\n    {{VERIFICATION_STATE}} admit --require check --require coverage\n    {{CARGO}} clean --target-dir target/llvm-cov-target",
         'COVERAGE_TARGET_PACKAGES := "-p katana-document-viewer"',
         "coverage-v8-refresh: coverage-admission\n    RUSTUP_TOOLCHAIN={{COVERAGE_TOOLCHAIN}} {{CARGO}} clean --target-dir target/llvm-cov-target",
         "RUSTUP_TOOLCHAIN={{COVERAGE_TOOLCHAIN}} DEBUG=true {{CARGO}} llvm-cov",
@@ -744,6 +744,7 @@ def self_test() -> None:
     justfile = (repository / "Justfile").read_text(encoding="utf-8")
     assert not justfile_errors(justfile), "normal checks must validate the release source contract first"
     assert justfile_errors(justfile.replace("_check: release-contract-source-check fmt-check", "_check: fmt-check"))
+    assert justfile_errors(justfile.replace("{{CARGO}} clean --profile dev", "{{CARGO}} clean"))
     baseline = (repository / "crates/katana-document-viewer/tests/office_wrapped_title_contract.rs").read_text(encoding="utf-8")
     assert not office_baseline_contract_errors(baseline)
     assert office_baseline_contract_errors(baseline.replace("(19.0..=24.0)", "(18.0..=24.0)"))

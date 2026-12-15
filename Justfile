@@ -22,8 +22,11 @@ KAL := env_var_or_default("KAL", KAL_ROOT + "/bin/kal")
 STORYBOOK_TARGET_DIR := env_var_or_default("STORYBOOK_TARGET_DIR", REPO_ROOT + "/target")
 STORYBOOK_FRAMES := env_var_or_default("STORYBOOK_FRAMES", "0")
 STORYBOOK_PROVENANCE_RECEIPT := env_var_or_default("STORYBOOK_PROVENANCE_RECEIPT", REPO_ROOT + "/target/acceptance/source-provenance.json")
-STORYBOOK_PROVENANCE_BINARY := env_var_or_default("STORYBOOK_PROVENANCE_BINARY", REPO_ROOT + "/target/release/kdv-storybook")
-STORYBOOK_PROVENANCE_TEST_BINARY_GLOB := env_var_or_default("STORYBOOK_PROVENANCE_TEST_BINARY_GLOB", REPO_ROOT + "/target/debug/build/kdv-storybook/*/out/kdv_storybook-*")
+STORYBOOK_CAPTURE_BINARY := env_var_or_default("STORYBOOK_CAPTURE_BINARY", REPO_ROOT + "/target/release/kdv-storybook")
+STORYBOOK_CAPTURE_TEST_BINARY_GLOB := env_var_or_default("STORYBOOK_CAPTURE_TEST_BINARY_GLOB", REPO_ROOT + "/target/debug/build/kdv-storybook/*/out/kdv_storybook-*")
+STORYBOOK_PROVENANCE_BINARY_DIR := REPO_ROOT + "/target/acceptance/provenance-binaries"
+STORYBOOK_PROVENANCE_BINARY := STORYBOOK_PROVENANCE_BINARY_DIR + "/kdv-storybook"
+STORYBOOK_PROVENANCE_TEST_BINARY_GLOB := STORYBOOK_PROVENANCE_BINARY_DIR + "/kdv_storybook-*"
 KDV_FMT_PACKAGES := "--package kdv-linter --package katana-document-viewer --package kdv-storybook"
 # Release gates consume the exact crates.io artifact; legacy local KUC recipes remain opt-in.
 KUC_ROOT := env_var_or_default("KUC_ROOT", replace(REPO_ROOT, "/katana-document-viewer", "/katana-ui-core"))
@@ -292,6 +295,7 @@ storybook-release-acceptance-artifacts:
     python3 scripts/release/acceptance_provenance_contract.py begin --receipt "{{STORYBOOK_PROVENANCE_RECEIPT}}" --binary "{{STORYBOOK_PROVENANCE_BINARY}}" --binary-glob "{{STORYBOOK_PROVENANCE_TEST_BINARY_GLOB}}"
     {{RTK_CMD}}just storybook-acceptance-artifact
     {{RTK_CMD}}just storybook-live-acceptance-artifact
+    python3 scripts/release/stage_acceptance_binaries.py --receipt "{{STORYBOOK_PROVENANCE_RECEIPT}}" --binary "{{STORYBOOK_CAPTURE_BINARY}}" --binary-glob "{{STORYBOOK_CAPTURE_TEST_BINARY_GLOB}}" --output-dir "{{STORYBOOK_PROVENANCE_BINARY_DIR}}"
     python3 scripts/release/acceptance_provenance_contract.py finish --receipt "{{STORYBOOK_PROVENANCE_RECEIPT}}" --binary "{{STORYBOOK_PROVENANCE_BINARY}}"
 
 # Run vendor-free Storybook contract tests
@@ -673,7 +677,8 @@ semver-check:
 # `check`と`coverage`は各々V8 link済みworkspaceをbuildするため、release runnerで
 # 両targetを同時にlinkしないよう、実行時点を分離する。
 release-verify: release-contract-check semver-check check
-    {{CARGO}} clean
+    {{CARGO}} clean --profile dev
+    {{CARGO}} clean --profile release
     {{RTK_CMD}}just coverage
     {{VERIFICATION_STATE}} admit --require check --require coverage
     {{CARGO}} clean --target-dir target/llvm-cov-target
@@ -698,6 +703,7 @@ release-governance-check:
     python3 -B scripts/release/test-git-fixture-environment.py
     python3 -m unittest discover -s scripts/release -p test_acceptance_provenance.py
     python3 -m unittest discover -s scripts/release -p test_acceptance_provenance_contract.py
+    python3 -m unittest discover -s scripts/release -p test_stage_acceptance_binaries.py
     python3 scripts/release/verify-issue-governance.py --self-test
     python3 scripts/release/post-release-cleanup.py --self-test
 
