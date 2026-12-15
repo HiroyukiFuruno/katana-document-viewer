@@ -98,8 +98,31 @@ use catalog::FixtureCatalog;
 use preview::PreviewBuilder;
 use window::StorybookWindow;
 
+fn github_hosted_actions(actions: Option<&str>, runner: Option<&str>) -> bool {
+    actions == Some("true") && runner == Some("github-hosted")
+}
+
+fn foreground_smoke_blocked(args: &[String], macos: bool, hosted_ci: bool) -> bool {
+    macos
+        && !hosted_ci
+        && args
+            .iter()
+            .any(|arg| arg.starts_with("--window-") && arg.ends_with("-screenshot-smoke"))
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let args = StorybookArgs::parse(std::env::args().skip(1))?;
+    let raw_args: Vec<String> = std::env::args().skip(1).collect();
+    if foreground_smoke_blocked(
+        &raw_args,
+        cfg!(target_os = "macos"),
+        github_hosted_actions(
+            std::env::var("GITHUB_ACTIONS").ok().as_deref(),
+            std::env::var("RUNNER_ENVIRONMENT").ok().as_deref(),
+        ),
+    ) {
+        return Err("macOS の実画面 smoke は作業中の画面を前面化するため禁止です。Linux の Xvfb または CI で実行してください".into());
+    }
+    let args = StorybookArgs::parse(raw_args.into_iter())?;
     let catalog = FixtureCatalog::load(&args.fixture_root)?;
     let preview = PreviewBuilder::default();
     let clipboard_smoke = args.clipboard_smoke;
@@ -152,4 +175,30 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         storybook.run()?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod foreground_smoke_guard_tests {
+    use super::{foreground_smoke_blocked, github_hosted_actions};
+
+    #[test]
+    fn only_github_hosted_actions_are_exempt() {
+        assert!(github_hosted_actions(Some("true"), Some("github-hosted")));
+        assert!(!github_hosted_actions(Some("true"), Some("self-hosted")));
+        assert!(!github_hosted_actions(Some("true"), None));
+        assert!(!github_hosted_actions(None, Some("github-hosted")));
+    }
+
+    #[test]
+    fn local_macos_screenshot_smokes_are_blocked_before_window_creation() {
+        let smoke = vec!["--window-hover-screenshot-smoke".to_owned()];
+        assert!(foreground_smoke_blocked(&smoke, true, false));
+        assert!(!foreground_smoke_blocked(&smoke, false, false));
+        assert!(!foreground_smoke_blocked(&smoke, true, true));
+        assert!(!foreground_smoke_blocked(
+            &["--frames".to_owned(), "1".to_owned()],
+            true,
+            false
+        ));
+    }
 }
