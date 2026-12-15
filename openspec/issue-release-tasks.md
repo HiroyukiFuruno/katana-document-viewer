@@ -4,8 +4,12 @@
 
 ## ユーザーフィードバック
 
+- [/] 前面化防止 guard の最終回帰は2/2成功。正式公開依存を使う現行バイナリで Linux Xvfb の13操作を再実行し全て成功した。画面と clipboard はユーザーのデスクトップから分離。証跡 `tmp/v0515-release/background-native/foreground-guard-reused-binary.log`、`background-native/registry-final/all-smokes.log`。
+- [/] ユーザーの作業画面を奪う Storybook の macOS 実窓テストを止める。KatanA の `scripts/screenshot` は egui_kittest で画面を開かず描画することを確認。KDV の headless 描画を活用し、実窓の検証は独立した Linux Xvfb / CI に移す。ローカル macOS の screenshot smoke を窓作成前に拒否する guard の回帰1/1成功。実行中だった前面化テストは SIGINT で停止（`tmp/v0515-release/office012-acceptance-frozen.log`、exit 130）。独立 Linux Xvfb と専用 clipboard で実アプリの sidebar・hover・表・コピー・選択・図・スライドの13操作が成功し、元の ENOENT 調査に備え大型 sidebar の初回 file trace も取得した。旧 ENOENT の原因は未確定。証跡 `tmp/v0515-release/macos-foreground-guard-tests.log`、`background-native/all-smokes.log`、`background-native/sidebar-large.trace`。正式受入の再実施は未完。
 - [/] ミスそのものより、原因と事前に検知できる条件を記録し、次回のハーネスで再発を防ぐ。重い検査の前に source・依存版・親環境・既知失敗の最小再現を照合し、負例でも検査が失敗することを確かめる。ビルド時間を理由に品質条件を下げない。今回の親 Cargo 設定の継承は明示的な負例付き回帰テストで検出し、KUC 版は境界検査と受入 DoD の整合をビルド前の公開契約で確認。旧版や固定解決の負例も拒否。証跡 `tmp/v0515-release/guard-env-regression-final.log`、`guard-env-negative-control.log`、`kuc-preflight-negative-test.log`、`kuc-preflight-current.log`。記憶領域への追記は作業領域外編集ガードに拒否され、記憶ファイルは更新できていない。
-  - V8 singleton スクリプトを軽い検査と誤認して別の Rust ビルドを開始し、KatanA 参照ビルドとの重複を避けるため中断した。依存 metadata のみを調べる明示的な `--metadata-only` を追加し、出力に link 未検査と表示。既定の正式検査は実 link テストを維持し、両経路を自己テストで確認した。中断した実 link テストは正式検査で再実行する。
+  - V8 singleton スクリプトを軽い検査と誤認して別の Rust ビルドを開始し、KatanA 参照ビルドとの重複を避けるため中断した。依存 metadata のみを調べる明示的な `--metadata-only` を追加し、出力に link 未検査と表示。既定の正式検査は実 link テストを維持し、両経路を自己テストで確認した。中断した実 link テストは再実行して成功した（`tmp/v0515-release/v8-link-minimal-final.log`）。
+  - 公開後の fresh consumer 検査に KRR の旧版固定が残っていた。期待する KRR と Office の版を `Cargo.lock` の唯一の registry エントリから取得し、版変更への追随と欠落時の失敗を自己テストで検証。証跡 `tmp/v0515-release/registry-consumer-dynamic-lock-selftest.log`。実際の公開 consumer 検証はリリース後に実施する。
+  - 個別スコア検証で `just` の `RUSTFLAGS=-D warnings` を付け忘れ、正式受入時に依存を再コンパイルした。`storybook-reference-score-artifact` を先行検証と正式受入の共通入口とし、同じコマンド・成果物・既定フラグを検査する回帰を追加。証跡 `tmp/v0515-release/score-preflight-harness.log`。
 
 ## 対象と完了条件
 
@@ -35,11 +39,12 @@
   - 2026-12-14: office2pdf 0.11.1 の同一入力・同一フォント条件の開発ビルド実験で、同一プロセス内の初回・2回目・3回目は 9180 / 4944 / 4714 ms、別プロセス3回の各初回は 8281 / 8156 / 8162 ms。プロセス内の再利用は2回目以降を短縮するが、初回そのものの改善ではない。現行 worker は文書単位の隔離・資源制限・中断時の終了回収を持ち、単純な常駐化では維持できない。同一試行の `office.raster` は worker 起動・終了を含め26 msで、別試行の初回frameとの差を raster 起動時間とみなすことはできない（`tmp/v0515-release/office-startup-trial-1.log`）。開発ビルドのため公開版の絶対性能とは比較しない。実験コードと結果は `tmp/v0515-release/issue65-same-process-source/`、`issue65-same-process.log`、`issue65-new-process-metrics.log`、`issue65-same-process-findings.md` に保持。#65 は未完。
   - 2026-12-09: `e530528b` の KRR 0.4.26 / resvg 0.51 graph、macOS、代表 DOCX SHA-256 `ce8ec76f77935e63824331f783bbb73f086333c6b331dda5a6d01c1e5f69d0dc` で既存手順の5試行×3モード・計30 frameを再測定。未キャッシュ初回の中央値 1657.2 ms、範囲 1591.1–2850.5 ms。cache 空の初回中央値 1808.7 ms、再起動 cache hit 初回中央値 191.1 ms。入力・worker・lock の SHA は `tmp/v0515-release/measurement-current-inputs.json`、生データは `measurements-current.jsonl`、実行コードは `measure-frame-current.py`。別時刻・異なる負荷の旧計測との性能差は断定しない。約2秒を超える回が残るため #65 は継続。
 
-## 現行 Issue（OPEN 5件）
+## 現行 Issue
 
 最新の GitHub 状態を示す。#70 は #72 へ重複統合され、対応・公開は #72 で継続する。
 
 - [ ] #65 初回ロード遅延: <https://github.com/HiroyukiFuruno/katana-document-viewer/issues/65>
+  - office2pdf 0.12.0、release 構成、公開 DOCX・空 cache・新規 worker copy の独立5回で初回 frame は 2.177–2.474 秒、中央値 2.293 秒。OS cache・他プロセスの負荷は未制御のため旧版との差を効果として断定せず、暫定約2秒の目安は未達とする。実 worker 契約12/12成功。source 差分・lock・binary・fixture hash、全試行は `tmp/v0515-release/issue65-office012-first-frame/result.json`、worker 契約は `office012-worker-contract.log`。
 - [x] #70 Office open中の文書単位キャンセルは #72 へ統合済み。対応完了としてではなく重複として Close: <https://github.com/HiroyukiFuruno/katana-document-viewer/issues/70>
 - [x] #71 埋込みfont出力名の専用ディレクトリ制限: KDV registry v0.5.14 locked実workerでUnicode DOCX/PPTXの格納・変換、上流同版の専用dir回帰CIを確認済み。Issue CLOSED。<https://github.com/HiroyukiFuruno/katana-document-viewer/issues/71>
 - [ ] #72 Office初回open中の取消とworker終了追跡API: <https://github.com/HiroyukiFuruno/katana-document-viewer/issues/72>
@@ -49,6 +54,11 @@
 - [ ] #74 coverage中断時の子孫process回収: <https://github.com/HiroyukiFuruno/katana-document-viewer/issues/74>
 - [x] #75 target自動削除と並行Cargo実行: <https://github.com/HiroyukiFuruno/katana-document-viewer/issues/75>
 - [ ] #76 KUC 0.7.8後のStorybook acceptance crop差分: <https://github.com/HiroyukiFuruno/katana-document-viewer/issues/76>
+- [ ] #106 一時 target を使うローカル検証で registry 依存を共有: <https://github.com/HiroyukiFuruno/katana-document-viewer/issues/106>。KDV 内の候補で実 Cargo による依存再利用・source変更・異なるフラグ・失敗時の出力回収を検証。`Cargo.lock` 固定の `kdv-linter` check は2回とも成功し各一時出力の残量0、各13.64秒・7.32秒。共有サーバーの Rust hit 累計は110→145→173、他の利用が混在する可能性があるため単独実行分とは断定しない。上限8 GiB、実測使用量は2回目後約325 MiB。証跡 `tmp/v0515-release/issue106-cache-regression.log`、`issue106-measure/`。独立 PR・レビュー・CI・マージは未完。
+  - office2pdf 0.12.0 更新後の lock で再測定。2回とも成功し一時出力残量0、10.59秒・7.80秒。共有サーバーの Rust hit 累計0→28→56、miss 0→5→10、上限8 GiB・測定後約545 MiB。累計は他の作業を含む可能性がある。実依存と source 変更・異なるフラグ・失敗時回収の回帰5/5も成功。証跡 `tmp/v0515-release/issue106-measure-office012/`、`issue106-cache-regression-final.log`。
+  - V8 契約テストの最終 linker driver のみを計測し、依存コンパイルとは別に 0.536 秒・exit 0、生成した契約テストも1/1成功。実 Cargo の build.rs が SIGINT を受けても終了するまでは一時出力を保持し、その後に回収する回帰が成功。証跡 `tmp/v0515-release/issue106-link-report.json`、`issue106-link-test.log`、`issue106-sigint-regression.log`。
+  - scoped runner の読み込み修正後、同じ lock で再測定した2回は 9.86秒・8.01秒、いずれも一時出力残量0。共有 hit 累計0→28→56、miss 0→5→10、上限8 GiB・測定後約625 MiB（他作業の混在可能性あり）。scoped runner の23テスト中19件成功・他OS用4件skip、cache回帰5/5成功。証跡 `tmp/v0515-release/issue106-measure-office012-final/`、`issue106-measure-final-source.sha256`、`issue106-scoped-regression-final.log`、`issue106-cache-regression-final.log`。
+- [ ] office2pdf 0.12.0 が公開されたため manifest と lock を更新。source contract と fresh consumer 自己テスト、実 worker 契約12/12、固定 LibreOffice 26.8.0.3 による DOCX / XLSX 画質の既存許容値を確認。比較した参照 PNG 全4枚は固定 Poppler 版の証跡と byte 一致。本文・図の画像スコアは各99/95、表と文字位置を含む4/4も成功。初回表示は暫定約2秒未達。実画面の再取得、正式検査、公開 consumer の実検証は未完。参照: <https://github.com/developer0hye/office2pdf/releases/tag/v0.12.0>、証跡 `tmp/v0515-release/office012-source-preflight.log`、`registry-consumer-office012-selftest.log`、`office012-worker-contract.log`、`office012-fidelity.json`、`office012-pinned-reference-check.json`、`office012-origin-score.log`。
 
 #75 の target 自動削除と並行 Cargo 実行は、実 Cargo 競合を小さい閾値で再現し、`docs/build-cache-maintenance.md` の現行方針と照合済み。先行buildはexit 101、guard側はexit 0。仕様を維持する判断と共有targetの直列運用を記録し、[Issue #75 をClose](https://github.com/HiroyukiFuruno/katana-document-viewer/issues/75#issuecomment-7469937848)。
 
@@ -273,3 +283,6 @@ KDV-local DoD。関数/行 coverage 100% と既存品質・score・互換性基�
   - 自動の画像と live 操作成果物を再生成。旧 checker の文字・リンク・ホバー絶対座標が残り、独立暗色参照と現 KDV の title から本文・リンクまでの相対位置は差 0.5 px 以下。ホバーは独立再現中。ユーザー実機確認を公開条件としない現行指示に合わせ、過去の本人確認は保持し、以後の公開は自動成果物と source 間の鮮度で判定。古い本人日時は通り、source より古い成果物は拒否する回帰検査が成功。証跡 `tmp/v0515-release/release-dod-after-artifacts.log`、`katana-kdv-relative-bands-current.json`、`acceptance-machine-freshness-test.log`。
   - 過去の本人確認記録が存在しない場合も公開可能とし、未確認の製品指摘・自動成果物の欠落・ソースより古い成果物は引き続き拒否する。自動成果物の欠落と鮮度の負例、および DoD 自己テストは成功。証跡 `tmp/v0515-release/acceptance-no-human-regression.log`、`acceptance-no-human-selftest.log`。
   - 独立 KatanA の同じ暗色・幅748・2倍画面で hover 前後を採取し、範囲は幅747・高さ31.5 logical px。現 KDV は幅748・高さ32 px。旧 crop は右端24 pxを切っていたうえ、35–45 pxの高さを要求し独立参照とも矛盾していた。ユーザーの更新承認に基づき、完全なウィンドウ差分へ変更し、参照から幅747–749・高さ31–33 pxで判定する。本文に被る hover と幅不足の負例も維持。証跡 `tmp/v0515-release/katana-title-hover-output/hover-measurement.json`、`kdv-katana-hover-current.json`、`hover-reference-selftest.log`、`hover-reference-current.log`。
+
+- [ ] KUC の H1 描画は専用の垂直 coverage により参照より太い。[KUC #233](https://github.com/HiroyukiFuruno/katana-ui-core/issues/233) 起票前に一時修正を KDV に組み込み、同一 Linux 環境の独立 KatanA 参照と比較して改善を確認。macOS の画面を開かないスコア試験は3件成功し、本文・図は各99/95。Linux の実ウィンドウ表 smoke も成功。正式版公開後の取り込みと再検証は未完。証跡 `tmp/v0515-release/background-native/kuc-patched-comparison.json`、`kuc-patched-score-macos.log`、`table-kuc-patched.log`。
+- [ ] #106 の共有キャッシュは公開済み KatanA 製クレートも除外し、実 Cargo の中断・子プロセス終了後の回収を含む検査が成功。固定 lock・flags、空の出力先を使う2回の検査は16.31秒／8.34秒、2回目の Rust hit 28、終了後の残量はいずれも0。独立 PR と正式レビュー・マージは未完。証跡 `tmp/v0515-release/issue106-build-cache-gate-owned-final.log`、`issue106-measure-owned-final/`。
