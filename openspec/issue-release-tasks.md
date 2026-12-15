@@ -305,4 +305,4 @@ KDV-local DoD。関数/行 coverage 100% と既存品質・score・互換性基�
 
 - [x] V8 検査が Cargo の標準エラー出力を JSON に混ぜる問題は [PR #110](https://github.com/HiroyukiFuruno/katana-document-viewer/pull/110) で修正し、レビュー・3 OS CI・preflight 成功後、master `4f8e3bfb` にマージ。Issue #109 は CLOSED。公開候補へ統合し、既存 metadata-only の検査も保持して自己テストと metadata 検査が成功。通常のリンク検査と正式 release-check は公開前に実施する。
 
-- [ ] 共有 Rust cache の macOS arm64 上限は実測に基づき 4 GiB に統一する。KDV の同一 snapshot 比較では 2 GiB は既存86ファイルを追い出し、4 GiB は全件保持した。両条件の hit 数は同じで、速度改善は主張しない。共有担当へ結果を連携済み。KDV の [PR #113](https://github.com/HiroyukiFuruno/katana-document-viewer/pull/113) はレビュー指摘なし、3 OS CI・マージ・公開候補への統合は未完。既存サーバーは停止せず、次回起動から新設定を使用する。証跡 `tmp/v0515-release/cache-capacity-study/summary.json`。
+- [x] 共有 Rust cache の macOS arm64 上限を実測に基づき 4 GiB に統一。KDV の同一 snapshot 比較では 2 GiB は既存86ファイルを追い出し、4 GiB は全件保持した。両条件の hit 数は同じで、速度改善は主張しない。共有担当へ結果を連携済み。[PR #113](https://github.com/HiroyukiFuruno/katana-document-viewer/pull/113) はレビュー・3 OS CI・preflight 成功後に master `f82b87fa` へマージし、公開候補へ統合。統合後の関連テスト5件が成功した。既存サーバーは停止せず、次回起動から新設定を使用する。証跡 `tmp/v0515-release/cache-capacity-study/summary.json`、`issue112-release-integration.log`。
