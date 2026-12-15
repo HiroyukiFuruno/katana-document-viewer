@@ -23,6 +23,7 @@ STORYBOOK_TARGET_DIR := env_var_or_default("STORYBOOK_TARGET_DIR", REPO_ROOT + "
 STORYBOOK_FRAMES := env_var_or_default("STORYBOOK_FRAMES", "0")
 STORYBOOK_PROVENANCE_RECEIPT := env_var_or_default("STORYBOOK_PROVENANCE_RECEIPT", REPO_ROOT + "/target/acceptance/source-provenance.json")
 STORYBOOK_PROVENANCE_BINARY := env_var_or_default("STORYBOOK_PROVENANCE_BINARY", REPO_ROOT + "/target/release/kdv-storybook")
+STORYBOOK_PROVENANCE_TEST_BINARY_GLOB := env_var_or_default("STORYBOOK_PROVENANCE_TEST_BINARY_GLOB", REPO_ROOT + "/target/debug/build/kdv-storybook/*/out/kdv_storybook-*")
 KDV_FMT_PACKAGES := "--package kdv-linter --package katana-document-viewer --package kdv-storybook"
 # Release gates consume the exact crates.io artifact; legacy local KUC recipes remain opt-in.
 KUC_ROOT := env_var_or_default("KUC_ROOT", replace(REPO_ROOT, "/katana-document-viewer", "/katana-ui-core"))
@@ -288,7 +289,7 @@ storybook-live-acceptance-artifact:
 
 storybook-release-acceptance-artifacts:
     mkdir -p "$(dirname "{{STORYBOOK_PROVENANCE_RECEIPT}}")"
-    python3 scripts/release/acceptance_provenance_contract.py begin --receipt "{{STORYBOOK_PROVENANCE_RECEIPT}}" --binary "{{STORYBOOK_PROVENANCE_BINARY}}"
+    python3 scripts/release/acceptance_provenance_contract.py begin --receipt "{{STORYBOOK_PROVENANCE_RECEIPT}}" --binary "{{STORYBOOK_PROVENANCE_BINARY}}" --binary-glob "{{STORYBOOK_PROVENANCE_TEST_BINARY_GLOB}}"
     {{RTK_CMD}}just storybook-acceptance-artifact
     {{RTK_CMD}}just storybook-live-acceptance-artifact
     python3 scripts/release/acceptance_provenance_contract.py finish --receipt "{{STORYBOOK_PROVENANCE_RECEIPT}}" --binary "{{STORYBOOK_PROVENANCE_BINARY}}"

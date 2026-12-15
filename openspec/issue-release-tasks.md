@@ -4,7 +4,7 @@
 
 - [ ] 受入画像の source 鮮度: 従来の `release-dod-check` はコミット済みソースを鮮度比較から除外し、画像 manifest も source hash を持たなかった。正式受入では capture の source・lock・binary・画像の hash を照合する。capture 開始・終了時の receipt 生成と公開チェックでの照合を追加し、正式受入での実証は未完。
 
-  - `scripts/release/acceptance_provenance.py` と contract 検査で必須画像・ソース集合、source・binary・画像の hash、capture 前後の変更を検証。`storybook-release-acceptance-artifacts` で receipt を生成し、`release-check` で照合する。対象に含まれないシステム依存や binary の build 因果関係までは証明しない。負例を含む10件のテストが成功し、実 capture の receipt は未取得。
+  - `scripts/release/acceptance_provenance.py` と contract 検査で必須画像・ソース集合、source・アプリ本体とスコア試験の binary・画像の hash、capture 前後の変更を検証。`storybook-release-acceptance-artifacts` で receipt を生成し、`release-check` で照合する。対象に含まれないシステム依存や binary の build 因果関係までは証明しない。負例を含む11件のテストが成功し、実 capture の receipt は未取得。
 
 棚卸し開始時の確認日: 2026-12-07。棚卸し開始時の `release/v0.5.15` の基点は `b2a5d7a8e27f528444efbad1ff9dacec866d4b25`。v0.5.14 は公開済みで、次版 v0.5.15 の実装・検証中。過去の未チェック項目は現行証拠と照合できたものだけを完了へ更新し、証拠がない条件は未完のまま残す。#65 の現行測定は `tmp/issue65-astra-20261207/report.md` に保持する。
 

@@ -9,6 +9,7 @@ dependencies outside the declared tracked set.
 from __future__ import annotations
 
 import argparse
+import glob
 import importlib.util
 import json
 import subprocess
@@ -97,6 +98,22 @@ def resolve_artifact_args(values: list[str] | None, required: list[Path]) -> lis
     return [str(path) for path in required] if values is None else values
 
 
+def resolve_binary_globs(patterns: list[str], begin_ns: int) -> list[str]:
+    resolved: list[str] = []
+    for pattern in patterns:
+        candidates = []
+        for value in glob.glob(pattern, recursive=True):
+            path = Path(value)
+            if path.is_file() and not path.is_symlink() and path.stat().st_mtime_ns > begin_ns and path.stat().st_mode & 0o111:
+                candidates.append(str(path.resolve()))
+        if not candidates:
+            raise ValueError(f"binary glob has no new executable candidates: {pattern}")
+        resolved.extend(sorted(candidates))
+    if len(set(resolved)) != len(resolved):
+        raise ValueError("binary glob candidates overlap")
+    return resolved
+
+
 def paths_from_records(records: Any, label: str) -> set[str]:
     if not isinstance(records, list) or not records:
         raise ValueError(f"receipt {label} set is empty or malformed")
@@ -111,8 +128,11 @@ def begin(args: argparse.Namespace) -> None:
     receipt = {"contract_schema_version": SCHEMA_VERSION, "state": "begun",
                "source_paths": [str(path.resolve()) for path in sources],
                "artifact_paths": [str(path.resolve()) for path in production_artifact_set()],
-               "binary_paths": [str(Path(path).resolve()) for path in args.binary]}
-    if not receipt["binary_paths"] or len(set(receipt["binary_paths"])) != len(receipt["binary_paths"]):
+               "binary_paths": [str(Path(path).resolve()) for path in (args.binary or [])],
+               "binary_globs": list(args.binary_glob or [])}
+    if not receipt["binary_paths"] and not receipt["binary_globs"]:
+        raise ValueError("at least one explicit binary or binary glob is required")
+    if len(set(receipt["binary_paths"])) != len(receipt["binary_paths"]):
         raise ValueError("binary paths must be non-empty and unique")
     receipt["provenance"] = {"schema_version": PROVENANCE.SCHEMA_VERSION, "state": "begun",
                               "begin_ns": __import__("time").time_ns(),
@@ -133,19 +153,25 @@ def finish(args: argparse.Namespace) -> None:
     if set(receipt.get("source_paths", [])) != current_sources:
         raise ValueError("source set changed since begin")
     expected_binary = receipt.get("binary_paths")
-    supplied_binary = [str(Path(path).resolve()) for path in args.binary]
+    supplied_binary = [str(Path(path).resolve()) for path in (args.binary or [])]
     if not isinstance(expected_binary, list) or supplied_binary != expected_binary:
         raise ValueError("binary paths must match the paths recorded at begin")
+    begin_ns = receipt["provenance"]["begin_ns"]
+    glob_binary = resolve_binary_globs(receipt.get("binary_globs", []), begin_ns)
+    all_binary = supplied_binary + glob_binary
+    if len(set(all_binary)) != len(all_binary):
+        raise ValueError("explicit and glob binary paths overlap")
     inner = receipt["provenance"]
     with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".json", delete=False) as handle:
         inner_path = Path(handle.name)
         handle.write(json.dumps(inner))
     try:
-        PROVENANCE.finish(argparse.Namespace(receipt=inner_path, binary=args.binary, image=artifact_args))
+        PROVENANCE.finish(argparse.Namespace(receipt=inner_path, binary=all_binary, image=artifact_args))
         receipt["provenance"] = json.loads(inner_path.read_text(encoding="utf-8"))
     finally:
         inner_path.unlink(missing_ok=True)
     receipt["state"] = "finished"
+    receipt["binary_paths"] = all_binary
     args.receipt.write_text(json.dumps(receipt, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
@@ -182,9 +208,10 @@ def main(argv: list[str] | None = None) -> int:
         command = sub.add_parser(name, help=function.__name__)
         command.add_argument("--receipt", type=Path, required=True)
         if name == "begin":
-            command.add_argument("--binary", action="append", required=True)
+            command.add_argument("--binary", action="append")
+            command.add_argument("--binary-glob", action="append")
         elif name == "finish":
-            command.add_argument("--binary", action="append", required=True)
+            command.add_argument("--binary", action="append")
             command.add_argument("--artifact", action="append")
         command.set_defaults(run=function)
     try:

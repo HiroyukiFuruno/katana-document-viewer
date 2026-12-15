@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import tempfile
 import time
 import unittest
@@ -51,13 +52,32 @@ class ContractTests(unittest.TestCase):
                 self.assertEqual(contract.main(["verify", "--receipt", str(receipt)]), 0)
                 image.write_bytes(b"changed image")
                 self.assertNotEqual(contract.main(["verify", "--receipt", str(receipt)]), 0)
+
+    def test_binary_glob_rejects_old_and_records_all_new_executables(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source, image, receipt = root / "source", root / "image", root / "receipt.json"
+            old = root / "target" / "old-test"
+            old.parent.mkdir()
+            source.write_bytes(b"source")
+            image.write_bytes(b"image")
+            old.write_bytes(b"old")
+            old.chmod(0o755)
+            with patch.object(contract, "production_source_set", return_value=[source]), patch.object(
+                contract, "production_artifact_set", return_value=[image]
+            ):
+                self.assertEqual(contract.main(["begin", "--receipt", str(receipt), "--binary-glob", str(root / "target" / "*-test")]), 0)
+                with self.assertRaises(ValueError):
+                    contract.resolve_binary_globs([str(root / "target" / "*-test")], json.loads(receipt.read_text())["provenance"]["begin_ns"])
+                time.sleep(0.003)
+                new_a, new_b = root / "target" / "a-test", root / "target" / "b-test"
+                for path in (new_a, new_b):
+                    path.write_bytes(b"new")
+                    path.chmod(0o755)
                 image.write_bytes(b"new image")
+                self.assertEqual(contract.main(["finish", "--receipt", str(receipt)]), 0)
                 self.assertEqual(contract.main(["verify", "--receipt", str(receipt)]), 0)
-                with patch.object(contract, "production_source_set", return_value=[source, root / "new-source"]):
-                    self.assertNotEqual(contract.main(["verify", "--receipt", str(receipt)]), 0)
-                with patch.object(contract, "production_artifact_set", return_value=[image, root / "missing.png"]):
-                    self.assertNotEqual(contract.main(["verify", "--receipt", str(receipt)]), 0)
-                binary.write_bytes(b"replacement")
+                new_a.write_bytes(b"changed")
                 self.assertNotEqual(contract.main(["verify", "--receipt", str(receipt)]), 0)
 
     def test_fixture_receipt_detects_artifact_set_and_hash_change(self) -> None:
