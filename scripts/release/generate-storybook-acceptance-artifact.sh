@@ -250,7 +250,7 @@ mkdir -p "$comparison_dir"
 "$MAGICK_BIN" target/kdv-storybook-window-hover-smoke-hover.png -crop 740x180+500+45 +repage "$crop_dir/hover-highlight.png"
 "$MAGICK_BIN" target/kdv-storybook-window-hover-wide-smoke.png -crop 1480x460+500+80 +repage "$crop_dir/wide-title-link-html.png"
 "$MAGICK_BIN" target/kdv-storybook-window-diagram-smoke-hover-reset-view.png -crop 110x150+1160+145 +repage "$crop_dir/diagram-control-icons.png"
-"$MAGICK_BIN" target/kdv-storybook-window-table-smoke.png -crop 740x780+526+80 +repage "$crop_dir/table-section.png"
+"$MAGICK_BIN" target/kdv-storybook-window-table-smoke.png -crop 740x780+514+80 +repage "$crop_dir/table-section.png"
 
 require_png_size "$crop_dir/title-body.png" 740 180
 require_png_size "$crop_dir/language-link.png" 640 100
