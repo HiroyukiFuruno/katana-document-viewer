@@ -113,6 +113,10 @@ scoped-check receipt:
 
 current-preview-crop-verifier-test:
     python3 -B scripts/feasibility/verify-current-preview-crop.py --self-test
+    python3 -m unittest discover -s scripts/feasibility -p test_verify_katana_reference_inputs.py
+
+katana-reference-input-check source krr-version fixture-sha:
+    python3 scripts/feasibility/verify_katana_reference_inputs.py --source-root {{quote(source)}} --krr-version {{quote(krr-version)}} --fixture-sha256 {{quote(fixture-sha)}}
 
 # 四つの外部artifact入力はKDV_CURRENT_CROP_*環境変数で明示し、既存referenceを代入しない。
 current-preview-crop-score-check:
