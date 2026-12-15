@@ -322,7 +322,10 @@ def main() -> int:
             except ProcessLookupError:
                 pass
 
-        for signum in (signal.SIGINT, signal.SIGTERM):
+        forwarded_signals = (signal.SIGINT, signal.SIGTERM)
+        if os.name == "posix":
+            forwarded_signals += (signal.SIGHUP,)
+        for signum in forwarded_signals:
             previous[signum] = signal.signal(signum, forward)
         while process.poll() is None:
             peak = max(peak, allocated_bytes(target))
