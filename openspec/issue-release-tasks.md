@@ -4,6 +4,8 @@
 
 - [ ] 受入画像の source 鮮度: 現行の `release-dod-check` はコミット済みソースを鮮度比較から除外し、画像 manifest も source hash を持たないため、clean や検査成功のみを鮮度の根拠にしない。正式受入では capture の source・lock・binary・画像の hash を照合する。生成と判定を自動的に結び付けるハーネスの修正も必要。
 
+  - 指定した source・binary・画像の生成前後の変更を検出する `scripts/release/acceptance_provenance.py` と負例検査を追加。指定対象の網羅性や binary がその source から作られたこと自体は証明しないため、正式受入導線への統合と capture 時の対象確定は未完。
+
 棚卸し開始時の確認日: 2026-12-07。棚卸し開始時の `release/v0.5.15` の基点は `b2a5d7a8e27f528444efbad1ff9dacec866d4b25`。v0.5.14 は公開済みで、次版 v0.5.15 の実装・検証中。過去の未チェック項目は現行証拠と照合できたものだけを完了へ更新し、証拠がない条件は未完のまま残す。#65 の現行測定は `tmp/issue65-astra-20261207/report.md` に保持する。
 
 ## ユーザーフィードバック

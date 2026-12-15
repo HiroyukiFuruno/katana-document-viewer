@@ -689,6 +689,7 @@ install-governance-hook:
 # Validate the Issue and post-release cleanup governance tools without mutating Git state.
 release-governance-check:
     python3 -B scripts/release/test-git-fixture-environment.py
+    python3 -m unittest discover -s scripts/release -p test_acceptance_provenance.py
     python3 scripts/release/verify-issue-governance.py --self-test
     python3 scripts/release/post-release-cleanup.py --self-test
 
