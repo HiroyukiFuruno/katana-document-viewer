@@ -28,6 +28,7 @@ class ContractTests(unittest.TestCase):
         self.assertIn("crates/katana-document-viewer/Cargo.toml", tracked)
         self.assertIn("tools/kdv-storybook/Cargo.toml", tracked)
         self.assertIn("scripts/release/generate-storybook-acceptance-artifact.sh", tracked)
+        self.assertIn("scripts/maintenance/cargo-guard", tracked)
 
     def test_artifact_arguments_default_to_required_and_explicit_values_are_kept(self) -> None:
         required = [Path("/required/a"), Path("/required/b")]

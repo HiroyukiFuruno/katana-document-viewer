@@ -37,7 +37,7 @@ CAPTURE_SCRIPTS = (ROOT / "scripts/release/generate-storybook-acceptance-artifac
 SELF_SOURCES = (Path(__file__), Path(__file__).with_name("acceptance_provenance.py"))
 
 
-TRACKED_SOURCE_DIRS = ("assets/fixtures", "assets/reference", "crates", "tools", ".cargo", "scripts/release")
+TRACKED_SOURCE_DIRS = ("assets/fixtures", "assets/reference", "crates", "tools", ".cargo", "scripts")
 
 
 def tracked_files(root: Path) -> list[Path]:
