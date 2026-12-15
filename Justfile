@@ -21,6 +21,8 @@ KAL_ROOT := env_var_or_default("KAL_ROOT", REPO_ROOT + "/target/kal")
 KAL := env_var_or_default("KAL", KAL_ROOT + "/bin/kal")
 STORYBOOK_TARGET_DIR := env_var_or_default("STORYBOOK_TARGET_DIR", REPO_ROOT + "/target")
 STORYBOOK_FRAMES := env_var_or_default("STORYBOOK_FRAMES", "0")
+STORYBOOK_PROVENANCE_RECEIPT := env_var_or_default("STORYBOOK_PROVENANCE_RECEIPT", REPO_ROOT + "/target/acceptance/source-provenance.json")
+STORYBOOK_PROVENANCE_BINARY := env_var_or_default("STORYBOOK_PROVENANCE_BINARY", REPO_ROOT + "/target/release/kdv-storybook")
 KDV_FMT_PACKAGES := "--package kdv-linter --package katana-document-viewer --package kdv-storybook"
 # Release gates consume the exact crates.io artifact; legacy local KUC recipes remain opt-in.
 KUC_ROOT := env_var_or_default("KUC_ROOT", replace(REPO_ROOT, "/katana-document-viewer", "/katana-ui-core"))
@@ -285,8 +287,11 @@ storybook-live-acceptance-artifact:
     {{RTK_CMD}}bash scripts/release/generate-storybook-live-acceptance-artifact.sh
 
 storybook-release-acceptance-artifacts:
+    mkdir -p "$(dirname "{{STORYBOOK_PROVENANCE_RECEIPT}}")"
+    python3 scripts/release/acceptance_provenance_contract.py begin --receipt "{{STORYBOOK_PROVENANCE_RECEIPT}}" --binary "{{STORYBOOK_PROVENANCE_BINARY}}"
     {{RTK_CMD}}just storybook-acceptance-artifact
     {{RTK_CMD}}just storybook-live-acceptance-artifact
+    python3 scripts/release/acceptance_provenance_contract.py finish --receipt "{{STORYBOOK_PROVENANCE_RECEIPT}}" --binary "{{STORYBOOK_PROVENANCE_BINARY}}"
 
 # Run vendor-free Storybook contract tests
 storybook-tool-test:
@@ -642,6 +647,7 @@ release-target-check:
 
 # Verify package metadata and dry-run the crates.io publish target.
 release-dod-check:
+    python3 scripts/release/acceptance_provenance_contract.py verify --receipt "{{STORYBOOK_PROVENANCE_RECEIPT}}"
     python3 scripts/release/assert-viewer-recovery-dod.py --self-test
     python3 -m unittest discover -s scripts/release -p test_acceptance_visual_metric.py
     python3 scripts/release/assert-viewer-recovery-dod.py
@@ -675,7 +681,7 @@ release-verify: release-contract-check semver-check check
     {{CARGO}} publish -p katana-document-viewer --dry-run --locked --allow-dirty
 
 # Verify release branch readiness before merging
-release-check: release-target-check release-verify
+release-check: release-target-check release-dod-check release-verify
     bash scripts/release/assert-crates-not-published.sh "{{VERSION}}"
 
 # Publish the verified release to crates.io.
@@ -690,6 +696,7 @@ install-governance-hook:
 release-governance-check:
     python3 -B scripts/release/test-git-fixture-environment.py
     python3 -m unittest discover -s scripts/release -p test_acceptance_provenance.py
+    python3 -m unittest discover -s scripts/release -p test_acceptance_provenance_contract.py
     python3 scripts/release/verify-issue-governance.py --self-test
     python3 scripts/release/post-release-cleanup.py --self-test
 

@@ -2,9 +2,9 @@
 
 - [/] ユーザー指摘: 公開本体を最優先し、分離可能な周辺 PR の検査・マージはサブエージェントへ委譲する。独立 PR は審査単位であり同梱公開を妨げない。進捗は本体の公開状態と残条件から報告する。重い検査は source・依存版・既知失敗の最小再現と実行中検査を確認し、重複を避ける。#111 / #113 の回収は委譲済み。本体の KUC 公開版取り込み、受入、正式検査・公開は継続中。ローカル `AGENTS.md` の「公開本体の優先と報告」にも記録。
 
-- [ ] 受入画像の source 鮮度: 現行の `release-dod-check` はコミット済みソースを鮮度比較から除外し、画像 manifest も source hash を持たないため、clean や検査成功のみを鮮度の根拠にしない。正式受入では capture の source・lock・binary・画像の hash を照合する。生成と判定を自動的に結び付けるハーネスの修正も必要。
+- [ ] 受入画像の source 鮮度: 従来の `release-dod-check` はコミット済みソースを鮮度比較から除外し、画像 manifest も source hash を持たなかった。正式受入では capture の source・lock・binary・画像の hash を照合する。capture 開始・終了時の receipt 生成と公開チェックでの照合を追加し、正式受入での実証は未完。
 
-  - 指定した source・binary・画像の生成前後の変更を検出する `scripts/release/acceptance_provenance.py` と負例検査を追加。指定対象の網羅性や binary がその source から作られたこと自体は証明しないため、正式受入導線への統合と capture 時の対象確定は未完。
+  - `scripts/release/acceptance_provenance.py` と contract 検査で必須画像・ソース集合、source・binary・画像の hash、capture 前後の変更を検証。`storybook-release-acceptance-artifacts` で receipt を生成し、`release-check` で照合する。対象に含まれないシステム依存や binary の build 因果関係までは証明しない。負例を含む10件のテストが成功し、実 capture の receipt は未取得。
 
 棚卸し開始時の確認日: 2026-12-07。棚卸し開始時の `release/v0.5.15` の基点は `b2a5d7a8e27f528444efbad1ff9dacec866d4b25`。v0.5.14 は公開済みで、次版 v0.5.15 の実装・検証中。過去の未チェック項目は現行証拠と照合できたものだけを完了へ更新し、証拠がない条件は未完のまま残す。#65 の現行測定は `tmp/issue65-astra-20261207/report.md` に保持する。
 
