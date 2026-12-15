@@ -1,8 +1,10 @@
 use super::{ViewerNodeKind, ViewerNodePlanner};
 use crate::{KDV_INTERACTIVE_PREVIEW_SURFACE_HORIZONTAL_PADDING_PX, ViewerHtmlRole};
-use katana_markdown_model::{HeadingNode, HtmlBlockRole, KmmNodeKind, TableAlignment, TableNode};
+use katana_markdown_model::{HtmlBlockRole, KmmNodeKind, TableAlignment, TableNode};
 
-use super::html_height_test_support::{input_with_font_size, input_with_nodes, node, table_row};
+use super::html_height_test_support::{
+    input_with_font_size, input_with_nodes, node, preview_origin_fixture, table_row,
+};
 
 #[test]
 fn planner_expands_details_accordion_height_for_multiline_body() {
@@ -163,30 +165,7 @@ fn planner_preserves_html_margin_left_for_kuc_layout() {
 
 #[test]
 fn planner_aligns_preview_nodes_to_katana_content_origin() {
-    let input = input_with_font_size(
-        vec![
-            node(
-                KmmNodeKind::Heading(HeadingNode {
-                    level: 1,
-                    text: "KatanA Rendering Regression Test".to_string(),
-                }),
-                "# KatanA Rendering Regression Test",
-                Vec::new(),
-            ),
-            node(
-                KmmNodeKind::Paragraph,
-                "The first paragraph.",
-                vec![node(
-                    KmmNodeKind::Text(katana_markdown_model::TextSpan {
-                        text: "The first paragraph.".to_string(),
-                    }),
-                    "The first paragraph.",
-                    Vec::new(),
-                )],
-            ),
-        ],
-        14,
-    );
+    let input = preview_origin_fixture();
 
     let plan = ViewerNodePlanner::create(&input, 0.0);
 

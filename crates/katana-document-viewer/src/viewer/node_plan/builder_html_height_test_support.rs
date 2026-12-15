@@ -3,10 +3,34 @@ use crate::{
     SourceUri, ViewerInput, ViewerInteractionConfig, ViewerMode, ViewerSearchState, ViewerViewport,
 };
 use katana_markdown_model::{
-    ByteRange, KmmDocument, KmmNode, KmmNodeId, KmmNodeKind, LineColumn, LineColumnRange,
-    RawSnippet, SourceSpan, TableCell, TableRow, TextFingerprint,
+    ByteRange, HeadingNode, KmmDocument, KmmNode, KmmNodeId, KmmNodeKind, LineColumn,
+    LineColumnRange, RawSnippet, SourceSpan, TableCell, TableRow, TextFingerprint,
 };
 use std::path::PathBuf;
+
+pub(super) fn preview_origin_fixture() -> ViewerInput {
+    let heading = node(
+        KmmNodeKind::Heading(HeadingNode {
+            level: 1,
+            text: "KatanA Rendering Regression Test".to_string(),
+        }),
+        "# KatanA Rendering Regression Test",
+        Vec::new(),
+    );
+    let text = "The first paragraph.";
+    let paragraph = node(
+        KmmNodeKind::Paragraph,
+        text,
+        vec![node(
+            KmmNodeKind::Text(katana_markdown_model::TextSpan {
+                text: text.to_string(),
+            }),
+            text,
+            Vec::new(),
+        )],
+    );
+    input_with_font_size(vec![heading, paragraph], 14)
+}
 
 pub(super) fn input_with_nodes(nodes: Vec<KmmNode>) -> ViewerInput {
     input_with_font_size(nodes, 24)

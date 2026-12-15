@@ -122,7 +122,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     ) {
         return Err("macOS の実画面 smoke は作業中の画面を前面化するため禁止です。Linux の Xvfb または CI で実行してください".into());
     }
-    let args = StorybookArgs::parse(raw_args.into_iter())?;
+    let args = StorybookArgs::parse(raw_args)?;
     let catalog = FixtureCatalog::load(&args.fixture_root)?;
     let preview = PreviewBuilder::default();
     let clipboard_smoke = args.clipboard_smoke;
