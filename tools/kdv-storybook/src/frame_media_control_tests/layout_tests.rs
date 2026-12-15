@@ -37,7 +37,7 @@ fn assert_square_buttons(by_command: &BTreeMap<String, UiTreeHostActionHit>) {
     }
 }
 
-fn assert_fractional_control_extent(command: &str, extent: usize, axis: &str) {
+pub(super) fn assert_fractional_control_extent(command: &str, extent: usize, axis: &str) {
     // KUC rounds a logical 28px button hit outward to pixel bounds. A fractional
     // origin therefore covers exactly 28 or 29 physical pixels.
     assert!(

@@ -81,8 +81,16 @@ fn assert_code_hover(dark: bool) -> Result<(), Box<dyn std::error::Error>> {
     let mut normal_by_scroll = BTreeMap::new();
     for action_hit in MediaControlFrameSupport::code_action_hits(&scene)? {
         assert_eq!("copy-code", action_hit.command);
-        assert_eq!(28, action_hit.hit.rect.width);
-        assert_eq!(28, action_hit.hit.rect.height);
+        super::layout_tests::assert_fractional_control_extent(
+            &action_hit.command,
+            action_hit.hit.rect.width,
+            "width",
+        );
+        super::layout_tests::assert_fractional_control_extent(
+            &action_hit.command,
+            action_hit.hit.rect.height,
+            "height",
+        );
         let scroll_y = scroll_for_hit(&action_hit);
         let normal = normal_by_scroll
             .entry(scroll_y.to_bits())

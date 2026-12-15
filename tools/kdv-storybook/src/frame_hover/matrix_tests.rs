@@ -206,9 +206,18 @@ fn assert_hover_case(
         diff_bounds
     );
     assert_eq!(
-        0, outside,
-        "hover case={} changed pixels outside target row outside={} bounds={:?} hit={:?} diff={:?}",
-        case.label, outside, target_bounds, hit.rect, diff_bounds
+        0,
+        outside,
+        "hover case={} changed pixels outside target row outside={} bounds={:?} hit={:?} diff={:?} scroll={} scene_target={:?}",
+        case.label,
+        outside,
+        target_bounds,
+        hit.rect,
+        diff_bounds,
+        scroll_y,
+        scene
+            .target_for_node_id(hit.node_id.as_str())
+            .map(|target| target.rect)
     );
     Ok(())
 }
@@ -280,17 +289,20 @@ struct HoverHitIndex {
 impl HoverHitIndex {
     fn new(scene: &PreviewScene) -> Self {
         Self {
-            document_hits: KucThemeBridge::document_host(scene.theme.clone(), scene.typography)
-                .document_node_hits(
-                    scene.tree.root(),
-                    UiTreeRenderArea {
-                        x: 0,
-                        y: 0,
-                        width: preview_content_width(FRAME_WIDTH),
-                        height: scene.content_height.ceil().max(1.0) as usize,
-                        scroll_y: 0.0,
-                    },
-                ),
+            document_hits: KucThemeBridge::document_host_with_typography(
+                scene.theme.clone(),
+                scene.document_typography,
+            )
+            .document_node_hits(
+                scene.tree.root(),
+                UiTreeRenderArea {
+                    x: 0,
+                    y: 0,
+                    width: preview_content_width(FRAME_WIDTH),
+                    height: scene.content_height.ceil().max(1.0) as usize,
+                    scroll_y: 0.0,
+                },
+            ),
         }
     }
 
@@ -340,19 +352,22 @@ fn viewport_node_hit_containing(
     scroll_y: f32,
 ) -> Option<UiTreeNodeHit> {
     let scroll_offset = scroll_y.round().max(0.0) as usize;
-    let hits = KucThemeBridge::document_host(scene.theme.clone(), scene.typography)
-        .viewport_node_hits(
-            scene.tree.root(),
-            UiTreeRenderArea {
-                x: 0,
-                y: 0,
-                width: preview_content_width(FRAME_WIDTH),
-                height: PREVIEW_HEIGHT as usize,
-                scroll_y,
-            },
-        )
-        .into_iter()
-        .collect::<Vec<_>>();
+    let hits = KucThemeBridge::document_host_with_typography(
+        scene.theme.clone(),
+        scene.document_typography,
+    )
+    .viewport_node_hits(
+        scene.tree.root(),
+        UiTreeRenderArea {
+            x: 0,
+            y: 0,
+            width: preview_content_width(FRAME_WIDTH),
+            height: PREVIEW_HEIGHT as usize,
+            scroll_y,
+        },
+    )
+    .into_iter()
+    .collect::<Vec<_>>();
     let hover_node_ids = hits
         .iter()
         .filter(|hit| node_ids.contains(hit.node_id.as_str()))
