@@ -297,6 +297,8 @@ KDV-local DoD。関数/行 coverage 100% と既存品質・score・互換性基�
 
 - [ ] #76 の Linux 参照を同一 OS・Noto CJK・暗色・幅748・1倍表示で再取得。基本表から単列表までの位置は KatanA 434 px、変更前 KDV 442 px。KatanA は文字行高20.28125を20 pxに丸め、KDV は20.272を21 pxに切り上げていたため、単一行セルを同様に丸め、折返しは従来以上の高さを維持する。Linux 実ウィンドウは434 px・3行の画素数も変更前後で一致し、Linux 回帰は旧実装442で失敗・修正後434で成功。Linux 表関連31件、macOS 表・スコア39件も成功。CI・正式受入・公開は未完。証跡 `tmp/v0515-release/background-native/table-reference-linux-scale1/comparison.json`、`table-row-final-result.json`、`table-row-linux-negative.log`、`table-row-linux-positive-final.log`、`table-row-prototype-safe-macos-tests.log`。
 
+  - 公開 KUC 0.8.2 は registry から取得でき、KDV の本文・図・全文書スコア3件と表関連32件が成功した。ただし本文先頭の局所文字検査は 0.8.1 で成功、0.8.2 でタイトル高さ23 / 旧参照28となり失敗。同環境で以前取得した現在の KatanA 暗色プレビューを同じ倍率へ正規化すると、タイトル高さ23・上端29で KDV 0.8.2 の高さ23・上端30に近い。一方、旧参照は明色・幅1187で、今回の独立画像は暗色・幅748のため、基準更新や原因確定には使わない。KUC 0.8.2 は維持し、同一条件・source 証跡付きの KatanA 参照を取得して検証する。証跡 `tmp/v0515-release/kuc082-{score-minimal,table-minimal,text-minimal}.log`、`kuc081-text-matched-control.log`、`kuc082-macos-title-reference-diagnostic.json`。
+
   - 回帰検査へ保存した参照は当初幅1187で、上記の幅748の実測とは異なっていた。両画像の表間隔は434で一致するが、比較条件を揃えるため、撮影完了済みの幅748の参照画像とその request を採用した。画像・request の SHA を更新し、既存の該当テスト binary で新画像の位置読取が成功。証跡 `background-native/table-reference-linux-scale1/run.log`、`table-reference-matched-reader-reused.log`。通常の公開検査は引き続き必要。
 
 - [x] 端末切断時の SIGHUP が一時 Cargo 検証の子プロセスへ転送されない問題は実 Cargo で再現し、修正後は SIGHUP / SIGINT と容量管理テスト一式が成功。[PR #111](https://github.com/HiroyukiFuruno/katana-document-viewer/pull/111) はレビュー・3 OS CI・preflight 成功後、master `ab934019` にマージし、[#108](https://github.com/HiroyukiFuruno/katana-document-viewer/issues/108) は CLOSED。公開候補にも統合済み。証跡 `tmp/v0515-release/background-native/sighup-red.log`、`sighup-int-green.log`、`sighup-full-regression.log`。
