@@ -4,8 +4,10 @@
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 
@@ -20,12 +22,12 @@ def run(command: list[str]) -> str:
         cwd=ROOT,
         check=False,
         stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
+        stderr=subprocess.PIPE,
         text=True,
     )
     if completed.returncode != 0:
         joined = " ".join(command)
-        raise RuntimeError(f"{joined} failed:\n{completed.stdout}")
+        raise RuntimeError(f"{joined} failed:\n{completed.stdout}{completed.stderr}")
     return completed.stdout
 
 
@@ -59,7 +61,7 @@ def validation_errors() -> list[str]:
             + ", ".join(duplicate_versions)
         )
 
-    metadata = __import__("json").loads(run(["cargo", "metadata", "--locked", "--format-version", "1"]))
+    metadata = json.loads(run(["cargo", "metadata", "--locked", "--format-version", "1"]))
     packages = metadata["packages"]
     if any(package["name"] == "v8" for package in packages):
         errors.append("a separate v8 crate must not coexist with KRR private V8.")
@@ -99,6 +101,14 @@ def self_test() -> None:
     assert inverse_v8_versions("v8 v152.2.0\n├── katana-document-viewer v0.5.6\n") == [
         EXPECTED_V8_VERSION
     ]
+    output = run([sys.executable, "-c", "import sys; print('{}'); print('download diagnostic', file=sys.stderr)"])
+    assert json.loads(output) == {}
+    try:
+        run([sys.executable, "-c", "import sys; print('stdout evidence'); print('stderr evidence', file=sys.stderr); sys.exit(2)"])
+    except RuntimeError as error:
+        assert "stdout evidence" in str(error) and "stderr evidence" in str(error)
+    else:
+        raise AssertionError("failed subprocess must retain diagnostics")
 
 
 def main() -> int:
