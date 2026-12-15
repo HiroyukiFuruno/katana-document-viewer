@@ -98,6 +98,8 @@ build-cache-script-test:
     python3 -m unittest discover -s scripts/maintenance/tests -p 'test_build_cache_simple.py'
     python3 -m unittest discover -s scripts/maintenance/tests -p 'test_screenshot_failure_propagation.py'
     python3 -m unittest discover -v -s scripts/maintenance/tests -p 'test_scoped_cargo.py'
+    python3 -m unittest discover -v -s scripts/maintenance/tests -p 'test_registry_cache.py'
+    python3 -m unittest discover -v -s scripts/maintenance/tests -p 'test_storybook_score_preflight.py'
 
 # 生成物を保持しない単発の workspace check。計測結果は指定先に残す。
 scoped-check receipt:
@@ -271,8 +273,12 @@ storybook-acceptance-artifact:
     {{RTK_CMD}}just storybook-window-drawio-diagram-screenshot-smoke
     {{RTK_CMD}}just storybook-window-slideshow-screenshot-smoke
     {{RTK_CMD}}just storybook-scroll-performance-artifact
-    {{RTK_CMD}}env KDV_STORYBOOK_PREVIEW_CROP_DUMP_DIR="{{REPO_ROOT}}/target/acceptance/preview-crop-reference" {{CARGO}} test -p kdv-storybook --locked storybook_score_visual_uses_katana_ -- --test-threads=1
+    {{RTK_CMD}}just storybook-reference-score-artifact
     {{RTK_CMD}}bash scripts/release/generate-storybook-acceptance-artifact.sh
+
+# 正式受入と同じ設定・出力先で参照スコアを先行検証する。
+storybook-reference-score-artifact:
+    {{RTK_CMD}}env KDV_STORYBOOK_PREVIEW_CROP_DUMP_DIR="{{REPO_ROOT}}/target/acceptance/preview-crop-reference" {{CARGO}} test -p kdv-storybook --locked storybook_score_visual_uses_katana_ -- --test-threads=1
 
 storybook-live-acceptance-artifact:
     {{RTK_CMD}}{{CARGO}} build --release --locked -p kdv-storybook
