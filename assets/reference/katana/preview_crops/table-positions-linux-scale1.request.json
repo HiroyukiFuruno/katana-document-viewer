@@ -1,6 +1,6 @@
 {
   "schema_version": "1",
-  "name": "kdv-issue76-linux-wide-dark-scale1",
+  "name": "kdv-issue76-linux-table-matched-dark",
   "fixture": {
     "settings": {
       "theme": "dark",
@@ -22,7 +22,7 @@
     {
       "type": "launch",
       "logical_viewport": {
-        "width": 1278,
+        "width": 839,
         "height": 2395
       },
       "wait_seconds": 3.0

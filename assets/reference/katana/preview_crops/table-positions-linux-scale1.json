@@ -4,10 +4,10 @@
   "platform": "Linux ARM64, Noto Sans CJK Regular",
   "theme": "KatanaDark",
   "logical_window": [
-    1278,
+    839,
     2395
   ],
-  "logical_preview_width": 1187,
+  "logical_preview_width": 748,
   "pixels_per_point": 1.0,
   "diagnostic_harness_change": "HARNESS_PIXELS_PER_POINT 2.0 -> 1.0 only",
   "header_rgb": [
@@ -16,16 +16,15 @@
     57
   ],
   "header_start_rows": [
-    319,
-    572,
-    753,
-    882,
-    1031
+    339,
+    592,
+    773,
+    902
   ],
   "basic_to_single_row": 434,
-  "image_sha256": "f1f7906912f12dc6f90b50010af1ac10a092b5d65183696b6cd182a381df2b6b",
+  "image_sha256": "4cf7bb33e67e5a64c4708489d6c12a077f2cbb0b88a73c97b9de99f3237a0c35",
   "source_cargo_lock_sha256": "831dbc27c3fb99fa987c86de734fd46eb9dbd7907c360550427a0152f689450a",
-  "producer_request_sha256": "6617f0dd5525a4ca8c090e99ebd6efda42f532e57e23065bdf5ef35e0924750e",
+  "producer_request_sha256": "dfebe559d4b89ee5455c144fc23cfb64e7d92fe76495e5d61619f379c088f2f9",
   "source_patch": "HARNESS_PIXELS_PER_POINT: 2.0 -> 1.0",
   "fixture_sha256": "489360a81d60af20d67f8ea47e251732a194983431ea1ab261627490cc9009e1",
   "request_file": "table-positions-linux-scale1.request.json"
