@@ -7,7 +7,7 @@ use katana_ui_core::atom::ImageSurface;
 use katana_ui_core::layout::{Alignment, Row};
 use katana_ui_core::render_model::{UiDimension, UiNode};
 
-const INTERACTIVE_BADGE_ROW_HEIGHT: u32 = 28;
+const INTERACTIVE_BADGE_ROW_HEIGHT: u32 = 29;
 const INTERACTIVE_BADGE_DRAW_HEIGHT: u32 = 20;
 const EXPORT_BADGE_ROW_HEIGHT: u32 = 46;
 const SHIELDS_BADGE_HEIGHT: u32 = 20;

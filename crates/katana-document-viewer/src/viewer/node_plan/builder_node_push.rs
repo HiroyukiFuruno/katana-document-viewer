@@ -16,6 +16,9 @@ const CANONICAL_BODY_ROW_HEIGHT_RATIO: f32 = 1.5;
 const HTML_BODY_LINE_HEIGHT_RATIO: f32 = 1.5;
 const HTML_HEADING_CONTENT_HEIGHT_RATIO: f32 = 2.25;
 const HTML_TOP_ADJUSTMENT_PX: f32 = 7.0;
+// KatanA の参照ではリンク行とバッジ行の次要素が通常行より1px後に始まる。
+const HTML_PARENT_ROW_EXTRA_PX: f32 = 1.0;
+const HTML_H1_TRAILING_GAP_PX: f32 = 1.0;
 
 impl<'a> ViewerNodePlanBuilder<'a> {
     pub(super) fn push_planned_node(
@@ -180,11 +183,17 @@ impl<'a> ViewerNodePlanBuilder<'a> {
         next_kind: &ViewerNodeKind,
     ) -> Option<f32> {
         if Self::uses_interactive_html_allocation(&previous.kind) {
+            let heading_adjustment = Self::html_h1_trailing_gap(&previous.kind);
             if Self::uses_interactive_html_allocation(next_kind) {
-                return Some(self.html_anchor_advance(previous.rect.height) - previous.rect.height);
+                return Some(
+                    self.html_anchor_advance(previous.rect.height) - previous.rect.height
+                        + heading_adjustment,
+                );
             }
             if matches!(next_kind, ViewerNodeKind::Paragraph) {
-                return Some(self.html_following_paragraph_gap(previous.rect.height));
+                return Some(
+                    self.html_following_paragraph_gap(previous.rect.height) + heading_adjustment,
+                );
             }
         }
         if matches!(previous.kind, ViewerNodeKind::Heading { .. })
@@ -193,6 +202,19 @@ impl<'a> ViewerNodePlanBuilder<'a> {
             return Some(self.html_body_line_height() - self.html_top_adjustment());
         }
         None
+    }
+
+    fn html_h1_trailing_gap(kind: &ViewerNodeKind) -> f32 {
+        if matches!(
+            kind,
+            ViewerNodeKind::Html {
+                role: ViewerHtmlRole::Heading { level: 1, .. }
+            }
+        ) {
+            HTML_H1_TRAILING_GAP_PX
+        } else {
+            0.0
+        }
     }
 
     fn default_block_gap_before(
@@ -292,7 +314,7 @@ impl<'a> ViewerNodePlanBuilder<'a> {
             ),
             ViewerNodeKind::Html {
                 role: ViewerHtmlRole::BadgeRow,
-            } => self.html_parent_line_height(),
+            } => self.html_parent_line_height() + HTML_PARENT_ROW_EXTRA_PX,
             ViewerNodeKind::Html {
                 role: ViewerHtmlRole::Centered,
             } => self.html_centered_content_height(planned),
@@ -307,7 +329,7 @@ impl<'a> ViewerNodePlanBuilder<'a> {
             .iter()
             .any(|span| !span.link_target.is_empty())
         {
-            return self.html_parent_line_height();
+            return self.html_parent_line_height() + HTML_PARENT_ROW_EXTRA_PX;
         }
         self.html_body_line_height()
     }

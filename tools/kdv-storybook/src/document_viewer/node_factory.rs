@@ -16,6 +16,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 const KATANA_MEDIA_ROW_IMAGE_TOP_INSET_PX: u16 = 0;
 const KATANA_HTML_TOP_ADJUSTMENT_PX: u16 = 7;
+// KDV planner と同じ行高を使い、リンク行の後続位置を揃える。
+const KATANA_HTML_PARENT_ROW_EXTRA_PX: f32 = 1.0;
 const RGBA_CHANNEL_COUNT: usize = 4;
 type RgbaChannels = [u8; RGBA_CHANNEL_COUNT];
 
@@ -315,9 +317,10 @@ impl<'a> KucNodeFactory<'a> {
 
     fn interactive_html_parent_row_height(&self) -> u16 {
         (f32::from(self.typography.preview_font_size) * 1.5
-            + f32::from(KATANA_HTML_TOP_ADJUSTMENT_PX))
-        .ceil()
-        .min(f32::from(u16::MAX)) as u16
+            + f32::from(KATANA_HTML_TOP_ADJUSTMENT_PX)
+            + KATANA_HTML_PARENT_ROW_EXTRA_PX)
+            .ceil()
+            .min(f32::from(u16::MAX)) as u16
     }
 
     fn html_margin_node(&self, ui_node: UiNode, node: &ViewerNode) -> UiNode {

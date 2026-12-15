@@ -21,6 +21,7 @@ const LEGACY_SCORE_RENDER_SCALE: f32 =
 const KATANA_PREVIEW_CONTENT_LOGICAL_WIDTH: usize = 1187;
 const KATANA_PREVIEW_CONTENT_LOGICAL_HEIGHT: usize = 2225;
 const KATANA_PREVIEW_CROP_REFERENCE: &str = "assets/reference/katana/preview_crops/sample-top.png";
+
 #[cfg(not(target_os = "linux"))]
 const KATANA_SAMPLE_DIAGRAMS_CROP_REFERENCE: &str =
     "assets/reference/katana/preview_crops/sample-diagrams-top.png";
@@ -1018,6 +1019,58 @@ fn storybook_sample_top_local_text_metrics_match_katana_reference()
         ),
         "storybook language link underline width diverges from KatanA reference: reference={reference_metrics:?} candidate={candidate_metrics:?}"
     );
+    Ok(())
+}
+
+#[test]
+fn storybook_centered_html_section_advances_match_current_katana()
+-> Result<(), Box<dyn std::error::Error>> {
+    use sha2::{Digest, Sha256};
+
+    let root = workspace_root()?;
+    let receipt_path =
+        root.join("assets/reference/katana/preview_crops/sample-top-macos-receipt.json");
+    let receipt: serde_json::Value = serde_json::from_slice(&std::fs::read(receipt_path)?)?;
+    let reference = std::fs::read(root.join(KATANA_PREVIEW_CROP_REFERENCE))?;
+    assert_eq!(
+        Sha256::digest(&reference)
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect::<String>(),
+        receipt["sha256"].as_str().ok_or("missing reference hash")?
+    );
+    assert_eq!(receipt["viewport"], serde_json::json!([1187, 2225]));
+    let scene =
+        PreviewCrop::render_score_scene_for_viewport("katana/sample.md", 1187, 2225, false)?;
+    let heading_y = |prefix: &str| -> Result<f64, Box<dyn std::error::Error>> {
+        scene
+            .targets
+            .iter()
+            .find(|target| target.source.raw.text.starts_with(prefix))
+            .map(|target| f64::from(target.rect.y))
+            .ok_or_else(|| format!("missing heading: {prefix}").into())
+    };
+    for (first, second) in [
+        ("1.1", "1.2"),
+        ("1.3", "1.4"),
+        ("1.4", "1.5"),
+        ("1.5", "1.6"),
+    ] {
+        let first_y = heading_y(&format!("### {first} "))?;
+        let second_y = heading_y(&format!("### {second} "))?;
+        let reference_first = receipt["heading_anchor_y"][first]
+            .as_f64()
+            .ok_or("missing first reference anchor")?;
+        let reference_second = receipt["heading_anchor_y"][second]
+            .as_f64()
+            .ok_or("missing second reference anchor")?;
+        let actual_advance = second_y - first_y;
+        let reference_advance = reference_second - reference_first;
+        assert!(
+            (actual_advance - reference_advance).abs() <= 0.5,
+            "section {first} to {second}: actual advance {actual_advance}, reference {reference_advance}"
+        );
+    }
     Ok(())
 }
 

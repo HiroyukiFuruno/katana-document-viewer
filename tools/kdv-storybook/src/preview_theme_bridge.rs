@@ -112,12 +112,9 @@ impl KucThemeBridge {
             },
             1.0,
         );
-        let mut metrics = rasterizer
+        rasterizer
             .measure_text(&request)
-            .map_err(|error| format!("KUC viewer line-height measurement failed: {error:?}"))?;
-        metrics.baseline_px +=
-            (metrics.line_height_px - metrics.ascent_px - metrics.descent_px) / 2.0;
-        Ok(metrics)
+            .map_err(|error| format!("KUC viewer line-height measurement failed: {error:?}"))
     }
 
     pub(crate) fn body_line_height(typography: ViewerTypographyConfig) -> f32 {

@@ -145,14 +145,14 @@ fn planner_derives_html_to_paragraph_gap_from_html_anchor_advance() {
     assert_html_to_paragraph_gap(
         HtmlBlockRole::Centered,
         r#"<p align="center"><a href="sample_diagrams.ja.md">日本語</a></p>"#,
-        28.0,
+        29.0,
         21.0,
     );
     assert_html_to_paragraph_gap(
         HtmlBlockRole::Generic,
         r#"<h1 align="center">KatanA Desktop</h1>"#,
         31.5,
-        21.0,
+        22.0,
     );
 }
 
