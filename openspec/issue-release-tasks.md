@@ -291,3 +291,7 @@ KDV-local DoD。関数/行 coverage 100% と既存品質・score・互換性基�
 - [ ] #76 の Linux 参照を同一 OS・Noto CJK・暗色・幅748・1倍表示で再取得。基本表から単列表までの位置は KatanA 434 px、変更前 KDV 442 px。KatanA は文字行高20.28125を20 pxに丸め、KDV は20.272を21 pxに切り上げていたため、単一行セルを同様に丸め、折返しは従来以上の高さを維持する。Linux 実ウィンドウは434 px・3行の画素数も変更前後で一致し、Linux 回帰は旧実装442で失敗・修正後434で成功。Linux 表関連31件、macOS 表・スコア39件も成功。CI・正式受入・公開は未完。証跡 `tmp/v0515-release/background-native/table-reference-linux-scale1/comparison.json`、`table-row-final-result.json`、`table-row-linux-negative.log`、`table-row-linux-positive-final.log`、`table-row-prototype-safe-macos-tests.log`。
 
 - [ ] 端末切断時の SIGHUP が一時 Cargo 検証の子プロセスへ転送されない問題を [#108](https://github.com/HiroyukiFuruno/katana-document-viewer/issues/108) で追跡。実 Cargo で旧実装の失敗を再現し、修正後は SIGHUP / SIGINT と容量管理テスト一式が成功。独立 PR・必須 CI・マージは未完。証跡 `tmp/v0515-release/background-native/sighup-red.log`、`sighup-int-green.log`、`sighup-full-regression.log`。
+
+  - 独立 [PR #111](https://github.com/HiroyukiFuruno/katana-document-viewer/pull/111) の通常 push 前検査と初回レビューは成功。master 統合後の差分は容量管理の2ファイルのみで、最新 head の再レビューと3 OS CI は実行中。
+
+- [x] V8 検査が Cargo の標準エラー出力を JSON に混ぜる問題は [PR #110](https://github.com/HiroyukiFuruno/katana-document-viewer/pull/110) で修正し、レビュー・3 OS CI・preflight 成功後、master `4f8e3bfb` にマージ。Issue #109 は CLOSED。公開候補へ統合し、既存 metadata-only の検査も保持して自己テストと metadata 検査が成功。通常のリンク検査と正式 release-check は公開前に実施する。
