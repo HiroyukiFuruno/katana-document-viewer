@@ -298,9 +298,9 @@ KDV-local DoD。関数/行 coverage 100% と既存品質・score・互換性基�
 
   - 回帰検査へ保存した参照は当初幅1187で、上記の幅748の実測とは異なっていた。両画像の表間隔は434で一致するが、比較条件を揃えるため、撮影完了済みの幅748の参照画像とその request を採用した。画像・request の SHA を更新し、既存の該当テスト binary で新画像の位置読取が成功。証跡 `background-native/table-reference-linux-scale1/run.log`、`table-reference-matched-reader-reused.log`。通常の公開検査は引き続き必要。
 
-- [ ] 端末切断時の SIGHUP が一時 Cargo 検証の子プロセスへ転送されない問題を [#108](https://github.com/HiroyukiFuruno/katana-document-viewer/issues/108) で追跡。実 Cargo で旧実装の失敗を再現し、修正後は SIGHUP / SIGINT と容量管理テスト一式が成功。独立 PR・必須 CI・マージは未完。証跡 `tmp/v0515-release/background-native/sighup-red.log`、`sighup-int-green.log`、`sighup-full-regression.log`。
+- [x] 端末切断時の SIGHUP が一時 Cargo 検証の子プロセスへ転送されない問題は実 Cargo で再現し、修正後は SIGHUP / SIGINT と容量管理テスト一式が成功。[PR #111](https://github.com/HiroyukiFuruno/katana-document-viewer/pull/111) はレビュー・3 OS CI・preflight 成功後、master `ab934019` にマージし、[#108](https://github.com/HiroyukiFuruno/katana-document-viewer/issues/108) は CLOSED。公開候補にも統合済み。証跡 `tmp/v0515-release/background-native/sighup-red.log`、`sighup-int-green.log`、`sighup-full-regression.log`。
 
-  - 独立 [PR #111](https://github.com/HiroyukiFuruno/katana-document-viewer/pull/111) の通常 push 前検査と初回レビューは成功。master 統合後の差分は容量管理の2ファイルのみで、最新 head の再レビューと3 OS CI は実行中。
+  - 独立 PR の通常 push 前検査とレビューは成功。master 統合後の差分は容量管理の2ファイルのみで、最新 head の再レビューと3 OS CI も成功した。
 
 - [x] V8 検査が Cargo の標準エラー出力を JSON に混ぜる問題は [PR #110](https://github.com/HiroyukiFuruno/katana-document-viewer/pull/110) で修正し、レビュー・3 OS CI・preflight 成功後、master `4f8e3bfb` にマージ。Issue #109 は CLOSED。公開候補へ統合し、既存 metadata-only の検査も保持して自己テストと metadata 検査が成功。通常のリンク検査と正式 release-check は公開前に実施する。
 
