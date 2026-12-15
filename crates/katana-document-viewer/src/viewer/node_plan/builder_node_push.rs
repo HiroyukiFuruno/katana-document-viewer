@@ -47,7 +47,7 @@ impl<'a> ViewerNodePlanBuilder<'a> {
         planned: &PlannedNode,
         context: ViewerNodeContext<'_>,
     ) -> ViewerRect {
-        let x = self.content_padding_x() + Self::planned_node_x(node, planned, context);
+        let x = Self::planned_node_x(node, planned, context);
         let width = self.planned_rect_width(x, &planned.kind);
         ViewerRect {
             x,
@@ -400,18 +400,8 @@ impl<'a> ViewerNodePlanBuilder<'a> {
         (self.input.viewport.width - horizontal_padding).max(1.0)
     }
 
-    fn content_padding_x(&self) -> f32 {
-        match self.height_mode() {
-            ViewerHeightMode::InteractivePreview => {
-                f32::from(KDV_INTERACTIVE_PREVIEW_SURFACE_HORIZONTAL_PADDING_PX)
-            }
-            ViewerHeightMode::ExportSurface => 0.0,
-        }
-    }
-
     fn planned_rect_width(&self, x: f32, kind: &ViewerNodeKind) -> f32 {
-        let content_padding_x = self.content_padding_x();
-        let local_indent = (x - content_padding_x).max(0.0);
+        let local_indent = x.max(0.0);
         let width = match self.paragraph_layout {
             ParagraphLayout::SoftWrap => self.content_width(),
             ParagraphLayout::PreserveSourceRows

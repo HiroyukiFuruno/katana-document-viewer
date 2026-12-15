@@ -735,7 +735,7 @@ fn heading_hover_preserves_hit_geometry_and_paragraph() -> Result<(), Box<dyn st
                 .starts_with("This document is a comprehensive")
         })
         .ok_or("missing sample paragraph")?;
-    assert_eq!(12.0, heading.rect.x);
+    assert_eq!(0.0, heading.rect.x);
     assert_eq!(32.0, heading.rect.height);
     let hovered = scene
         .tree
@@ -760,6 +760,20 @@ fn heading_hover_preserves_hit_geometry_and_paragraph() -> Result<(), Box<dyn st
         })
         .ok_or("hover must retain the paragraph hit")?;
     assert_eq!(paragraph.rect.y as usize, paragraph_hit.rect.y);
+    Ok(())
+}
+
+#[test]
+fn sample_heading_uses_regular_preview_spans() -> Result<(), Box<dyn std::error::Error>> {
+    let scene = PreviewCrop::render_score_scene("katana/sample.md", true)?;
+    let heading = find_text_node(scene.tree.root(), "KatanA Rendering")
+        .ok_or("sample heading text node must be present")?;
+    assert_eq!("heading", heading.props().text.role);
+    assert!(
+        heading.props().text.spans.iter().all(|span| !span.style.bold),
+        "ordinary Markdown heading must not acquire bold inline spans: {:?}",
+        heading.props().text.spans
+    );
     Ok(())
 }
 
