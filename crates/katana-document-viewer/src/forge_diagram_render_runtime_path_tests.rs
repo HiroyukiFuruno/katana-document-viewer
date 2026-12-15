@@ -48,9 +48,11 @@ fn empty_render_output_without_diagnostics_is_rejected() {
     };
     let mut output = raw_output();
     output.svg.clear();
+    output.width = 20.0;
+    output.height = 10.0;
     output.diagnostics.warnings.clear();
     let result = KrrDiagramRenderEngine::rendered_diagram_from_output(request, Ok(output));
-    assert!(result.is_err_and(|message| message.contains("without positive dimensions")));
+    assert!(result.is_err_and(|message| message.contains("empty SVG")));
 }
 
 #[test]

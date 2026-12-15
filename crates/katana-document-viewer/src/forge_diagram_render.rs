@@ -223,6 +223,7 @@ impl KrrDiagramRenderEngine {
 
     fn validate_render_output(output: &katana_render_runtime::RenderOutput) -> Result<(), String> {
         if output.diagnostics.errors.is_empty()
+            && !output.svg.trim().is_empty()
             && output.width.is_finite()
             && output.height.is_finite()
             && output.width > 0.0
@@ -237,7 +238,9 @@ impl KrrDiagramRenderEngine {
             .chain(&output.diagnostics.warnings)
             .cloned()
             .collect::<Vec<_>>();
-        Err(if diagnostics.is_empty() {
+        Err(if diagnostics.is_empty() && output.svg.trim().is_empty() {
+            "diagram renderer returned empty SVG".to_string()
+        } else if diagnostics.is_empty() {
             "diagram renderer returned no SVG dimensions".to_string()
         } else {
             diagnostics.join("; ")
