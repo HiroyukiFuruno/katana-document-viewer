@@ -311,17 +311,35 @@ build = "build.rs"
         (fixture / "build.rs").write_text(
             """use std::{env, thread, time::Duration};
 
+#[cfg(unix)]
+static GOT_INT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+#[cfg(unix)]
+extern "C" fn on_int(_: i32) {
+    GOT_INT.store(true, std::sync::atomic::Ordering::SeqCst);
+}
+
 fn main() {
     #[cfg(unix)]
     if env::var_os("KDV_FIXTURE_IGNORE_TERM").is_some() {
         unsafe extern "C" { fn signal(signal: i32, handler: usize) -> usize; }
         unsafe { signal(15, 1); }
     }
+    #[cfg(unix)]
+    if env::var_os("KDV_FIXTURE_IGNORE_INT").is_some() {
+        unsafe extern "C" { fn signal(signal: i32, handler: usize) -> usize; }
+        unsafe { signal(2, on_int as *const () as usize); }
+    }
     if let Ok(marker) = env::var("KDV_FIXTURE_MARKER") {
         std::fs::write(marker, std::process::id().to_string()).unwrap();
     }
     if let Ok(release) = env::var("KDV_FIXTURE_RELEASE") {
         while !std::path::Path::new(&release).exists() {
+            #[cfg(unix)]
+            if GOT_INT.load(std::sync::atomic::Ordering::SeqCst) {
+                if let Ok(marker) = env::var("KDV_FIXTURE_SIGNAL_MARKER") {
+                    std::fs::write(marker, "received").unwrap();
+                }
+            }
             thread::sleep(Duration::from_millis(20));
         }
     }
@@ -505,6 +523,52 @@ fn main() {
                 if process.poll() is None:
                     process.kill()
                     process.wait(timeout=5)
+
+    @unittest.skipUnless(os.name == "posix", "SIGINT forwarding is POSIX-specific")
+    def test_sigint_keeps_output_until_real_cargo_child_exits(self):
+        with tempfile.TemporaryDirectory() as directory:
+            workspace = Path(directory)
+            root = workspace / "scoped"
+            root.mkdir()
+            fixture = self.make_fixture(workspace)
+            receipt = workspace / "interrupted.json"
+            marker = workspace / "cargo-child-alive"
+            signal_marker = workspace / "child-received-sigint"
+            release = workspace / "release-child"
+            args = [sys.executable, str(SCRIPT), "--root", str(root), "--receipt", str(receipt), "--", "build", "--offline", "--manifest-path", str(fixture / "Cargo.toml")]
+            process = subprocess.Popen(args, env={**os.environ, "KDV_FIXTURE_RELEASE": str(release), "KDV_FIXTURE_MARKER": str(marker), "KDV_FIXTURE_IGNORE_INT": "1", "KDV_FIXTURE_SIGNAL_MARKER": str(signal_marker)}, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, text=True)
+            try:
+                self.wait_for_children(root, 1, process)
+                deadline = time.monotonic() + 30
+                while not marker.exists() and process.poll() is None and time.monotonic() < deadline:
+                    time.sleep(0.02)
+                self.assertTrue(marker.exists(), f"the real cargo child did not reach the hold point; wrapper exit={process.poll()}")
+                process.send_signal(signal.SIGINT)
+                deadline = time.monotonic() + 10
+                while not signal_marker.exists() and process.poll() is None and time.monotonic() < deadline:
+                    time.sleep(0.02)
+                self.assertTrue(signal_marker.exists(), "the live child must observe the forwarded SIGINT")
+                self.assertIsNone(process.poll(), "wrapper must wait for its child before cleanup")
+                self.assertEqual(len(self.child_directories(root)), 1)
+                release.touch()
+                self.assertEqual(process.wait(timeout=15), 128 + signal.SIGINT)
+                self.assertEqual(self.child_directories(root), [])
+                self.assertEqual(json.loads(receipt.read_text(encoding="utf-8"))["retained_bytes"], 0)
+            finally:
+                release.touch()
+                if process.poll() is None:
+                    try:
+                        process.wait(timeout=15)
+                    except subprocess.TimeoutExpired:
+                        for owned in root.glob("kdv-cargo-*/.kdv-scoped-cargo.json"):
+                            try:
+                                group = json.loads(owned.read_text(encoding="utf-8"))["process_group"]
+                                if isinstance(group, int) and group > 0:
+                                    os.killpg(group, signal.SIGKILL)
+                            except (OSError, ValueError, KeyError):
+                                continue
+                        process.kill()
+                        process.wait(timeout=5)
 
     @unittest.skipUnless(os.name == "posix", "lease recovery is POSIX-specific")
     def test_killed_parent_is_reaped_only_after_its_child_exits(self):
