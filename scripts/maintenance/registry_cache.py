@@ -36,14 +36,15 @@ def settings(checkout: Path, args: list[str], env: dict[str, str]) -> dict[str, 
     executable = shutil.which("sccache", path=env.get("PATH"))
     if not executable:
         return {}
-    root = Path.home() / ".cache" / "katana" / f"sccache-{sys.platform}-{platform.machine()}"
+    machine = platform.machine()
+    root = Path.home() / ".cache" / "katana" / f"sccache-{sys.platform}-{machine}"
     try:
         root.mkdir(mode=0o700, parents=True, exist_ok=True)
     except OSError:
         return {}
     return {
         "SCCACHE_DIR": str(root / "objects"),
-        "SCCACHE_CACHE_SIZE": "8G",
+        "SCCACHE_CACHE_SIZE": "4G" if (sys.platform, machine) == ("darwin", "arm64") else "8G",
         "SCCACHE_SERVER_UDS": str(root / "server.sock"),
         "SCCACHE_CONF": os.devnull,
         "RUSTC_WRAPPER": str(Path(__file__).with_name("registry-cache-wrapper.sh")),

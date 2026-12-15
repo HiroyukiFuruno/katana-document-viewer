@@ -63,12 +63,16 @@ class RegistryCacheTest(unittest.TestCase):
         settings = cache["settings"]
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            with patch("pathlib.Path.home", return_value=root), patch("shutil.which", return_value="/usr/bin/sccache"):
-                actual = settings(root / "checkout", ["test", "--locked"], {"PATH": "/bin"})
-            self.assertEqual(actual["SCCACHE_CACHE_SIZE"], "8G")
-            self.assertEqual(actual["WORKSPACE_SCCACHE"], "/usr/bin/sccache")
-            self.assertTrue(actual["SCCACHE_DIR"].endswith("/objects"))
-            self.assertEqual(actual["RUSTC_WRAPPER"], str(WRAPPER))
+            for system, machine, limit in (("darwin", "arm64", "4G"), ("darwin", "x86_64", "8G"),
+                                           ("linux", "aarch64", "8G")):
+                with self.subTest(system=system, machine=machine), patch("sys.platform", system), \
+                        patch("platform.machine", return_value=machine), patch("pathlib.Path.home", return_value=root), \
+                        patch("shutil.which", return_value="/usr/bin/sccache"):
+                    actual = settings(root / "checkout", ["test", "--locked"], {"PATH": "/bin"})
+                self.assertEqual(actual["SCCACHE_CACHE_SIZE"], limit)
+                self.assertEqual(actual["WORKSPACE_SCCACHE"], "/usr/bin/sccache")
+                self.assertTrue(actual["SCCACHE_DIR"].endswith(f"/sccache-{system}-{machine}/objects"))
+                self.assertEqual(actual["RUSTC_WRAPPER"], str(WRAPPER))
 
     def test_explicit_settings_and_formal_commands_are_preserved(self):
         settings = cache["settings"]
