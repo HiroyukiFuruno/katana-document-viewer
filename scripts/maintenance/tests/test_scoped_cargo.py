@@ -329,6 +329,11 @@ fn main() {
         unsafe extern "C" { fn signal(signal: i32, handler: usize) -> usize; }
         unsafe { signal(2, on_int as *const () as usize); }
     }
+    #[cfg(unix)]
+    if env::var_os("KDV_FIXTURE_IGNORE_HUP").is_some() {
+        unsafe extern "C" { fn signal(signal: i32, handler: usize) -> usize; }
+        unsafe { signal(1, on_int as *const () as usize); }
+    }
     if let Ok(marker) = env::var("KDV_FIXTURE_MARKER") {
         std::fs::write(marker, std::process::id().to_string()).unwrap();
     }
@@ -526,6 +531,13 @@ fn main() {
 
     @unittest.skipUnless(os.name == "posix", "SIGINT forwarding is POSIX-specific")
     def test_sigint_keeps_output_until_real_cargo_child_exits(self):
+        self.assert_signal_keeps_output_until_child_exits(signal.SIGINT, "KDV_FIXTURE_IGNORE_INT")
+
+    @unittest.skipUnless(os.name == "posix", "SIGHUP forwarding is POSIX-specific")
+    def test_sighup_keeps_output_until_real_cargo_child_exits(self):
+        self.assert_signal_keeps_output_until_child_exits(signal.SIGHUP, "KDV_FIXTURE_IGNORE_HUP")
+
+    def assert_signal_keeps_output_until_child_exits(self, signum, fixture_flag):
         with tempfile.TemporaryDirectory() as directory:
             workspace = Path(directory)
             root = workspace / "scoped"
@@ -536,22 +548,24 @@ fn main() {
             signal_marker = workspace / "child-received-sigint"
             release = workspace / "release-child"
             args = [sys.executable, str(SCRIPT), "--root", str(root), "--receipt", str(receipt), "--", "build", "--offline", "--manifest-path", str(fixture / "Cargo.toml")]
-            process = subprocess.Popen(args, env={**os.environ, "KDV_FIXTURE_RELEASE": str(release), "KDV_FIXTURE_MARKER": str(marker), "KDV_FIXTURE_IGNORE_INT": "1", "KDV_FIXTURE_SIGNAL_MARKER": str(signal_marker)}, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, text=True)
+            process = subprocess.Popen(args, env={**os.environ, "KDV_FIXTURE_RELEASE": str(release), "KDV_FIXTURE_MARKER": str(marker), fixture_flag: "1", "KDV_FIXTURE_SIGNAL_MARKER": str(signal_marker)}, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, text=True)
+            group = None
             try:
-                self.wait_for_children(root, 1, process)
+                owned = self.wait_for_children(root, 1, process)[0]
                 deadline = time.monotonic() + 30
                 while not marker.exists() and process.poll() is None and time.monotonic() < deadline:
                     time.sleep(0.02)
                 self.assertTrue(marker.exists(), f"the real cargo child did not reach the hold point; wrapper exit={process.poll()}")
-                process.send_signal(signal.SIGINT)
+                group = json.loads((owned / ".kdv-scoped-cargo.json").read_text(encoding="utf-8"))["process_group"]
+                process.send_signal(signum)
                 deadline = time.monotonic() + 10
                 while not signal_marker.exists() and process.poll() is None and time.monotonic() < deadline:
                     time.sleep(0.02)
-                self.assertTrue(signal_marker.exists(), "the live child must observe the forwarded SIGINT")
+                self.assertTrue(signal_marker.exists(), "the live child must observe the forwarded signal")
                 self.assertIsNone(process.poll(), "wrapper must wait for its child before cleanup")
                 self.assertEqual(len(self.child_directories(root)), 1)
                 release.touch()
-                self.assertEqual(process.wait(timeout=15), 128 + signal.SIGINT)
+                self.assertEqual(process.wait(timeout=15), 128 + signum)
                 self.assertEqual(self.child_directories(root), [])
                 self.assertEqual(json.loads(receipt.read_text(encoding="utf-8"))["retained_bytes"], 0)
             finally:
@@ -569,6 +583,17 @@ fn main() {
                                 continue
                         process.kill()
                         process.wait(timeout=5)
+                if isinstance(group, int) and group > 0:
+                    alive = runpy.run_path(str(SCRIPT))["group_is_alive"]
+                    deadline = time.monotonic() + 15
+                    while alive(group) and time.monotonic() < deadline:
+                        time.sleep(0.02)
+                    if alive(group):
+                        os.killpg(group, signal.SIGKILL)
+                        deadline = time.monotonic() + 5
+                        while alive(group) and time.monotonic() < deadline:
+                            time.sleep(0.02)
+                    self.assertFalse(alive(group), "fixture process group must exit before temporary cleanup")
 
     @unittest.skipUnless(os.name == "posix", "lease recovery is POSIX-specific")
     def test_killed_parent_is_reaped_only_after_its_child_exits(self):
