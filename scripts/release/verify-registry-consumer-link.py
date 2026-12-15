@@ -19,12 +19,21 @@ ROOT = Path(__file__).resolve().parents[2]
 TEMPLATE = ROOT / "tools/kdv-v8-registry-consumer"
 REGISTRY_SOURCE = "registry+https://github.com/rust-lang/crates.io-index"
 EXPECTED_V8_VERSION = "152.2.0"
-EXPECTED_KRR_VERSION = "0.4.25"
-EXPECTED_OFFICE_PACKAGES = {
-    "office2pdf": "0.11.1",
-    "office2pdf-docx-rs": "0.2.0",
-    "office2pdf-umya-spreadsheet": "0.2.0",
-}
+
+
+def locked_registry_version(name: str, lock_path: Path | None = None) -> str:
+    lock = toml_loads((lock_path or ROOT / "Cargo.lock").read_text(encoding="utf-8"))
+    matches = [package["version"] for package in lock["package"]
+               if package.get("name") == name and package.get("source") == REGISTRY_SOURCE]
+    if len(matches) != 1:
+        raise ValueError(f"Cargo.lock must contain exactly one registry version of {name}")
+    return matches[0]
+
+
+EXPECTED_KRR_VERSION = locked_registry_version("katana-render-runtime")
+EXPECTED_OFFICE_PACKAGES = {name: locked_registry_version(name) for name in (
+    "office2pdf", "office2pdf-docx-rs", "office2pdf-umya-spreadsheet"
+)}
 VERSION_RE = re.compile(r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$")
 ROOT_V8_LINE = re.compile(r"^v8 v(?P<version>[^\s]+)", re.MULTILINE)
 
@@ -247,6 +256,21 @@ def validate(version: str) -> list[str]:
 
 
 def self_test() -> None:
+    with tempfile.TemporaryDirectory(prefix="kdv-consumer-lock-test-") as directory:
+        lock_path = Path(directory) / "Cargo.lock"
+        lock_path.write_text(
+            '[[package]]\nname = "example"\nversion = "1.2.3"\n'
+            f'source = "{REGISTRY_SOURCE}"\n', encoding="utf-8"
+        )
+        assert locked_registry_version("example", lock_path) == "1.2.3"
+        lock_path.write_text(lock_path.read_text(encoding="utf-8").replace("1.2.3", "1.2.4"), encoding="utf-8")
+        assert locked_registry_version("example", lock_path) == "1.2.4"
+        try:
+            locked_registry_version("missing", lock_path)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("missing registry package must fail closed")
     with tempfile.TemporaryDirectory(prefix="kdv-v8-registry-consumer-self-test-") as directory:
         manifest_path = prepare_consumer(Path(directory), "0.5.6") / "Cargo.toml"
         assert not manifest_errors(manifest_path, "0.5.6")
@@ -286,15 +310,15 @@ def self_test() -> None:
     missing_office["packages"] = [
         package for package in missing_office["packages"] if package["name"] != "office2pdf"
     ]
-    assert "fresh consumer must resolve exactly office2pdf 0.11.1." in package_errors(
+    assert f"fresh consumer must resolve exactly office2pdf {EXPECTED_OFFICE_PACKAGES['office2pdf']}." in package_errors(
         missing_office, "0.5.6"
     )
     published_krr = registry_metadata()
-    published_krr["packages"][2]["version"] = "0.4.25"
+    published_krr["packages"][2]["version"] = EXPECTED_KRR_VERSION
     assert package_errors(published_krr, "0.5.6") == []
     previous_krr = registry_metadata()
-    previous_krr["packages"][2]["version"] = "0.4.24"
-    assert "fresh consumer must resolve exactly katana-render-runtime 0.4.25." in package_errors(
+    previous_krr["packages"][2]["version"] = "0.0.0"
+    assert f"fresh consumer must resolve exactly katana-render-runtime {EXPECTED_KRR_VERSION}." in package_errors(
         previous_krr, "0.5.6"
     )
     metadata["packages"].append({"name": "v8", "version": "152.2.0", "source": "git+https://example.invalid/v8"})

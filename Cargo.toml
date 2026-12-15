@@ -37,7 +37,7 @@ image = { version = "0.25", default-features = false, features = ["bmp", "gif", 
 ironcalc = "=0.9.1"
 libc = "=0.2.191"
 minifb = "0.29"
-office2pdf = { package = "office2pdf", version = "=0.11.1" }
+office2pdf = { package = "office2pdf", version = "=0.12.0" }
 process_control = "5.2"
 resvg = "0.51"
 skarn-sandbox = "=1.0.1"
