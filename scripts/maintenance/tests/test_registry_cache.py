@@ -119,7 +119,7 @@ class RegistryCacheTest(unittest.TestCase):
             run(registry / "index" / "crate", "--crate-type", "bin")
             run(registry / "index" / "crate", "--crate-type", "lib", "-Cincremental=tmp")
             run(registry / "index" / "crate", "--crate-type", "lib", extra={"CARGO_PRIMARY_PACKAGE": "1"})
-            run(registry / "index" / "katana-ui-core-0.8.1", "--crate-type", "lib", extra={"CARGO_PKG_NAME": "katana-ui-core"})
+            run(registry / "index" / "katana-ui-core-0.8.2", "--crate-type", "lib", extra={"CARGO_PKG_NAME": "katana-ui-core"})
             self.assertFalse(calls.exists())
             run(registry / "index" / "crate", "--crate-type", "lib")
             self.assertEqual(calls.read_text(), "cache")
