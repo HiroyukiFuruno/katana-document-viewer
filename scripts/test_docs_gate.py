@@ -136,6 +136,37 @@ class GateTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('checked-out HEAD', result.stderr)
 
+    def test_full_push_respects_valid_jobs_environment(self):
+        outside = tempfile.TemporaryDirectory()
+        self.addCleanup(outside.cleanup)
+        outside_root = Path(outside.name)
+        capture = outside_root / 'just-args'
+        fake_bin = outside_root / 'bin'
+        fake_bin.mkdir()
+        fake_just = fake_bin / 'just'
+        fake_just.write_text('#!/bin/sh\nprintf "%s\\n" "$@" > "$JUST_CAPTURE"\n', encoding='utf-8')
+        fake_just.chmod(0o755)
+        self.env.update(PATH=f'{fake_bin}{os.pathsep}{self.env["PATH"]}', JUST_CAPTURE=str(capture))
+        update = f'refs/heads/master {self.base} refs/heads/master {self.base}\n'
+        for jobs in ('1', '999', None):
+            with self.subTest(jobs=jobs):
+                if jobs is None:
+                    self.env.pop('JOBS', None)
+                else:
+                    self.env['JOBS'] = jobs
+                result = self.run_gate('push', 'unused', input=update)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(capture.read_text().splitlines(), [f'JOBS={jobs or "2"}', 'check'])
+
+    def test_full_push_rejects_unsafe_jobs_environment(self):
+        for value in ('0', '-1', 'workers'):
+            with self.subTest(value=value):
+                self.env['JOBS'] = value
+                update = f'refs/heads/master {self.base} refs/heads/master {self.base}\n'
+                result = self.run_gate('push', 'unused', input=update)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn('JOBS', result.stderr)
+
     def test_existing_push_and_new_branch(self):
         self.docs()
         self.git('checkout','-b','docs/update')

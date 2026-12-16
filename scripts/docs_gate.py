@@ -13,6 +13,7 @@ from urllib.parse import unquote, urlsplit
 DOCS = frozenset({"README.md", "README.ja.md", "README.en.md", 'docs/current-preview-crop.md', 'docs/karui-postprocess-evaluation.md', 'docs/persistent-document-cache.md'})
 ZERO = re.compile(r"^0+$")
 OID = re.compile(r"^[0-9a-f]{40,64}$")
+JOBS = re.compile(r"^[1-9][0-9]*$")
 FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 HTML_LINK = re.compile(r"\b(?:href|src)\s*=\s*(['\"])(.*?)\1", re.IGNORECASE)
 REFERENCE = re.compile(r"^ {0,3}\[[^\]]+\]:\s*(?:<([^>]+)>|(\S+))")
@@ -183,6 +184,13 @@ def hook_full(command):
     return subprocess.call(command)
 
 
+def validation_jobs():
+    value = os.environ.get("JOBS", "2")
+    if not JOBS.fullmatch(value):
+        raise ValueError("JOBS must be a positive decimal integer")
+    return value
+
+
 def full_push(updates):
     # The existing full hook tests the checkout, so do not let it authorize a
     # different incoming tip or dirty checkout. Deletions are not buildable.
@@ -200,7 +208,12 @@ def full_push(updates):
     except (ValueError, subprocess.CalledProcessError) as error:
         print(error, file=sys.stderr)
         return 1
-    result = hook_full(["just", "JOBS=2", "check"])
+    try:
+        jobs = validation_jobs()
+    except ValueError as error:
+        print(error, file=sys.stderr)
+        return 1
+    result = hook_full(["just", f"JOBS={jobs}", "check"])
     if result:
         return result
     if git("rev-parse", "HEAD").decode().strip() != head or git("status", "--porcelain"):
