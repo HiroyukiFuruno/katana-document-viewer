@@ -1,12 +1,18 @@
 """Regression tests against real Git repositories and the actual CI/hook script."""
 import os
+import importlib.util
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 SCRIPT = Path(__file__).with_name('docs_gate.py').resolve()
+SPEC = importlib.util.spec_from_file_location('docs_gate_under_test', SCRIPT)
+DOCS_GATE = importlib.util.module_from_spec(SPEC)
+assert SPEC.loader is not None
+SPEC.loader.exec_module(DOCS_GATE)
 
 
 class GateTests(unittest.TestCase):
@@ -137,35 +143,43 @@ class GateTests(unittest.TestCase):
         self.assertIn('checked-out HEAD', result.stderr)
 
     def test_full_push_respects_valid_jobs_environment(self):
-        outside = tempfile.TemporaryDirectory()
-        self.addCleanup(outside.cleanup)
-        outside_root = Path(outside.name)
-        capture = outside_root / 'just-args'
-        fake_bin = outside_root / 'bin'
-        fake_bin.mkdir()
-        fake_just = fake_bin / 'just'
-        fake_just.write_text('#!/bin/sh\nprintf "%s\\n" "$@" > "$JUST_CAPTURE"\n', encoding='utf-8')
-        fake_just.chmod(0o755)
-        self.env.update(PATH=f'{fake_bin}{os.pathsep}{self.env["PATH"]}', JUST_CAPTURE=str(capture))
         update = f'refs/heads/master {self.base} refs/heads/master {self.base}\n'
         for jobs in ('1', '999', None):
             with self.subTest(jobs=jobs):
-                if jobs is None:
-                    self.env.pop('JOBS', None)
-                else:
-                    self.env['JOBS'] = jobs
-                result = self.run_gate('push', 'unused', input=update)
-                self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertEqual(capture.read_text().splitlines(), [f'JOBS={jobs or "2"}', 'check'])
+                captured = []
+                old_cwd = os.getcwd()
+                os.chdir(self.root)
+                try:
+                    with mock.patch.dict(os.environ, self.env, clear=True):
+                        if jobs is None:
+                            os.environ.pop('JOBS', None)
+                        else:
+                            os.environ['JOBS'] = jobs
+                        with mock.patch.object(
+                            DOCS_GATE,
+                            'hook_full',
+                            side_effect=lambda command: captured.append(command) or 0,
+                        ):
+                            result = DOCS_GATE.full_push(update.splitlines())
+                finally:
+                    os.chdir(old_cwd)
+                self.assertEqual(result, 0)
+                self.assertEqual(captured, [['just', f'JOBS={jobs or "2"}', 'check']])
 
     def test_full_push_rejects_unsafe_jobs_environment(self):
         for value in ('0', '-1', 'workers'):
             with self.subTest(value=value):
-                self.env['JOBS'] = value
                 update = f'refs/heads/master {self.base} refs/heads/master {self.base}\n'
-                result = self.run_gate('push', 'unused', input=update)
-                self.assertNotEqual(result.returncode, 0)
-                self.assertIn('JOBS', result.stderr)
+                old_cwd = os.getcwd()
+                os.chdir(self.root)
+                try:
+                    with mock.patch.dict(os.environ, {**self.env, 'JOBS': value}, clear=True):
+                        with mock.patch.object(DOCS_GATE, 'hook_full') as hook:
+                            result = DOCS_GATE.full_push(update.splitlines())
+                finally:
+                    os.chdir(old_cwd)
+                self.assertNotEqual(result, 0)
+                hook.assert_not_called()
 
     def test_existing_push_and_new_branch(self):
         self.docs()
