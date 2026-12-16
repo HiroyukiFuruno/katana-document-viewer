@@ -45,7 +45,12 @@ def stable_stat(path: Path) -> tuple[str, int, int, int]:
     return value, after.st_ino, after.st_size, after.st_mtime_ns
 
 
-def candidates(explicit: list[str], patterns: list[str], begin_ns: int) -> list[Path]:
+def candidates(
+    explicit: list[str],
+    patterns: list[str],
+    begin_ns: int,
+    alternatives: list[str] | None = None,
+) -> list[Path]:
     import glob
 
     values = []
@@ -65,6 +70,16 @@ def candidates(explicit: list[str], patterns: list[str], begin_ns: int) -> list[
         if not matches:
             raise ValueError(f"binary glob has no new executable candidates: {pattern}")
         values.extend(matches)
+    alternative_values = []
+    for pattern in alternatives or []:
+        for value in sorted(glob.glob(pattern, recursive=True)):
+            path = Path(value)
+            if path.is_file() and not path.is_symlink() and path.stat().st_mode & 0o111 and path.stat().st_mtime_ns > begin_ns:
+                alternative_values.append(path)
+    if alternatives and not alternative_values:
+        joined = ", ".join(alternatives)
+        raise ValueError(f"alternative binary globs have no new executable candidates: {joined}")
+    values.extend(alternative_values)
     if not values:
         raise ValueError("at least one binary or binary glob is required")
     result: list[Path] = []
@@ -75,13 +90,19 @@ def candidates(explicit: list[str], patterns: list[str], begin_ns: int) -> list[
     return sorted(result)
 
 
-def stage(receipt: Path, explicit: list[str], patterns: list[str], output: Path) -> list[Path]:
+def stage(
+    receipt: Path,
+    explicit: list[str],
+    patterns: list[str],
+    output: Path,
+    alternatives: list[str] | None = None,
+) -> list[Path]:
     begin_ns = load_begin_ns(receipt)
     output = output.resolve()
     if "target" not in output.parts or "acceptance" not in output.parts:
         raise ValueError("output must be below target/acceptance")
     output.mkdir(parents=True, exist_ok=True)
-    inputs = candidates(explicit, patterns, begin_ns)
+    inputs = candidates(explicit, patterns, begin_ns, alternatives)
     chosen: dict[str, Path] = {}
     for path in inputs:
         name = path.name
@@ -109,10 +130,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--receipt", type=Path, required=True)
     parser.add_argument("--binary", action="append", default=[])
     parser.add_argument("--binary-glob", action="append", default=[])
+    parser.add_argument("--binary-glob-alternative", action="append", default=[])
     parser.add_argument("--output-dir", type=Path, required=True)
     args = parser.parse_args(argv)
     try:
-        for path in stage(args.receipt, args.binary, args.binary_glob, args.output_dir):
+        for path in stage(args.receipt, args.binary, args.binary_glob, args.output_dir, args.binary_glob_alternative):
             print(path)
     except (OSError, ValueError) as error:
         print(f"stage acceptance binaries: {error}", file=sys.stderr)

@@ -22,8 +22,10 @@ KAL := env_var_or_default("KAL", KAL_ROOT + "/bin/kal")
 STORYBOOK_TARGET_DIR := env_var_or_default("STORYBOOK_TARGET_DIR", REPO_ROOT + "/target")
 STORYBOOK_FRAMES := env_var_or_default("STORYBOOK_FRAMES", "0")
 STORYBOOK_PROVENANCE_RECEIPT := env_var_or_default("STORYBOOK_PROVENANCE_RECEIPT", REPO_ROOT + "/target/acceptance/source-provenance.json")
-STORYBOOK_CAPTURE_BINARY := env_var_or_default("STORYBOOK_CAPTURE_BINARY", REPO_ROOT + "/target/release/kdv-storybook")
-STORYBOOK_CAPTURE_TEST_BINARY_GLOB := env_var_or_default("STORYBOOK_CAPTURE_TEST_BINARY_GLOB", REPO_ROOT + "/target/debug/build/kdv-storybook/*/out/kdv_storybook-*")
+STORYBOOK_ACCEPTANCE_TARGET_DIR := env_var_or_default("CARGO_TARGET_DIR", REPO_ROOT + "/target")
+STORYBOOK_CAPTURE_BINARY := env_var_or_default("STORYBOOK_CAPTURE_BINARY", STORYBOOK_ACCEPTANCE_TARGET_DIR + "/release/kdv-storybook")
+STORYBOOK_CAPTURE_TEST_BINARY_GLOB := env_var_or_default("STORYBOOK_CAPTURE_TEST_BINARY_GLOB", STORYBOOK_ACCEPTANCE_TARGET_DIR + "/debug/deps/kdv_storybook-*")
+STORYBOOK_CAPTURE_TEST_BINARY_GLOB_CURRENT := env_var_or_default("STORYBOOK_CAPTURE_TEST_BINARY_GLOB_CURRENT", STORYBOOK_ACCEPTANCE_TARGET_DIR + "/debug/build/kdv-storybook/*/out/kdv_storybook-*")
 STORYBOOK_PROVENANCE_BINARY_DIR := REPO_ROOT + "/target/acceptance/provenance-binaries"
 STORYBOOK_PROVENANCE_BINARY := STORYBOOK_PROVENANCE_BINARY_DIR + "/kdv-storybook"
 STORYBOOK_PROVENANCE_TEST_BINARY_GLOB := STORYBOOK_PROVENANCE_BINARY_DIR + "/kdv_storybook-*"
@@ -335,7 +337,7 @@ storybook-release-acceptance-artifacts:
     python3 scripts/release/acceptance_provenance_contract.py begin --receipt "{{STORYBOOK_PROVENANCE_RECEIPT}}" --binary "{{STORYBOOK_PROVENANCE_BINARY}}" --binary-glob "{{STORYBOOK_PROVENANCE_TEST_BINARY_GLOB}}"
     {{RTK_CMD}}just storybook-acceptance-artifact
     {{RTK_CMD}}just storybook-live-acceptance-artifact
-    python3 scripts/release/stage_acceptance_binaries.py --receipt "{{STORYBOOK_PROVENANCE_RECEIPT}}" --binary "{{STORYBOOK_CAPTURE_BINARY}}" --binary-glob "{{STORYBOOK_CAPTURE_TEST_BINARY_GLOB}}" --output-dir "{{STORYBOOK_PROVENANCE_BINARY_DIR}}"
+    python3 scripts/release/stage_acceptance_binaries.py --receipt "{{STORYBOOK_PROVENANCE_RECEIPT}}" --binary "{{STORYBOOK_CAPTURE_BINARY}}" --binary-glob-alternative "{{STORYBOOK_CAPTURE_TEST_BINARY_GLOB}}" --binary-glob-alternative "{{STORYBOOK_CAPTURE_TEST_BINARY_GLOB_CURRENT}}" --output-dir "{{STORYBOOK_PROVENANCE_BINARY_DIR}}"
     python3 scripts/release/acceptance_provenance_contract.py finish --receipt "{{STORYBOOK_PROVENANCE_RECEIPT}}" --binary "{{STORYBOOK_PROVENANCE_BINARY}}"
 
 # Run vendor-free Storybook contract tests
