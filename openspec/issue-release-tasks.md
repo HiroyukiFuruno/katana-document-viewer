@@ -10,6 +10,10 @@
 棚卸し開始時の確認日: 2026-12-07。棚卸し開始時の `release/v0.5.15` の基点は `b2a5d7a8e27f528444efbad1ff9dacec866d4b25`。v0.5.14 は公開済みで、次版 v0.5.15 の実装・検証中。過去の未チェック項目は現行証拠と照合できたものだけを完了へ更新し、証拠がない条件は未完のまま残す。#65 の現行測定は `tmp/issue65-astra-20261207/report.md` に保持する。
 
 - KUC #237 の修正を含む [v0.8.3](https://github.com/HiroyukiFuruno/katana-ui-core/releases/tag/v0.8.3) を registry から取得。公開版で既知の hover matrix 4件、本文・図・export の参照スコア3件、sample 13件、操作領域と位置の各1件が成功（本文98/95、図99/95）。証跡 `tmp/v0515-release/kuc083-registry-*.log`。正式検査と公開は未完。全体検査をコミット前に開始したが source-bound 証跡がコミット後に無効になるため lint 段階で SIGINT 中断し、確定した source で再実行する。
+- PR #114 の最初の CI は Windows のジョブ数テストが Unix 用仮コマンドを実行できず失敗し、Linux は OS 固有分岐の Clippy `needless_return` で失敗。前者は OS 依存の仮実行ファイルをなくし、後者は cfg 別の戻り式へ修正した。Linux の同構造を実 Clippy で失敗→修正成功により確認し、1.100.0 でも修正後が成功。Windows 実環境と Linux の実ソース検査は更新後の CI で未確認。証跡 `tmp/v0515-release/pr114-{windows-failure,linux-failure,linux-clippy-red,linux-clippy-green,linux-clippy-1100-green}.log`。
+- レビュー P1 の Cargo 出力配置を修正。必須 glob は従来どおりすべて必須とし、旧 `debug/deps` と新 `debug/build/.../out` は別の代替候補群として少なくとも１件を必須にする。実 Cargo 1.97.1 と 1.100.1 の fixture で両配置を確認し、探索に成功。証跡 `tmp/v0515-release/pr114-cargo-layout-{old,new}.json`、`pr114-cargo-layout-real-staging.log`。正式受入とレビュー thread の解決は未完。
+- 互換範囲内の依存11件を更新。更新後の dry run は0件で、KUC 0.8.3 の hover 4件、sample 13件、参照スコア3件が成功（本文98/95、図99/95）。証跡 `tmp/v0515-release/kuc083-latest-transitive-{hover,sample,scores}.log`、`kuc083-transitive-final-dry-run.log`。正式検査・再 push・3 OS CI は未完。
+- PR #114 の初回 Linux preflight は、本文 preview が52/95、export が91/95で失敗し、図は成功した。macOS向けに更新した参照を Linux でも使う条件を調査中。候補画像を参照へ流用せず、Ubuntu 24.04・同一 fixture・フォント条件の独立 KatanA 出力を新規取得して比較する。失敗時のログ・画像は `tmp/v0515-release/pr114-preflight-failure.log`、`pr114-linux-preflight-artifact/`。更新後の Linux スコア検証は未完。
 
 ## ユーザーフィードバック
 
@@ -327,3 +331,9 @@ KDV-local DoD。関数/行 coverage 100% と既存品質・score・互換性基�
 - [x] V8 検査が Cargo の標準エラー出力を JSON に混ぜる問題は [PR #110](https://github.com/HiroyukiFuruno/katana-document-viewer/pull/110) で修正し、レビュー・3 OS CI・preflight 成功後、master `4f8e3bfb` にマージ。Issue #109 は CLOSED。公開候補へ統合し、既存 metadata-only の検査も保持して自己テストと metadata 検査が成功。通常のリンク検査と正式 release-check は公開前に実施する。
 
 - [x] 共有 Rust cache の macOS arm64 上限を実測に基づき 4 GiB に統一。KDV の同一 snapshot 比較では 2 GiB は既存86ファイルを追い出し、4 GiB は全件保持した。両条件の hit 数は同じで、速度改善は主張しない。共有担当へ結果を連携済み。[PR #113](https://github.com/HiroyukiFuruno/katana-document-viewer/pull/113) はレビュー・3 OS CI・preflight 成功後に master `f82b87fa` へマージし、公開候補へ統合。統合後の関連テスト5件が成功した。既存サーバーは停止せず、次回起動から新設定を使用する。証跡 `tmp/v0515-release/cache-capacity-study/summary.json`、`issue112-release-integration.log`。
+
+- [ ] #76 Linux の本文 preview は基準 95 点に未達。KatanA の独立出力と同じ Ubuntu 24.04 arm64・幅1187・2倍で比較し、公開版 KUC 0.8.3 の KDV は71点、PNG export は合格した。参照側の source・入力・幾何・SHA は `tmp/v0515-release/pr114-ubuntu24-producer/output/independent-producer-receipt.json`。CI は x86_64 のため、修正後にそちらでも確認する。
+  - 本文の不正 SVG が生データとして表示される問題は修正し、Linux の画像ノード回帰6件が成功。KUC の一時修正は先頭段落の折返しを改善したが全文書は72点で、起票前に解消まで確認する条件を満たしていない。KDV planner の暫定変更は43点に悪化したため戻した。証跡 `pr114-linux-html-regression.log`、`pr114-linux-independent-compare.log`、`pr114-linux-kuc-fork-original-planner-score.log`、`pr114-linux-kuc-fork-score.log`。
+  - 実文書の要素位置をソース行で照合すると、先頭の余分な段落行で KDV が約20 px 後ろにずれ、HTML 要素の行送り差でその差が徐々に縮む。KatanA の HTML は上下調整・本体・親間隔を含み、本文行高20.3に対してカーソルは20.5刻みで進む。KDV adapter は node と gap を別々に整数化するため、段落の折返しと各 HTML 間隔の双方を実測に合わせる。gap の単純な丸め変更は67点に悪化し、採用しない。証跡 `pr114-linux-all-nodes-diagnostic.log`、`pr114-linux-width-diagnostic.log`、`pr114-linux-katana-html-trace.log`、`pr114-linux-gap-rounding-score-rerun.log`。
+- [ ] #115 の複数段検証後の出力回収は未実装。既存 receipt は source・成果物の整合性を確認する一方、owner・process group・inode・lease を保持しないため、未使用確認だけで削除しない。親管理と最終利用の所有情報を追加し、使用中・証跡・共有 cache・並行処理を保護してから、実入口を2回連続で検証する。
+  - live 受入起動スクリプトは `CARGO_TARGET_DIR` 配下の実行ファイルを使用し、stage が記録する実行ファイルと一致させた。空白を含む指定先と未指定時の既定先を、実際のシェル起動テストで確認した。出力の所有・回収は別途必要。
