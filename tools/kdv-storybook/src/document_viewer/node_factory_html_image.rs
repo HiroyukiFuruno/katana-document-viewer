@@ -2,6 +2,7 @@ use super::KucNodeFactory;
 use katana_document_viewer::{
     ArtifactId, HtmlFragmentNormalizer, ViewerImageSurfaceFactory, ViewerNode, ViewerNodeKind,
 };
+use katana_ui_core::atom::Text;
 use katana_ui_core::render_model::UiNode;
 
 const SVG_DATA_PREFIXES: [&str; 3] = [
@@ -18,29 +19,55 @@ impl<'a> KucNodeFactory<'a> {
         if !matches!(node.kind, ViewerNodeKind::Html { .. }) {
             return None;
         }
+        let fragment = HtmlFragmentNormalizer::normalize(&node.source.raw.text);
         if !self.export_surface
             && HtmlFragmentNormalizer::has_malformed_image_source_attribute(&node.source.raw.text)
         {
-            return None;
+            let image = HtmlImageRef::parse(&fragment)?;
+            return self.html_image_error_node(&image);
         }
-        let fragment = HtmlFragmentNormalizer::normalize(&node.source.raw.text);
         if HtmlFragmentNormalizer::has_malformed_image_source_attribute(&fragment) {
             return None;
         }
-        let image = HtmlImageRef::parse(&fragment)?;
-        let svg = svg_payload(&image.src)?;
-        let surface = ViewerImageSurfaceFactory::from_svg_str(
+        let Some(image) = HtmlImageRef::parse(&fragment) else {
+            return None;
+        };
+        let Some(svg) = svg_payload(&image.src) else {
+            return self.html_image_error_node(&image);
+        };
+        let surface = match ViewerImageSurfaceFactory::from_svg_str(
             format!("html-data-image:{}", node.node_id.0),
             &svg,
             image.width.unwrap_or(self.content_width),
-        )
-        .ok()?;
+        ) {
+            Ok(surface) => surface,
+            Err(_) => return self.html_image_error_node(&image),
+        };
         Some(self.image_surface_node(
             node,
             &ArtifactId(format!("html-data-image:{}", node.node_id.0)),
             surface,
         ))
     }
+
+    fn html_image_error_node(&self, image: &HtmlImageRef) -> Option<UiNode> {
+        if self.export_surface || !is_svg_data_source(&image.src) {
+            return None;
+        }
+        Some(
+            Text::new("Image could not be displayed")
+                .text_role("media-error")
+                .selectable(self.interaction.selection_enabled)
+                .into(),
+        )
+    }
+}
+
+fn is_svg_data_source(src: &str) -> bool {
+    SVG_DATA_PREFIXES.iter().any(|prefix| {
+        src.get(..prefix.len())
+            .is_some_and(|head| head.eq_ignore_ascii_case(prefix))
+    })
 }
 
 struct HtmlImageRef {
@@ -71,7 +98,10 @@ fn quoted_attribute_value(tag: &str, name: &str) -> Option<String> {
 
 fn svg_payload(src: &str) -> Option<String> {
     for prefix in SVG_DATA_PREFIXES {
-        if src.len() >= prefix.len() && src[..prefix.len()].eq_ignore_ascii_case(prefix) {
+        if src
+            .get(..prefix.len())
+            .is_some_and(|head| head.eq_ignore_ascii_case(prefix))
+        {
             return percent_decode(&src[prefix.len()..]);
         }
     }
