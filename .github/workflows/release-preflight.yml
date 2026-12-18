@@ -31,6 +31,14 @@ on:
         description: Verify platform tool installation without running a Cargo test
         type: boolean
         default: false
+      verify_diagnostics:
+        description: Save font inventory and render dumps on a verify branch
+        type: boolean
+        default: false
+      verify_liberation_sans:
+        description: Add only the pinned Liberation Sans faces for Linux verification
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -184,6 +192,18 @@ jobs:
         run: |
           echo 'Install-only verification requires the Windows platform.' >&2
           exit 1
+      - name: Restrict render experiments to Linux verify branches
+        if: inputs.verify_diagnostics == true || inputs.verify_liberation_sans == true
+        env:
+          VERIFY_PLATFORM: ${{ inputs.verify_platform }}
+          VERIFY_REF: ${{ github.ref }}
+        shell: bash
+        run: |
+          if [[ "$VERIFY_PLATFORM" != linux || "$VERIFY_REF" != refs/heads/verify/* ]]; then
+            echo 'Render experiments require a Linux verify/* branch.' >&2
+            exit 1
+          fi
+
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
       - uses: dtolnay/rust-toolchain@3c5f7ea28cd621ae0bf5283f0e981fb97b8a7af9 # master
         if: inputs.verify_install_only != true
@@ -211,6 +231,43 @@ jobs:
         if: inputs.verify_platform == 'windows' && inputs.verify_install_only == true
         shell: pwsh
         run: just --version
+      - name: Install pinned Liberation Sans for the verification arm
+        if: inputs.verify_liberation_sans == true
+        shell: bash
+        run: |
+          set -euo pipefail
+          package="$RUNNER_TEMP/kdv-fonts-liberation.deb"
+          curl --fail --silent --show-error --location --proto '=https' --max-time 40 \
+            https://archive.ubuntu.com/ubuntu/pool/main/f/fonts-liberation/fonts-liberation_2.1.5-3_all.deb \
+            --output "$package"
+          printf '%s  %s\n' 065c2ab1abc9108b17d401016dc594b79750904390f095845c93bb06e1153acc "$package" | sha256sum --check -
+          dpkg-deb -x "$package" "$RUNNER_TEMP/kdv-liberation"
+          font_dir="$HOME/.local/share/fonts/kdv-verify-liberation"
+          install -d "$font_dir"
+          install -m 0644 "$RUNNER_TEMP"/kdv-liberation/usr/share/fonts/truetype/liberation/LiberationSans-*.ttf "$font_dir/"
+          fc-cache -f "$font_dir"
+
+      - name: Capture focused render inputs
+        if: inputs.verify_diagnostics == true
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/kdv-focused-render"
+          {
+            git rev-parse HEAD
+            uname -m
+            rustc --version
+            sha256sum Cargo.lock assets/fixtures/katana/sample{,_diagrams}.md
+            sha256sum assets/reference/katana/export_png/sample.png
+            for family in "Trebuchet MS" Verdana Arial sans-serif "Noto Sans CJK JP"; do
+              font="$(fc-match -f '%{file}' "$family")"
+              printf '%s: ' "$family"
+              sha256sum "$font"
+            done
+          } > "$RUNNER_TEMP/kdv-focused-render/inputs.txt"
+          echo "KDV_STORYBOOK_SCORE_DUMP_DIR=$RUNNER_TEMP/kdv-focused-render/export" >> "$GITHUB_ENV"
+          echo "KDV_STORYBOOK_PREVIEW_CROP_DUMP_DIR=$RUNNER_TEMP/kdv-focused-render/preview" >> "$GITHUB_ENV"
+
       - name: Run selected test
         if: inputs.verify_install_only != true
         shell: bash
@@ -239,3 +296,13 @@ jobs:
             echo 'No tests matched the requested filter.' >&2
             exit 1
           fi
+
+      - name: Upload focused render diagnostics
+        if: always() && inputs.verify_diagnostics == true
+        uses: actions/upload-artifact@v4
+        with:
+          name: kdv-focused-render-diagnostics
+          path: |
+            ${{ runner.temp }}/kdv-focused-render
+            ${{ runner.temp }}/focused-test.log
+          if-no-files-found: warn
