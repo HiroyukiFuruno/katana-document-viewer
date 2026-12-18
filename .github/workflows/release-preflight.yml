@@ -336,7 +336,7 @@ jobs:
       - name: Generate independent export twice
         shell: bash
         env:
-          CARGO_BUILD_JOBS: 1
+          CARGO_BUILD_JOBS: 2
           WGPU_BACKEND: vulkan
         run: |
           set -euo pipefail
@@ -361,8 +361,21 @@ jobs:
           } > "$out/inputs.txt"
           export CARGO_TARGET_DIR="$RUNNER_TEMP/katana-producer-target"
           export RUSTUP_TOOLCHAIN=1.100.1
+          # The pinned harness resolves workspace fixture sources relative to cwd.
+          cd "$GITHUB_WORKSPACE/katana-source"
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          request = Path("scripts/screenshot/examples/sample-canonical-export-reference.json")
+          for fixture in json.loads(request.read_text())["fixture"]["workspace_files"]:
+              if "source" in fixture:
+                  source = Path(fixture["source"]).resolve(strict=True)
+                  if not source.is_file():
+                      raise SystemExit(f"Fixture source is not a file: {source}")
+          PY
           for attempt in first second; do
-            xvfb-run -a bash katana-source/scripts/screenshot/generate-sample-export-reference.sh "$out/$attempt" 2>&1 | tee "$out/$attempt.log"
+            xvfb-run -a bash scripts/screenshot/generate-sample-export-reference.sh "$out/$attempt" 2>&1 | tee "$out/$attempt.log"
           done
           sha256sum "$out"/{first,second}/sample.png > "$out/exports.sha256"
           cmp "$out/first/sample.png" "$out/second/sample.png"
