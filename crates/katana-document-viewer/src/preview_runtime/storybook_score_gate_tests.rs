@@ -1583,7 +1583,8 @@ const LIVE_ACCEPTANCE_RECIPE_REQUIRED_SNIPPETS: &[&str] = &[
 ];
 
 const LIVE_ACCEPTANCE_SCRIPT_REQUIRED_SNIPPETS: &[&str] = &[
-    "target/release/kdv-storybook",
+    r#"LIVE_BINARY="${CARGO_TARGET_DIR:-target}/release/kdv-storybook""#,
+    r#""$LIVE_BINARY""#,
     "--live-acceptance-artifact",
     "--light-screenshot-output",
     "target/acceptance/kdv-storybook-live-interactive.png",
