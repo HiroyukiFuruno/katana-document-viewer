@@ -100,21 +100,23 @@ fn viewport_router_uses_render_scroll_delta_when_tree_has_root_scroll_offset()
     let mut scrolled_scene = scene.clone();
     scrolled_scene.tree = scrolled_scene.tree.with_scroll_area_offset_y(root_offset);
     let scroll_y = root_offset as f32;
-    let (raw_hits, _) =
-        KucThemeBridge::document_host(scrolled_scene.theme.clone(), scrolled_scene.typography)
-            .viewport_interaction_hits(
-                scrolled_scene.tree.root(),
-                UiTreeRenderArea {
-                    x: 0,
-                    y: 0,
-                    width: crate::layout::preview_content_width(WINDOW_WIDTH),
-                    height: crate::layout::preview_viewport_height(WINDOW_HEIGHT),
-                    scroll_y: 0.0,
-                },
-            );
+    let (raw_hits, _) = KucThemeBridge::document_host_with_typography(
+        scrolled_scene.theme.clone(),
+        scrolled_scene.document_typography,
+    )
+    .viewport_interaction_hits(
+        scrolled_scene.tree.root(),
+        UiTreeRenderArea {
+            x: 0,
+            y: 0,
+            width: crate::layout::preview_content_width(WINDOW_WIDTH),
+            height: crate::layout::preview_viewport_height(WINDOW_HEIGHT),
+            scroll_y: 0.0,
+        },
+    );
     let expected = raw_hits
         .into_iter()
-        .filter(|hit| hit.action.text_span_action().is_some())
+        .filter(|hit| hit.action.text_span_action().is_some() && hit.action.label == "Normal link")
         .find_map(|mut hit| {
             hit.rect.y = hit.rect.y.saturating_add(root_offset as usize);
             (hit.rect.width > 0 && hit.rect.height > 0).then_some(hit)
@@ -305,7 +307,10 @@ fn visible_viewport_action_hit(
     predicate: impl Fn(&UiTreeHostActionHit) -> bool,
 ) -> Result<UiTreeHostActionHit, Box<dyn std::error::Error>> {
     let tree_offset = scene.tree.root().props().scroll_area.offset_y as f32;
-    let host = KucThemeBridge::document_host(scene.theme.clone(), scene.typography);
+    let host = KucThemeBridge::document_host_with_typography(
+        scene.theme.clone(),
+        scene.document_typography,
+    );
     let area = UiTreeRenderArea {
         x: 0,
         y: 0,
