@@ -39,6 +39,10 @@ on:
         description: Add only the pinned Liberation Sans faces for Linux verification
         type: boolean
         default: false
+      verify_katana_export:
+        description: Reproduce the pinned independent KatanA export on Linux verify branches
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -183,7 +187,7 @@ jobs:
           if-no-files-found: warn
 
   focused-test:
-    if: github.event_name == 'workflow_dispatch' && inputs.verify_platform != 'full'
+    if: github.event_name == 'workflow_dispatch' && inputs.verify_platform != 'full' && inputs.verify_katana_export != true
     runs-on: ${{ inputs.verify_platform == 'linux' && 'ubuntu-24.04' || inputs.verify_platform == 'macos' && 'macos-latest' || 'windows-latest' }}
     steps:
       - name: Reject invalid install-only request
@@ -305,4 +309,67 @@ jobs:
           path: |
             ${{ runner.temp }}/kdv-focused-render
             ${{ runner.temp }}/focused-test.log
+          if-no-files-found: warn
+
+  independent-katana-export:
+    if: github.event_name == 'workflow_dispatch' && inputs.verify_platform == 'linux' && inputs.verify_katana_export == true && startsWith(github.ref, 'refs/heads/verify/')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          repository: HiroyukiFuruno/KatanA
+          ref: 3fe40f42956e18f6458d787671f4d05a6c09de24
+          path: katana-source
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@3c5f7ea28cd621ae0bf5283f0e981fb97b8a7af9 # master
+        with:
+          toolchain: '1.100.1'
+      - name: Install Linux producer dependencies
+        shell: bash
+        run: |
+          .github/scripts/install-linux-render-dependencies.sh
+          sudo apt-get install -y libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-dev libssl-dev libdbus-1-dev mesa-vulkan-drivers
+      - name: Generate independent export twice
+        shell: bash
+        env:
+          CARGO_BUILD_JOBS: 1
+          WGPU_BACKEND: vulkan
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/katana-export-evidence"
+          mkdir -p "$out"
+          test "$(uname -m)" = x86_64
+          test "$(git -C katana-source rev-parse HEAD)" = 3fe40f42956e18f6458d787671f4d05a6c09de24
+          cmp assets/fixtures/katana/sample.md katana-source/assets/fixtures/sample.md
+          {
+            git rev-parse HEAD
+            git -C katana-source rev-parse HEAD
+            printf 'image=%s version=%s\n' "${ImageOS:-unknown}" "${ImageVersion:-unknown}"
+            rustc --version
+            java -version 2>&1
+            sha256sum Cargo.lock katana-source/Cargo.lock katana-source/scripts/screenshot/Cargo.lock
+            sha256sum assets/fixtures/katana/sample.md assets/reference/katana/export_png/sample.png
+            for family in "Trebuchet MS" Verdana Arial sans-serif "Noto Sans CJK JP"; do
+              font="$(fc-match -f '%{file}' "$family")"
+              printf '%s: ' "$family"
+              sha256sum "$font"
+            done
+          } > "$out/inputs.txt"
+          export CARGO_TARGET_DIR="$RUNNER_TEMP/katana-producer-target"
+          export RUSTUP_TOOLCHAIN=1.100.1
+          for attempt in first second; do
+            xvfb-run -a bash katana-source/scripts/screenshot/generate-sample-export-reference.sh "$out/$attempt" 2>&1 | tee "$out/$attempt.log"
+          done
+          sha256sum "$out"/{first,second}/sample.png > "$out/exports.sha256"
+          cmp "$out/first/sample.png" "$out/second/sample.png"
+      - name: Upload independent export evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: katana-independent-export-x64
+          path: ${{ runner.temp }}/katana-export-evidence
           if-no-files-found: warn
