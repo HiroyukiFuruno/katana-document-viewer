@@ -33,11 +33,39 @@ class BuildCacheTest(unittest.TestCase):
 
     def setUp(self):
         environment = os.environ.copy()
-        for name in ("CARGO_TARGET_DIR", "CARGO_BUILD_TARGET_DIR", "CARGO_BUILD_BUILD_DIR"):
+        # A hook can export its parent repository location. Fixture Git commands
+        # must never inherit it, even when called with a different working directory.
+        git_options = subprocess.check_output(
+            ["git", "rev-parse", "--local-env-vars"], text=True
+        ).splitlines()
+        for name in (*git_options, "CARGO_TARGET_DIR", "CARGO_BUILD_TARGET_DIR", "CARGO_BUILD_BUILD_DIR"):
             environment.pop(name, None)
         isolation = patch.dict(os.environ, environment, clear=True)
         isolation.start()
         self.addCleanup(isolation.stop)
+
+    def test_fixture_ignores_git_hook_repository_settings(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            inherited_git = root / "parent.git"
+            environment = dict(
+                os.environ,
+                PYTHONPATH=str(Path(__file__).parent),
+                GIT_DIR=str(inherited_git),
+                GIT_WORK_TREE=str(root / "parent-tree"),
+                GIT_INDEX_FILE=str(root / "parent-index"),
+            )
+            result = subprocess.run(
+                [sys.executable, "-m", "unittest",
+                 "test_build_cache_simple.BuildCacheTest.test_git_install_with_source_template_fails_before_running_cargo"],
+                env=environment,
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertFalse(inherited_git.exists())
+            self.assertFalse((root / "parent-index").exists())
 
     def test_fixture_ignores_inherited_cargo_output_settings(self):
         with tempfile.TemporaryDirectory() as directory:
