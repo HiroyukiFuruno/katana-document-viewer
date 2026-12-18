@@ -12,6 +12,7 @@ use katana_ui_core::layout::{Alignment, Row, Stack};
 use katana_ui_core::render_model::{
     UiBorder, UiDimension, UiEdgeInsets, UiNode, UiNodeKind, UiPosition, UiVisualRole,
 };
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 
 const KATANA_MEDIA_ROW_IMAGE_TOP_INSET_PX: u16 = 0;
@@ -36,6 +37,7 @@ pub(crate) struct KucNodeFactory<'a> {
     typography: ViewerTypographyConfig,
     viewer_node_plan_metrics: Option<ViewerNodePlanMetrics>,
     body_line_height: f32,
+    plain_fit_by_id: RefCell<BTreeMap<String, bool>>,
     export_surface: bool,
     viewer_background: Option<RgbaChannels>,
     table_backgrounds: [Option<String>; 2],
@@ -68,6 +70,7 @@ impl<'a> KucNodeFactory<'a> {
             typography: ViewerTypographyConfig::default(),
             viewer_node_plan_metrics: None,
             body_line_height: KucThemeBridge::body_line_height(ViewerTypographyConfig::default()),
+            plain_fit_by_id: RefCell::new(BTreeMap::new()),
             export_surface: false,
             viewer_background: None,
             table_backgrounds: [None, None],
@@ -272,6 +275,9 @@ impl<'a> KucNodeFactory<'a> {
         {
             text = text.text_spans(Self::text_spans(&node.spans));
         }
+        if self.plain_single_row_fit(node) {
+            text = text.wrap(katana_ui_core::render_model::UiTextWrapMode::NoWrap);
+        }
         let rendered: UiNode = text.into();
         let rendered = self.html_margin_node(rendered, node);
         let rendered = self.markdown_content_origin_node(rendered, node);
@@ -334,8 +340,50 @@ impl<'a> KucNodeFactory<'a> {
         ui_node.common(common)
     }
 
+    fn plain_single_row_fit(&self, node: &ViewerNode) -> bool {
+        if !cfg!(target_os = "linux")
+            || self.export_surface
+            || !matches!(node.kind, ViewerNodeKind::Paragraph)
+            || node.spans.is_empty()
+            || node.text.contains('\n')
+            || !node
+                .spans
+                .iter()
+                .all(|span| span.style == Default::default() && span.link_target.is_empty())
+            || node
+                .spans
+                .iter()
+                .map(|s| s.text.as_str())
+                .collect::<String>()
+                != node.text
+            || !self
+                .viewer_node_plan_metrics
+                .is_some_and(|m| node.rect.height >= m.body_row_height() * 1.75)
+        {
+            return false;
+        }
+        if let Some(fits) = self.plain_fit_by_id.borrow().get(&node.node_id.0).copied() {
+            return fits;
+        }
+        let available = node.rect.width.min(self.content_width as f32);
+        let advance = KucThemeBridge::measure_body_advance(&node.text, self.typography);
+        let fits = advance.is_some_and(|a| a.is_finite() && a > 0.0 && a <= available);
+        self.plain_fit_by_id
+            .borrow_mut()
+            .insert(node.node_id.0.clone(), fits);
+        fits
+    }
+
     fn node_with_viewer_height(&self, ui_node: UiNode, node: &ViewerNode) -> UiNode {
         let width = self.viewer_width_for_node(node, ui_node.kind());
+        if ui_node.kind() == UiNodeKind::Text && self.plain_single_row_fit(node) {
+            return Self::interactive_text_with_viewer_height(
+                ui_node,
+                node,
+                width,
+                UiDimension::Px(self.body_line_height.ceil() as u16),
+            );
+        }
         if ui_node.kind() == UiNodeKind::Text
             && matches!(node.kind, ViewerNodeKind::Paragraph)
             && !self.export_surface

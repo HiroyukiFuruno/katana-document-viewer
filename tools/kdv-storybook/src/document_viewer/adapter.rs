@@ -220,8 +220,32 @@ impl KucViewerAdapter {
         let mut column = Column::new();
         let mut cursor_y = 0.0;
         let mut added_height = 0.0;
+        let linux_text_layout = cfg!(target_os = "linux") && !config.export_surface;
+        let mut measured_spacers = 0.0f64;
+        let measured_body_row = measured_metrics.map(|m| m.body_row_height());
+        let display_body_row = KucThemeBridge::body_line_height(output.input.typography);
+        let mut previous_one_line_body = false;
         for node in &node_plan.nodes {
-            column = Self::append_gap_from_plan(column, node.rect.y - cursor_y);
+            let original_gap = node.rect.y - cursor_y;
+            let mut gap = original_gap;
+            if linux_text_layout
+                && previous_one_line_body
+                && matches!(node.kind, ViewerNodeKind::Heading { .. })
+                && let Some(planned_body_row) = measured_body_row
+                && (gap - planned_body_row).abs() < 0.01
+            {
+                gap = display_body_row;
+            }
+            previous_one_line_body = matches!(node.kind, ViewerNodeKind::Paragraph)
+                && measured_body_row.is_some_and(|h| (node.rect.height - h).abs() < 0.01);
+            let projected_gap = if linux_text_layout && gap > 0.0 {
+                let before = measured_spacers.round();
+                measured_spacers += f64::from(gap);
+                (measured_spacers.round() - before) as f32
+            } else {
+                gap
+            };
+            column = Self::append_gap_from_plan(column, projected_gap);
             let node_ui = node_factory.viewer_node(node);
             let node_ui =
                 if !config.export_surface && matches!(node.kind, ViewerNodeKind::Heading { .. }) {
@@ -283,6 +307,19 @@ impl KucViewerAdapter {
                 } else {
                     node_ui
                 };
+            let node_ui = if linux_text_layout
+                && (matches!(node.kind, ViewerNodeKind::Rule)
+                    || (matches!(node.kind, ViewerNodeKind::Paragraph)
+                        && node_ui.kind() == UiNodeKind::Text
+                        && !node.text.contains('\n')
+                        && !node.spans.iter().any(|s| !s.link_target.is_empty())))
+                && measured_body_row.is_some_and(|body| (node.rect.height - body).abs() < 0.01)
+            {
+                let projected = Self::logical_height(display_body_row);
+                node_ui.height(projected)
+            } else {
+                node_ui
+            };
             column = column.child(node_ui);
             cursor_y = node.rect.y + node.rect.height;
         }

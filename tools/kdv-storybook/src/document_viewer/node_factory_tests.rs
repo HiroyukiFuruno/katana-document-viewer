@@ -447,3 +447,49 @@ fn document_heading_uses_plain_heading_role_and_code_uses_common_props() {
         code.children()[0].props().common.padding.left
     );
 }
+
+#[cfg(target_os = "linux")]
+#[test]
+fn linux_measured_single_row_fit_respects_viewport_and_preserves_rich_wrap()
+-> Result<(), Box<dyn std::error::Error>> {
+    let typography = ViewerTypographyConfig::default();
+    let metrics = KucThemeBridge::viewer_node_plan_metrics(typography)?;
+    let text = "Plain paragraph text can only use no-wrap when it fits.";
+    let advance =
+        KucThemeBridge::measure_body_advance(text, typography).ok_or("missing glyph advance")?;
+    let wide = advance.ceil() as u32 + 4;
+    let narrow = advance.floor() as u32 - 4;
+    let make_factory = |width| {
+        KucNodeFactory::new(&[], width)
+            .typography(typography)
+            .viewer_node_plan_metrics(Some(metrics))
+            .measured_body_line_height(metrics.body_row_height())
+    };
+    let mut node = viewer_node(ViewerNodeKind::Paragraph, text);
+    node.rect.width = wide as f32;
+    node.rect.height = metrics.body_row_height() * 2.0;
+    node.spans = vec![ViewerTextSpan::plain(text)];
+    let wide_node = make_factory(wide).viewer_node(&node);
+    assert_eq!(UiTextWrapMode::NoWrap, wide_node.props().text.wrap);
+    assert_eq!(
+        UiDimension::Px(metrics.body_row_height().ceil() as u16),
+        wide_node.props().common.height
+    );
+    assert_eq!(node.node_id.0, wide_node.props().common.semantic_node_id);
+    assert_eq!(
+        UiTextWrapMode::Wrap,
+        make_factory(narrow).viewer_node(&node).props().text.wrap
+    );
+    node.spans = vec![ViewerTextSpan::linked(
+        text,
+        "https://example.com",
+        ViewerTextStyle::default().link(),
+    )];
+    let linked_node = make_factory(wide).viewer_node(&node);
+    assert_eq!(UiTextWrapMode::Wrap, linked_node.props().text.wrap);
+    assert_eq!(
+        "https://example.com",
+        linked_node.props().text.spans[0].link_target
+    );
+    Ok(())
+}

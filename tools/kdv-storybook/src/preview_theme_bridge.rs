@@ -38,6 +38,27 @@ type ViewerMetricsCache = Mutex<HashMap<u16, MeasuredViewerTypography>>;
 static VIEWER_METRICS_CACHE: OnceLock<ViewerMetricsCache> = OnceLock::new();
 
 impl KucThemeBridge {
+    pub(crate) fn measure_body_advance(
+        text: &str,
+        typography: ViewerTypographyConfig,
+    ) -> Option<f32> {
+        let mut rasterizer = PlatformTextRasterizer::new_with_face_selection(
+            Self::katana_text_raster_config(),
+            Self::katana_text_face_selection(),
+        );
+        let req = PlatformTextMetricsRequest::from_text(
+            text,
+            FontToken {
+                name: "viewer-plan-metrics".to_string(),
+                family: FontFamily::Proportional,
+                size: f32::from(typography.preview_font_size),
+                weight: 400,
+            },
+            1.0,
+        );
+        rasterizer.measure_text(&req).ok().map(|m| m.advance_px)
+    }
+
     pub(crate) fn viewer_node_plan_metrics(
         typography: ViewerTypographyConfig,
     ) -> Result<ViewerNodePlanMetrics, String> {
