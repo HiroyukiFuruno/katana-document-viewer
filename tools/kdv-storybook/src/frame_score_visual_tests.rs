@@ -1,3 +1,6 @@
+#[path = "frame_score_export_input.rs"]
+mod export_input;
+
 use super::frame_surface_dump::{SurfaceDump, SurfaceDumpImage};
 use super::frame_surface_similarity::SurfaceParityScorer;
 use crate::catalog::StorybookFixture;
@@ -5,8 +8,7 @@ use crate::preview::PreviewBuilder;
 use katana_document_viewer::{
     BuildProfile, BuildRequest, DiagramRenderingBackend, DocumentSnapshotFactory, DocumentSource,
     ExportFormat, ExportRequest, ForgePipeline, KdvThemeSnapshot, KrrDiagramRenderEngine,
-    MarkdownFenceNormalizer, SourceKind, SourceRevision, SourceUri, ViewerTypographyConfig,
-    ViewerViewport,
+    SourceKind, SourceRevision, SourceUri, ViewerTypographyConfig, ViewerViewport,
 };
 use katana_markdown_model::{KatanaMarkdownModel, MarkdownInput};
 use katana_ui_core::render_model::UiNode;
@@ -155,8 +157,7 @@ impl StorybookSurface {
     fn render_native_export(path: &str) -> Result<Self, Box<dyn std::error::Error>> {
         let path = workspace_root()?.join(format!("assets/fixtures/{path}"));
         let source = std::fs::read_to_string(&path)?;
-        let content =
-            MarkdownFenceNormalizer::normalize(&source.replace("\r\n", "\n").replace('\r', "\n"));
+        let content = export_input::ExportScoreInputNormalizer::normalize(&source);
         let document = KatanaMarkdownModel::parse(MarkdownInput::from_content(
             path.display().to_string(),
             content.clone(),
