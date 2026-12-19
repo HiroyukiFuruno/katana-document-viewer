@@ -25,8 +25,10 @@ class RegistryCacheTest(unittest.TestCase):
         if not candidates:
             self.skipTest("itoa registry source is not available offline")
         version = candidates[-1].parent.name.removeprefix("itoa-")
-        with tempfile.TemporaryDirectory() as directory:
+        # 親の一時領域が深い場合でも macOS の Unix ソケット長を超えない。
+        with tempfile.TemporaryDirectory(dir="/tmp", prefix="kdv-sccache-") as directory:
             root = Path(directory).resolve()
+            self.assertLess(len(os.fsencode(root / "server.sock")), 104)
             project = root / "project"
             (project / "src").mkdir(parents=True)
             (project / "Cargo.toml").write_text(

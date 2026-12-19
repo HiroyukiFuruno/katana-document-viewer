@@ -56,6 +56,7 @@ jobs:
         run: |
           # Use the baseline policy, never policy modified by the change itself.
           if git show "$BASE_SHA:scripts/docs_gate.py" > "$RUNNER_TEMP/docs_gate.py" 2>/dev/null; then
+            git show "$BASE_SHA:scripts/docs_gate_markdown.py" > "$RUNNER_TEMP/docs_gate_markdown.py" 2>/dev/null || rm -f "$RUNNER_TEMP/docs_gate_markdown.py"
             python "$RUNNER_TEMP/docs_gate.py" ci "$BASE_SHA" "$TIP_SHA" "$HEAD_REF"
           else
             echo "Full validation required (baseline policy unavailable)."
@@ -63,7 +64,7 @@ jobs:
 
       - name: Test documentation gate
         if: steps.docs_scope.outputs.docs_only != 'true'
-        run: python -m unittest discover -s scripts -p test_docs_gate.py
+        run: python -m unittest discover -s scripts -p 'test_docs_gate*.py'
 
       - name: Install Rust toolchain
         if: steps.docs_scope.outputs.docs_only != 'true'

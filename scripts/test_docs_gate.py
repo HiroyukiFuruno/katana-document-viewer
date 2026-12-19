@@ -1,18 +1,15 @@
 """Regression tests against real Git repositories and the actual CI/hook script."""
 import os
-import importlib.util
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
 from unittest import mock
-
-SCRIPT = Path(__file__).with_name('docs_gate.py').resolve()
-SPEC = importlib.util.spec_from_file_location('docs_gate_under_test', SCRIPT)
-DOCS_GATE = importlib.util.module_from_spec(SPEC)
-assert SPEC.loader is not None
-SPEC.loader.exec_module(DOCS_GATE)
+if __package__:
+    from scripts.docs_gate_test_support import DOCS_GATE, SCRIPT
+else:
+    from docs_gate_test_support import DOCS_GATE, SCRIPT
 
 
 class GateTests(unittest.TestCase):
