@@ -115,6 +115,14 @@ fn html_badge_surface_node(
     surface: ViewerImageSurface,
     surface_height: u32,
 ) -> Option<UiNode> {
+    let image = badge_image_surface(surface)?.accessibility_label(node.text.clone());
+    Some(
+        UiNode::from(Row::new().align(Alignment::Center).child(image))
+            .height(UiDimension::Px(surface_height as u16)),
+    )
+}
+
+fn badge_image_surface(surface: ViewerImageSurface) -> Option<ImageSurface> {
     let image = ImageSurface::from_rgba(
         "html badge row",
         surface.fingerprint,
@@ -122,12 +130,12 @@ fn html_badge_surface_node(
         surface.height,
         surface.rgba,
     )
-    .ok()?
-    .content_scale(surface.content_scale)
-    .accessibility_label(node.text.clone());
+    .ok()?;
+    // WHY: テクスチャの上限で縮小しても、元SVGの表示寸法は変わらない。
     Some(
-        UiNode::from(Row::new().align(Alignment::Center).child(image))
-            .height(UiDimension::Px(surface_height as u16)),
+        image
+            .content_scale(surface.content_scale)
+            .display_size_exact(surface.display_width, surface.display_height),
     )
 }
 
@@ -298,10 +306,35 @@ fn escape_text(value: &str) -> String {
 mod tests {
     use super::super::html_badge_parser::HtmlBadgeRow;
     use super::{
-        BadgeRenderMetrics, EXPORT_BADGE_ROW_HEIGHT, KucNodeFactory, badge_row_svg, row_width,
-        shields_text_width,
+        BadgeRenderMetrics, EXPORT_BADGE_ROW_HEIGHT, KucNodeFactory, badge_image_surface,
+        badge_row_svg, row_width, shields_text_width,
     };
     use katana_document_viewer::{ViewerImageSurface, ViewerImageSurfaceFactory};
+    use katana_ui_core::render_model::UiNode;
+
+    #[test]
+    fn wide_badge_row_preserves_svg_display_size_after_texture_resize()
+    -> Result<(), Box<dyn std::error::Error>> {
+        const WIDTH: u32 = 1187;
+        let row =
+            HtmlBadgeRow::parse(r#"<img src="https://img.shields.io/badge/License-MIT-blue.svg">"#)
+                .ok_or("badge row")?;
+        let metrics = BadgeRenderMetrics::from_preview_font_size(14);
+        let svg = badge_row_svg(&row, WIDTH, metrics);
+        let surface = ViewerImageSurfaceFactory::from_svg_str("wide-badge-row", &svg, WIDTH)?;
+        assert_eq!(
+            (2048, 35, 173),
+            (surface.width, surface.height, surface.content_scale)
+        );
+
+        let image = UiNode::from(badge_image_surface(surface).ok_or("badge image surface")?);
+        let props = &image.props().image_surface;
+        assert_eq!(
+            (1_187_000, 20_000),
+            (props.display_width_milli, props.display_height_milli)
+        );
+        Ok(())
+    }
 
     #[test]
     fn renders_badge_row_as_svg() -> Result<(), Box<dyn std::error::Error>> {
