@@ -9,6 +9,10 @@ on:
       - 'crates/katana-document-viewer/assets/fonts/**'
   workflow_dispatch:
     inputs:
+      verify_katana_body:
+        description: Capture the pinned independent KatanA body preview on Linux verify branches
+        type: boolean
+        default: false
       verify_platform:
         description: Platform for a focused test, or full preflight
         type: choice
@@ -187,7 +191,7 @@ jobs:
           if-no-files-found: warn
 
   focused-test:
-    if: github.event_name == 'workflow_dispatch' && inputs.verify_platform != 'full' && inputs.verify_katana_export != true
+    if: github.event_name == 'workflow_dispatch' && inputs.verify_platform != 'full' && inputs.verify_katana_export != true && inputs.verify_katana_body != true
     runs-on: ${{ inputs.verify_platform == 'linux' && 'ubuntu-24.04' || inputs.verify_platform == 'macos' && 'macos-latest' || 'windows-latest' }}
     steps:
       - name: Reject invalid install-only request
@@ -312,7 +316,7 @@ jobs:
           if-no-files-found: warn
 
   independent-katana-export:
-    if: github.event_name == 'workflow_dispatch' && inputs.verify_platform == 'linux' && inputs.verify_katana_export == true && startsWith(github.ref, 'refs/heads/verify/')
+    if: github.event_name == 'workflow_dispatch' && inputs.verify_platform == 'linux' && (inputs.verify_katana_export == true || inputs.verify_katana_body == true) && startsWith(github.ref, 'refs/heads/verify/')
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -334,6 +338,7 @@ jobs:
           .github/scripts/install-linux-render-dependencies.sh
           sudo apt-get install -y libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-dev libssl-dev libdbus-1-dev mesa-vulkan-drivers
       - name: Generate independent export twice
+        if: inputs.verify_katana_export == true
         shell: bash
         env:
           CARGO_BUILD_JOBS: 2
@@ -380,9 +385,45 @@ jobs:
           sha256sum "$out"/{first,second}/sample.png > "$out/exports.sha256"
           cmp "$out/first/sample.png" "$out/second/sample.png"
       - name: Upload independent export evidence
-        if: always()
+        if: always() && inputs.verify_katana_export == true
         uses: actions/upload-artifact@v4
         with:
           name: katana-independent-export-x64
           path: ${{ runner.temp }}/katana-export-evidence
+          if-no-files-found: warn
+
+      - name: Capture independent body preview twice
+        if: inputs.verify_katana_body == true
+        shell: bash
+        env:
+          CARGO_BUILD_JOBS: 2
+          RUSTUP_TOOLCHAIN: 1.100.1
+          WGPU_BACKEND: vulkan
+        run: |
+          set -euo pipefail
+          export CARGO_TARGET_DIR="$RUNNER_TEMP/katana-producer-target"
+          out="$RUNNER_TEMP/katana-body-evidence"
+          mkdir -p "$out"
+          {
+            git rev-parse HEAD
+            git -C katana-source rev-parse HEAD
+            uname -m
+            printf 'image=%s version=%s\n' "${ImageOS:-unknown}" "${ImageVersion:-unknown}"
+            rustc --version
+            sha256sum Cargo.lock katana-source/Cargo.lock katana-source/scripts/screenshot/Cargo.lock
+            for family in "Trebuchet MS" Verdana Arial sans-serif "Noto Sans CJK JP"; do
+              font="$(fc-match -f '%{file}' "$family")"
+              printf '%s: ' "$family"
+              sha256sum "$font"
+            done
+          } > "$out/inputs.txt"
+          cmp assets/fixtures/katana/sample.md katana-source/assets/fixtures/sample.md
+          cd "$GITHUB_WORKSPACE/katana-source"
+          bash "$GITHUB_WORKSPACE/.github/scripts/capture-x64-body-diagnostic.sh" "$out/body"
+      - name: Upload independent body preview evidence
+        if: always() && inputs.verify_katana_body == true
+        uses: actions/upload-artifact@v4
+        with:
+          name: katana-independent-body-x64
+          path: ${{ runner.temp }}/katana-body-evidence
           if-no-files-found: warn
