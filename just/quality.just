@@ -18,6 +18,8 @@ kdv-lint: ast-lint
 
 test:
     {{CARGO}} test -j {{JOBS}} --workspace --all-targets --all-features --locked --exclude kdv-storybook
+    # 専用の公開ランナーでのみ、実行を終えた統合テスト群を依存と受入証跡から分けて回収する。
+    @if [[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted && ( "${GITHUB_WORKFLOW:-}" == release-preflight || "${GITHUB_WORKFLOW:-}" == Release ) ]]; then {{CARGO}} clean --profile dev -p katana-document-viewer --locked; fi
     {{CARGO}} test -j {{JOBS}} -p kdv-storybook --locked -- --test-threads=1 --skip katana_intro_text_keeps_readable_frame_band_heights --skip katana_language_link_underline_reaches_frame_pixels --skip direct_html_margin_left_fixture_reaches_frame_pixels --skip storybook_score_visual_ --skip storybook_sample_ --skip storybook_preview_crop_score_ --skip storybook_score_export_surface_excludes_overlay_controls --skip mouse_click_uses_external_scroll_for_scroll_independent_scene
     {{CARGO}} test -j {{JOBS}} -p kdv-storybook --locked mouse_click_uses_external_scroll_for_scroll_independent_scene -- --test-threads=1
 

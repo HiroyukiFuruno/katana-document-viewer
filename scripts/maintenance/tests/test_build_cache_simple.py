@@ -20,6 +20,35 @@ except ImportError:
 
 
 class BuildCacheTest(BuildCacheTestBase):
+    def test_only_hosted_releases_reclaim_finished_workspace_test_outputs(self):
+        root = Path(__file__).resolve().parents[3]
+        plan = subprocess.run(
+            ["just", "--dry-run", "CARGO=echo", "test"], cwd=root,
+            capture_output=True, text=True, check=True,
+        )
+        commands = [line for line in (plan.stdout + plan.stderr).splitlines()
+                    if line.strip() and not line.startswith("#")]
+        self.assertEqual(len(commands), 4)
+        self.assertIn("--workspace", commands[0])
+        self.assertIn("-p kdv-storybook", commands[2])
+        for workflow, runner, actions, enabled in (
+            ("release-preflight", "github-hosted", "true", True),
+            ("Release", "github-hosted", "true", True),
+            ("CI", "github-hosted", "true", False),
+            ("Release", "self-hosted", "true", False),
+            ("release-preflight", "github-hosted", "", False),
+            ("", "", "", False),
+        ):
+            with self.subTest(workflow=workflow, runner=runner, actions=actions):
+                result = subprocess.run(
+                    ["bash", "-euc", commands[1]], cwd=root,
+                    env=dict(os.environ, GITHUB_ACTIONS=actions,
+                             RUNNER_ENVIRONMENT=runner, GITHUB_WORKFLOW=workflow),
+                    capture_output=True, text=True, check=True,
+                )
+                expected = "clean --profile dev -p katana-document-viewer --locked" if enabled else ""
+                self.assertEqual(result.stdout.strip(), expected)
+
     def test_just_test_honors_requested_cargo_jobs(self):
         root = Path(__file__).resolve().parents[3]
         result = subprocess.run(["just", "--dry-run", "test"], cwd=root,
