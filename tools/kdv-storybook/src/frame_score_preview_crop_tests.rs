@@ -20,7 +20,13 @@ const LEGACY_SCORE_RENDER_SCALE: f32 =
     KATANA_REFERENCE_CROP_PHYSICAL_WIDTH as f32 / SURFACE_WIDTH as f32;
 const KATANA_PREVIEW_CONTENT_LOGICAL_WIDTH: usize = 1187;
 const KATANA_PREVIEW_CONTENT_LOGICAL_HEIGHT: usize = 2225;
-const KATANA_PREVIEW_CROP_REFERENCE: &str = "assets/reference/katana/preview_crops/sample-top.png";
+const KATANA_PREVIEW_CROP_MACOS_REFERENCE: &str =
+    "assets/reference/katana/preview_crops/sample-top.png";
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+const KATANA_PREVIEW_CROP_REFERENCE: &str =
+    "assets/reference/katana/preview_crops/sample-top-linux-x86_64.png";
+#[cfg(not(all(target_os = "linux", target_arch = "x86_64")))]
+const KATANA_PREVIEW_CROP_REFERENCE: &str = KATANA_PREVIEW_CROP_MACOS_REFERENCE;
 
 #[cfg(not(target_os = "linux"))]
 const KATANA_SAMPLE_DIAGRAMS_CROP_REFERENCE: &str =
@@ -1031,7 +1037,7 @@ fn storybook_centered_html_section_advances_match_current_katana()
     let receipt_path =
         root.join("assets/reference/katana/preview_crops/sample-top-macos-receipt.json");
     let receipt: serde_json::Value = serde_json::from_slice(&std::fs::read(receipt_path)?)?;
-    let reference = std::fs::read(root.join(KATANA_PREVIEW_CROP_REFERENCE))?;
+    let reference = std::fs::read(root.join(KATANA_PREVIEW_CROP_MACOS_REFERENCE))?;
     assert_eq!(
         Sha256::digest(&reference)
             .iter()
