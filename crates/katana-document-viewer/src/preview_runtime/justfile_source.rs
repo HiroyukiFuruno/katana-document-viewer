@@ -60,18 +60,6 @@ fn expand_line(
     };
     let imported = parse_import_path(value)?;
     let imported_path = path.parent().unwrap_or(root).join(imported);
-    let imported_path = imported_path.canonicalize().map_err(|error| {
-        format!(
-            "Justfile import is missing: {}: {error}",
-            imported_path.display()
-        )
-    })?;
-    if !imported_path.starts_with(root) {
-        return Err(format!(
-            "Justfile import escapes repository: {}",
-            imported_path.display()
-        ));
-    }
     expand(&imported_path, root, ancestry)
 }
 
@@ -120,12 +108,30 @@ mod tests {
         fs::create_dir(&root)?;
         fs::write(root.join("Justfile"), "import 'Justfile'\n")?;
         assert!(JustfileSource::effective_justfile_text(&root.join("Justfile")).is_err());
-        fs::write(
-            directory.path().join("outside.just"),
-            "check:\n    echo bad\n",
-        )?;
+        let outside = directory.path().join("outside.just");
+        fs::write(outside, "check:\n    echo bad\n")?;
         fs::write(root.join("Justfile"), "import '../outside.just'\n")?;
-        assert!(JustfileSource::effective_justfile_text(&root.join("Justfile")).is_err());
+        let outside = JustfileSource::effective_justfile_text(&root.join("Justfile"));
+        assert!(matches!(outside, Err(e) if e.contains("escapes repository")));
+        Ok(())
+    }
+
+    #[test]
+    fn rejects_empty_and_malformed_import_paths() {
+        for value in ["", "child.just", "'child.just"] {
+            assert!(super::parse_import_path(value).is_err());
+        }
+    }
+
+    #[test]
+    fn reports_missing_and_invalid_utf8_entrypoints() -> std::io::Result<()> {
+        let dir = tempfile::tempdir()?;
+        let file = dir.path().join("Justfile");
+        let missing = JustfileSource::effective_justfile_text(&file);
+        assert!(matches!(missing, Err(e) if e.contains("unavailable")));
+        fs::write(&file, [0xff])?;
+        let invalid = JustfileSource::effective_justfile_text(&file);
+        assert!(matches!(invalid, Err(e) if e.contains("unreadable")));
         Ok(())
     }
 }

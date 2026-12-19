@@ -116,3 +116,42 @@ fn ignores_source_text_inside_python_heredoc_but_rejects_shell_source()
     fs::remove_dir_all(root)?;
     Ok(())
 }
+
+#[test]
+fn rejects_duplicate_required_arrays_and_resolves_python_helpers()
+-> Result<(), Box<dyn std::error::Error>> {
+    let root = fixture_root("required-and-python")?;
+    write_fixture(
+        &root,
+        "entry.sh",
+        "python3 \"$ROOT/scripts/release/helper.py\"\nrequired=(\ntarget/a.png\n)\n",
+    )?;
+    fs::create_dir(root.join("release"))?;
+    write_fixture(&root.join("release"), "helper.py", "print('helper')\n")?;
+    let graph = AcceptanceSources::resolve_script_sources(&root.join("entry.sh"), true)?;
+    assert!(graph.files.iter().any(|path| path.ends_with("helper.py")));
+
+    write_fixture(
+        &root,
+        "duplicate.sh",
+        "source \"$script_dir/entry.sh\"\nrequired=(\ntarget/b.png\n)\n",
+    )?;
+    let result = AcceptanceSources::resolve_script_sources(&root.join("duplicate.sh"), false);
+    assert!(matches!(result, Err(error) if error.contains("duplicate required array")));
+    fs::remove_dir_all(root)?;
+    Ok(())
+}
+
+#[cfg(unix)]
+#[test]
+fn rejects_symlinked_source_outside_repository() -> Result<(), Box<dyn std::error::Error>> {
+    let root = fixture_root("symlink-outside")?;
+    let outside = fixture_root("symlink-target")?;
+    write_fixture(&outside, "outside.sh", "echo outside\n")?;
+    write_fixture(&root, "entry.sh", "source \"$script_dir/link.sh\"\n")?;
+    std::os::unix::fs::symlink(outside.join("outside.sh"), root.join("link.sh"))?;
+    assert!(AcceptanceSources::resolve_script_sources(&root.join("entry.sh"), false).is_err());
+    fs::remove_dir_all(root)?;
+    fs::remove_dir_all(outside)?;
+    Ok(())
+}

@@ -14,12 +14,16 @@ fn effective_justfile(root: &std::path::Path) -> Result<String, Box<dyn std::err
         .map_err(std::io::Error::other)
         .map_err(Into::into)
 }
+#[path = "storybook_score_gate_contract_input_tests.rs"]
+mod contract_input_tests;
 #[path = "storybook_score_gate_dod_graph_helper.rs"]
 mod dod_graph_helper;
 #[path = "storybook_score_gate_dod_graph_helper_tests.rs"]
 mod dod_graph_helper_tests;
 #[path = "storybook_score_gate_dod_source_tests.rs"]
 mod dod_source_tests;
+#[path = "storybook_score_gate_graph_python.rs"]
+mod graph_python;
 #[path = "storybook_score_gate_release_acceptance_tests.rs"]
 mod release_acceptance_tests;
 #[path = "storybook_score_gate_category_tests.rs"]

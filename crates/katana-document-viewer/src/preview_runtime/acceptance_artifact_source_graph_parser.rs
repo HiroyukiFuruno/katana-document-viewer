@@ -100,3 +100,7 @@ pub(super) fn heredoc_marker(line: &str) -> Option<&str> {
     let marker = marker.strip_prefix('\'').map_or(marker, |value| value);
     marker.split(['"', '\'', ' ', '\t']).next()
 }
+
+#[cfg(test)]
+#[path = "acceptance_artifact_source_graph_parser_tests.rs"]
+mod tests;

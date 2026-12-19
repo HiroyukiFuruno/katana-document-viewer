@@ -95,6 +95,15 @@ fn percentage_svg_css_width_requires_an_eligible_root() {
     let valid =
         r#"<svg width="100%" style="fill:red; max-width: 321.5px" viewBox="0 0 1000 400"/>"#;
     assert_eq!(super::percentage_svg_css_max_width(valid, 860), Some(321.5));
+    let with_metadata = format!("<?xml version=\"1.0\"?><!-- diagram -->{valid}");
+    assert_eq!(
+        super::percentage_svg_css_max_width(&with_metadata, 200),
+        Some(200.0)
+    );
+    assert_eq!(
+        super::percentage_svg_css_max_width("<!-- no svg -->", 860),
+        None
+    );
     let fixed_width = valid.replace("100%", "100");
     assert_eq!(super::percentage_svg_css_max_width(&fixed_width, 860), None);
     let fixed_height = valid.replace("width=\"100%\"", "width=\"100%\" height=\"40\"");

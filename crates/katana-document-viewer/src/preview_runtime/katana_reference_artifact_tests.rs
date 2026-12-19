@@ -23,6 +23,9 @@ fn effective_justfile(root: &Path) -> Result<String, Box<dyn std::error::Error>>
 }
 
 #[cfg(test)]
+#[path = "katana_reference_artifact_coverage_tests.rs"]
+mod coverage_tests;
+#[cfg(test)]
 #[path = "katana_reference_artifact_tests_audit.rs"]
 mod tests_audit;
 #[cfg(test)]

@@ -156,3 +156,24 @@ fn canonical_file(path: &Path, root: &Path, label: &str) -> Result<PathBuf, Stri
     }
     Ok(canonical)
 }
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeSet;
+    use std::path::Path;
+
+    #[test]
+    fn module_declarations_require_a_base_path() {
+        let source = "#[path = \"child.rs\"]\nmod child;";
+        let empty = Path::new("");
+        let result = super::visit_modules(
+            source,
+            empty,
+            empty,
+            &mut Vec::new(),
+            &mut String::new(),
+            &mut BTreeSet::new(),
+        );
+        assert!(matches!(result, Err(e) if e.contains("source has no parent")));
+    }
+}

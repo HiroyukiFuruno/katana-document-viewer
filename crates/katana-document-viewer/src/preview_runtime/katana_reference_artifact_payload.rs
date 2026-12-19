@@ -32,7 +32,7 @@ impl ReferenceArtifactPayload {
         bytes: &[u8],
     ) -> Result<(), Box<dyn std::error::Error>> {
         match path.extension().and_then(std::ffi::OsStr::to_str) {
-            Some("html") => self.assert_html(bytes),
+            Some("html") => self.assert_html(bytes)?,
             Some("pdf") => self.assert_starts_with(bytes, b"%PDF-", "PDF"),
             Some("png") => self.assert_starts_with(bytes, b"\x89PNG\r\n\x1a\n", "PNG"),
             Some(extension) => {
@@ -65,16 +65,13 @@ impl ReferenceArtifactPayload {
         }
     }
 
-    pub(crate) fn assert_html(&self, bytes: &[u8]) {
-        let text = std::str::from_utf8(bytes);
-        assert!(
-            text.is_ok(),
-            "KatanA HTML reference artifact is not UTF-8: {}",
-            self.relative_path
-        );
-        let Ok(text) = text else {
-            return;
-        };
+    fn assert_html(&self, bytes: &[u8]) -> Result<(), String> {
+        let text = std::str::from_utf8(bytes).map_err(|_| {
+            format!(
+                "KatanA HTML reference artifact is not UTF-8: {}",
+                self.relative_path
+            )
+        })?;
         assert!(
             text.trim_start().starts_with("<!doctype html>"),
             "KatanA HTML reference artifact must start with doctype: {}",
@@ -85,6 +82,7 @@ impl ReferenceArtifactPayload {
             "KatanA HTML reference artifact must contain export style payload: {}",
             self.relative_path
         );
+        Ok(())
     }
 
     pub(crate) fn assert_starts_with(&self, bytes: &[u8], signature: &[u8], label: &str) {

@@ -61,3 +61,13 @@ fn rejects_noncanonical_duplicate_and_missing_paths() -> Result<(), Box<dyn std:
     }
     Ok(())
 }
+
+#[test]
+fn rejects_a_directory_in_place_of_a_graph_source() -> Result<(), Box<dyn std::error::Error>> {
+    let root = fixture()?;
+    let directory = "scripts/release/release_contract_folder.py";
+    fs::create_dir(root.path().join(directory))?;
+    let error = decode_release_contract_paths(root.path(), true, &json(&[directory])?, b"");
+    assert!(matches!(error, Err(e) if e.to_string().contains(directory)));
+    Ok(())
+}

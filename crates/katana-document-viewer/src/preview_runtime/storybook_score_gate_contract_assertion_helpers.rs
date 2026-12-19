@@ -112,7 +112,13 @@ pub(super) fn normalize_newlines(source: &str) -> String {
     source.replace("\r\n", "\n")
 }
 pub(super) fn workspace_root() -> Result<std::path::PathBuf, std::io::Error> {
-    std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+    workspace_for(std::path::Path::new(env!("CARGO_MANIFEST_DIR")))
+}
+
+pub(super) fn workspace_for(
+    manifest: &std::path::Path,
+) -> Result<std::path::PathBuf, std::io::Error> {
+    manifest
         .parent()
         .and_then(std::path::Path::parent)
         .map(std::path::Path::to_path_buf)

@@ -72,3 +72,14 @@ const MEDIA_ROW_REQUIREMENTS: &[&str] = &[
     "const EXPORT_MEDIA_MAX_WIDTH: u32 = KATANA_VIEWER_ROW_MAX_WIDTH",
     "const DIAGRAM_MEDIA_MAX_WIDTH: u32 = 860",
 ];
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn missing_scroll_and_window_sources_are_reported() -> std::io::Result<()> {
+        let root = tempfile::tempdir()?;
+        assert!(super::assert_scroll_tests(root.path()).is_err());
+        assert!(super::assert_window_tests(root.path()).is_err());
+        Ok(())
+    }
+}

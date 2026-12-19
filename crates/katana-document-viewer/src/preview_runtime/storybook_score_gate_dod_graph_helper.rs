@@ -6,18 +6,7 @@ use std::{
 };
 
 pub(super) fn canonical_dod_source_paths(root: &Path) -> Result<Vec<PathBuf>, io::Error> {
-    let configured = std::env::var_os("PYTHON");
-    let candidates =
-        configured.map_or_else(default_python_commands, |python| vec![(python, vec![])]);
-    let mut missing = None;
-    for (program, prefix) in candidates {
-        match run_graph_with(root, &program, &prefix) {
-            Err(error) if error.kind() == io::ErrorKind::NotFound => missing = Some(error),
-            result => return result,
-        }
-    }
-    Err(missing
-        .unwrap_or_else(|| io::Error::new(io::ErrorKind::NotFound, "no Python interpreter found")))
+    super::graph_python::resolve(root, run_graph_with)
 }
 
 pub(super) fn run_graph_with(
@@ -89,17 +78,6 @@ fn canonical_path(root: &Path, value: &str) -> Result<PathBuf, io::Error> {
         )));
     }
     Ok(path)
-}
-
-fn default_python_commands() -> Vec<(std::ffi::OsString, Vec<std::ffi::OsString>)> {
-    #[cfg(windows)]
-    {
-        vec![("python".into(), vec![]), ("py".into(), vec!["-3".into()])]
-    }
-    #[cfg(not(windows))]
-    {
-        vec![("python3".into(), vec![])]
-    }
 }
 
 fn invalid_source_path(value: &str, relative: &Path) -> bool {

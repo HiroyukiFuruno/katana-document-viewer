@@ -48,17 +48,7 @@ fn assert_release_contract_markers(bundle: &str) {
 }
 
 pub(super) fn canonical_release_contract_paths(root: &Path) -> Result<Vec<PathBuf>, io::Error> {
-    let candidates =
-        std::env::var_os("PYTHON").map_or_else(default_python, |value| vec![(value, vec![])]);
-    let mut missing = None;
-    for (program, prefix) in candidates {
-        match run_graph(root, &program, &prefix) {
-            Err(error) if error.kind() == io::ErrorKind::NotFound => missing = Some(error),
-            result => return result,
-        }
-    }
-    Err(missing
-        .unwrap_or_else(|| io::Error::new(io::ErrorKind::NotFound, "no Python interpreter found")))
+    super::graph_python::resolve(root, run_graph)
 }
 
 pub(super) fn decode_release_contract_paths(
@@ -176,15 +166,4 @@ fn canonical_contract_path(root: &Path, path: &Path, value: &str) -> Result<Path
         )));
     }
     Ok(canonical)
-}
-
-fn default_python() -> Vec<(std::ffi::OsString, Vec<std::ffi::OsString>)> {
-    #[cfg(windows)]
-    {
-        vec![("python".into(), vec![]), ("py".into(), vec!["-3".into()])]
-    }
-    #[cfg(not(windows))]
-    {
-        vec![("python3".into(), vec![])]
-    }
 }

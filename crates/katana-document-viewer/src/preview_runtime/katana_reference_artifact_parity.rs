@@ -4,15 +4,18 @@ pub(crate) struct ReferenceParity;
 
 impl ReferenceParity {
     pub(crate) fn workspace_root() -> Result<PathBuf, Box<dyn std::error::Error>> {
-        let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
-        match manifest_dir.parent().and_then(Path::parent) {
-            Some(root) => Ok(root.to_path_buf()),
-            None => Err(format!(
+        Self::workspace_root_from(Path::new(env!("CARGO_MANIFEST_DIR")))
+    }
+
+    pub(super) fn workspace_root_from(path: &Path) -> Result<PathBuf, Box<dyn std::error::Error>> {
+        let Some(root) = path.parent().and_then(Path::parent) else {
+            return Err(format!(
                 "crate manifest must be below workspace crates directory: {}",
-                manifest_dir.display()
+                path.display()
             )
-            .into()),
-        }
+            .into());
+        };
+        Ok(root.to_path_buf())
     }
 
     pub(crate) fn openspec_requirement_names(spec: &str) -> impl Iterator<Item = &str> {
@@ -180,10 +183,7 @@ impl ReferenceRequirement {
         Ok(())
     }
 
-    pub(crate) fn has_reference_artifact(
-        &self,
-        directory: &Path,
-    ) -> Result<bool, Box<dyn std::error::Error>> {
+    pub(crate) fn has_reference_artifact(&self, directory: &Path) -> std::io::Result<bool> {
         for entry in std::fs::read_dir(directory)? {
             if self.is_reference_artifact(&entry?.path()) {
                 return Ok(true);

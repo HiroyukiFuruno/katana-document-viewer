@@ -162,3 +162,7 @@ fn canonical_file(path: &Path, root: &Path, label: &str) -> Result<PathBuf, Stri
     }
     Ok(canonical)
 }
+
+#[cfg(test)]
+#[path = "acceptance_artifact_source_graph_io_tests.rs"]
+mod io_tests;
