@@ -59,6 +59,8 @@ def file_record(path: Path) -> dict[str, Any]:
         "exists": True,
         "regular_file": resolved.is_file(),
         "size": stat.st_size,
+        "inode": stat.st_ino,
+        "ctime_ns": stat.st_ctime_ns,
         "mtime_ns": stat.st_mtime_ns,
         "sha256": digest,
         "sha256_error": read_error,
@@ -144,8 +146,22 @@ def append_record(path: Path, record: dict[str, Any]) -> None:
     else:
         payload = {"schema_version": SCHEMA_VERSION, "events": []}
         events = payload["events"]
+    stale = []
+    if record["phase"] == "exit" and record["exit_status"] == 0:
+        if len(events) != 1 or events[0].get("phase") != "preflight":
+            raise ValueError("missing sidebar preflight record")
+        previous = {item["path"]: item for item in events[0]["outputs"]}
+        for item in record["outputs"]:
+            old = previous.get(item["path"])
+            if (old is None or not item.get("sha256") or not item.get("size")
+                    or all(item.get(key) == old.get(key)
+                           for key in ("inode", "mtime_ns", "ctime_ns", "sha256"))):
+                stale.append(item["path"])
+        record["missing_or_stale_outputs"] = stale
     events.append(record)
     path.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    if stale:
+        raise ValueError(f"sidebar output was not refreshed: {stale}")
 
 
 def main(argv: list[str] | None = None) -> int:
