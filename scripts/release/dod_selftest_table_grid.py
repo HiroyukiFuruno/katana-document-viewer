@@ -36,7 +36,7 @@ def table_grid_selftest_failures(api: dict[str, object]) -> list[str]:
             max_height,
             min_area,
             max_area,
-        ) in REQUIRED_ACCEPTANCE_TABLE_GRID_COMPONENTS
+        ) in MACOS_TABLE_GRID_COMPONENTS
     }
     table_grid_errors = api["acceptance_artifact_table_grid_errors_from_values"](
         {

@@ -53,6 +53,7 @@ impl KucViewerAdapter {
                 ),
             )
         };
+        let node_factory = node_factory.with_list_host(document_host);
         let mut column = Column::new();
         let mut cursor_y = 0.0;
         let mut added_height = 0.0;
@@ -61,7 +62,9 @@ impl KucViewerAdapter {
         let measured_body_row = measured_metrics.map(|m| m.body_row_height());
         let display_body_row = KucThemeBridge::body_line_height(output.input.typography);
         let mut previous_one_line_body = false;
-        for node in &node_plan.nodes {
+        let mut heading_offset = 0.0;
+        let mut heading_run_end = 0;
+        for (index, node) in node_plan.nodes.iter().enumerate() {
             let original_gap = node.rect.y - cursor_y;
             let mut gap = original_gap;
             if linux_text_layout
@@ -71,6 +74,33 @@ impl KucViewerAdapter {
                 && (gap - planned_body_row).abs() < 0.01
             {
                 gap = display_body_row;
+            }
+            if linux_text_layout {
+                // Linux の表見出しは後ろの行間から半角分を前に移す。
+                // 見出しが連続する場合はまとめて動かし、表の位置と全体の高さを保つ。
+                let offset = if index < heading_run_end {
+                    heading_offset
+                } else if matches!(node.kind, ViewerNodeKind::Heading { .. }) {
+                    let nodes = &node_plan.nodes;
+                    heading_run_end = index
+                        + nodes[index..]
+                            .iter()
+                            .take_while(|n| matches!(n.kind, ViewerNodeKind::Heading { .. }))
+                            .count();
+                    if let Some(table) = nodes.get(heading_run_end)
+                        && matches!(table.kind, ViewerNodeKind::Table)
+                    {
+                        let last = &nodes[heading_run_end - 1].rect;
+                        let available = (table.rect.y - last.y - last.height).max(0.0);
+                        available.min(f32::from(output.input.typography.preview_font_size) * 0.5)
+                    } else {
+                        0.0
+                    }
+                } else {
+                    0.0
+                };
+                gap += offset - heading_offset;
+                heading_offset = offset;
             }
             previous_one_line_body = matches!(node.kind, ViewerNodeKind::Paragraph)
                 && measured_body_row.is_some_and(|h| (node.rect.height - h).abs() < 0.01);

@@ -34,7 +34,7 @@ def text_band_selftest_failures(api: dict[str, object]) -> list[str]:
             max_height,
             min_area,
             max_area,
-        ) in REQUIRED_ACCEPTANCE_TITLE_BODY_TEXT_BANDS
+        ) in MACOS_TITLE_BODY_TEXT_BANDS
     }
     title_body_errors = api["acceptance_artifact_title_body_text_errors_from_values"](
         {

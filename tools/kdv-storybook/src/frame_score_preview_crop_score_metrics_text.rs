@@ -1,8 +1,7 @@
 use super::{
     CROP_HEIGHT, KATANA_PREVIEW_CONTENT_LOGICAL_HEIGHT, KATANA_PREVIEW_CONTENT_LOGICAL_WIDTH,
-    KATANA_PREVIEW_CROP_MACOS_REFERENCE, KATANA_PREVIEW_CROP_REFERENCE,
-    KATANA_SAMPLE_DIAGRAMS_CROP_REFERENCE, LocalBadgeMetrics, LocalTextMetrics, PreviewCrop,
-    sample_badge_targets, within_percent, workspace_root,
+    KATANA_PREVIEW_CROP_REFERENCE, KATANA_SAMPLE_DIAGRAMS_CROP_REFERENCE, LocalBadgeMetrics,
+    LocalTextMetrics, PreviewCrop, sample_badge_targets, within_percent, workspace_root,
 };
 
 #[test]
@@ -11,10 +10,16 @@ fn storybook_centered_html_section_advances_match_current_katana()
     use sha2::{Digest, Sha256};
 
     let root = workspace_root()?;
-    let receipt_path =
-        root.join("assets/reference/katana/preview_crops/sample-top-macos-receipt.json");
+    let (platform, image) = if cfg!(target_os = "linux") {
+        ("linux", super::KATANA_PREVIEW_CROP_LINUX_X64_REFERENCE)
+    } else {
+        ("macos", super::KATANA_PREVIEW_CROP_MACOS_REFERENCE)
+    };
+    let receipt_path = root.join(format!(
+        "assets/reference/katana/preview_crops/sample-top-{platform}-receipt.json"
+    ));
     let receipt: serde_json::Value = serde_json::from_slice(&std::fs::read(receipt_path)?)?;
-    let reference = std::fs::read(root.join(KATANA_PREVIEW_CROP_MACOS_REFERENCE))?;
+    let reference = std::fs::read(root.join(image))?;
     assert_eq!(
         Sha256::digest(&reference)
             .iter()

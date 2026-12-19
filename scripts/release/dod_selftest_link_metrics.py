@@ -50,7 +50,7 @@ def link_metric_selftest_failures(api: dict[str, object]) -> list[str]:
                 min_area,
                 max_area,
                 min_bottom_pixels,
-            ) in REQUIRED_ACCEPTANCE_LINK_UNDERLINE_BANDS
+            ) in MACOS_LINK_UNDERLINE_BANDS
         },
     )
     if link_underline_errors:
@@ -89,7 +89,7 @@ def link_metric_selftest_failures(api: dict[str, object]) -> list[str]:
                 min_area,
                 max_area,
                 min_bottom_pixels,
-            ) in REQUIRED_ACCEPTANCE_LINK_UNDERLINE_BANDS
+            ) in MACOS_LINK_UNDERLINE_BANDS
         },
     )
     if not any("wrong link underline width" in error for error in link_underline_errors):
@@ -128,7 +128,7 @@ def link_metric_selftest_failures(api: dict[str, object]) -> list[str]:
                 min_area,
                 max_area,
                 min_bottom_pixels,
-            ) in REQUIRED_ACCEPTANCE_LINK_UNDERLINE_BANDS
+            ) in MACOS_LINK_UNDERLINE_BANDS
         },
     )
     if not any("too few underline pixels" in error for error in link_underline_errors):

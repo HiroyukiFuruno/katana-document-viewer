@@ -28,6 +28,7 @@ impl<'a> KucNodeFactory<'a> {
             media_control_icons: KucMediaControlIconSet::katana_default(),
             typography: ViewerTypographyConfig::default(),
             viewer_node_plan_metrics: None,
+            list_host: None,
             body_line_height: KucThemeBridge::body_line_height(ViewerTypographyConfig::default()),
             plain_fit_by_id: RefCell::new(BTreeMap::new()),
             measurement_error: RefCell::new(None),

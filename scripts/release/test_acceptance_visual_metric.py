@@ -51,6 +51,37 @@ class TableVisualMetricTest(unittest.TestCase):
             source_freshness.return_value = ["automated evidence predates source"]
             self.assertIn("automated evidence predates source", module.acceptance_artifact_file_errors("2020-01-01T00:00:00+00:00"))
 
+    def test_linux_reference_geometry_and_regressions(self):
+        try:
+            from scripts.release import dod_config_geometry_b as geometry
+        except ModuleNotFoundError:
+            import dod_config_geometry_b as geometry
+
+        def verify(check, criteria, values):
+            limits = {str(row[1]): tuple(row[2:]) for row in criteria}
+            observed = dict(zip(limits, values, strict=True))
+            self.assertEqual(check(observed, limits), [])
+            for key, (left, right, top, bottom, area) in observed.items():
+                moved = (left, right, top + 12, bottom + 12, area)
+                empty = (left, right, top, bottom, 0)
+                for invalid in (moved, empty):
+                    self.assertTrue(check({**observed, key: invalid}, limits), key)
+
+        verify(module.acceptance_artifact_title_body_text_errors_from_values,
+               geometry.LINUX_TITLE_BODY_TEXT_BANDS,
+               [(18, 377, 36, 58, 1955), (16, 734, 87, 102, 2409), (17, 430, 108, 123, 1426)])
+        verify(module.acceptance_artifact_table_grid_errors_from_values,
+               geometry.LINUX_TABLE_GRID_COMPONENTS,
+               [(2, 725, 100, 279, 5040), (2, 725, 353, 460, 3312), (2, 725, 535, 590, 2278)])
+        hover = module.acceptance_artifact_hover_highlight_errors_from_values
+        bounds = {"heading": geometry.LINUX_HOVER_HIGHLIGHT_BANDS[0][2:]}
+        self.assertEqual(hover({"heading": (516, 1263, 80, 110, 23184)}, bounds), [])
+        self.assertTrue(hover({"heading": (516, 1263, 82, 112, 23184)}, bounds))
+        link = module.acceptance_artifact_link_underline_errors_from_values
+        bounds = {"link": geometry.LINUX_LINK_UNDERLINE_BANDS[0][1:]}
+        self.assertEqual(link({"link": (310, 351, 21, 36, 228, 42)}, bounds), [])
+        self.assertTrue(link({"link": (310, 351, 21, 36, 228, 0)}, bounds))
+
     def test_release_acceptance_does_not_require_human_record(self):
         with patch.object(module, "acceptance_artifact_file_errors", return_value=[]) as artifacts:
             self.assertEqual(module.storybook_acceptance_errors("", require_human=False), [])

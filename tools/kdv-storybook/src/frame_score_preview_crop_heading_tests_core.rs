@@ -39,6 +39,13 @@ fn heading_before_table_preserves_the_planned_vertical_spacing()
             .any(|path| std::path::Path::new(path).is_file()),
             "Linux table reference requires Noto Sans CJK"
         );
+        // Linux 独立参照では 5.3 の文字上端から表まで 38px。
+        // ヒット領域は文字より上に始まり、表の上端は見出しの後ろに来る。
+        let heading_to_grid = single_table.rect.y - single_heading.rect.y;
+        assert!(
+            (38.0..=46.0).contains(&heading_to_grid),
+            "Linux heading-to-grid distance: {heading_to_grid}"
+        );
         linux_reference_table_gap()?
     };
     #[cfg(not(target_os = "linux"))]

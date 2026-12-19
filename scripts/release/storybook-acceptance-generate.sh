@@ -57,6 +57,7 @@ required=(
   target/kdv-storybook-window-diagram-smoke-hover-pan-down.png
   target/kdv-storybook-window-diagram-smoke-pan-down.png
   target/kdv-storybook-window-diagram-smoke-hover-reset-view.png
+  target/kdv-storybook-window-diagram-hidpi-smoke-hover-reset-view.png
   target/kdv-storybook-window-diagram-smoke-reset-view.png
   target/kdv-storybook-window-diagram-smoke-hover-pan-left.png
   target/kdv-storybook-window-diagram-smoke-pan-left.png

@@ -414,4 +414,12 @@ KDV-local DoD。関数/行 coverage 100% と既存品質・score・互換性基�
 - [ ] 統合した最終コミットで3 OS の CI と Linux x86_64 の公開前検査を確認し、自動受入の時刻・結果と公開先を記録する。
 
 - [x] `a9637ca5` の通常 push 前検査と3 OS の容量検査が成功。Linux x86_64 の Clippy と AST も成功（[CI](https://github.com/HiroyukiFuruno/katana-document-viewer/actions/runs/50504550486)）。
-- [ ] Windows の次の検査で、Justfile の日本語を CP1252 で書き出そうとして失敗し、終了時に一時ファイル名も参照できなくなった。標準出力を UTF-8 に固定し、回収処理を同じサブシェルに置いた。`PYTHONIOENCODING=cp1252 bash scripts/check-subagent-spark-harness.sh` は同じ失敗から成功に変化。日本語と改行のバイト照合・存在しない import の診断と回収も確認した。証跡は `integration-win-encoding-before.log`、`integration-win-encoding-fixed.log`。ネイティブの Windows 検査は別途確認する。
+- [x] Windows の次の検査で、Justfile の日本語を CP1252 で書き出そうとして失敗し、終了時に一時ファイル名も参照できなくなった。標準出力を UTF-8 に固定し、回収処理を同じサブシェルに置いた。`PYTHONIOENCODING=cp1252 bash scripts/check-subagent-spark-harness.sh` は同じ失敗から成功に変化。日本語と改行のバイト照合・存在しない import の診断と回収も確認した。証跡は `integration-win-encoding-before.log`、`integration-win-encoding-fixed.log`。ネイティブの Windows 検査は別途確認する。
+
+### #76 Linux の実窓と独立参照の照合
+
+- [x] `135b352a` の [Ubuntu CI](https://github.com/HiroyukiFuruno/katana-document-viewer/actions/runs/50508401127/job/155847113603) の失敗6件と [公開前検査](https://github.com/HiroyukiFuruno/katana-document-viewer/actions/runs/50508401144/job/155846988884) の受入差13件を Ubuntu 24.04 arm64 と Xvfb で再現。再現時の KUC は 0.8.4、KRR は 0.4.26、Cargo.lock の SHA-256 は `7c46df6bf16ce0540bd6c10904eb495b0a854432080ffbe742ef881a98e015bb`。
+- [x] 表の見出しの前後の余白を配分し、リストは画面内外で同じ折り返し後の行高を使用。リンク行には実測した本文行高を使用する。リストを通過した後にホバー範囲がずれた2件と、内部ボタンの描画と操作範囲で異なる文字設定を使った1件を含む関連26件成功。診断用 KUC は使わず公開版で検証した。
+- [x] 固定 KatanA v0.22.50 の本文・見出しは `sample-top-linux-receipt.json`、表は `table-positions-linux-scale1.json` の独立計測を使用。表の上端は表示原点60、先頭表のスクロール位置120、切り抜き原点80から100。独立参照の罫線 338・591・772 を同じ原点に揃えると 100・353・534。候補は 100・353・535。表の面積、行数、見出しとの最小間隔、位置の許容幅を維持。
+- [x] 暗色の独立参照は同じ固定版で英語、14px、表示幅748、高さ792、スクロール0、2倍密度。本文とホバー前後の撮影条件は `integration-native-dod-135b352a/matched-linux-2x.json`、画像・ソース・実行ファイルの SHA-256 は `integration-geometry-fix.json` に保管。図の操作部は1倍の実窓検査に加え、2倍で再描画した画像から全ボタンを切り出し、色数30以上とリセット記号の内側を検査。Linux の公開前検査で失敗した13項目の局所検査が成功（`integration-native-crops-corrected.log`）。仮想環境では Java 未導入のため、図の全文書採点と正式受入は CI で判定する。
+- [ ] [Windows CI](https://github.com/HiroyukiFuruno/katana-document-viewer/actions/runs/50508401127/job/155847113347) は文字コード、容量検査、AppContainer を通過。`visibility_qualified_path_modules_are_recursively_bundled` は `pub(in crate::score)` のコロンを一時ディレクトリ名に含めて OS エラー123。入力4種類を維持し、専用の一時ディレクトリを使う。最終コミットで Windows の実行結果を確認する。

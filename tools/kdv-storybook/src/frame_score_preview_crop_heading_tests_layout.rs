@@ -156,21 +156,30 @@ fn heading_hover_preserves_hit_geometry_and_paragraph() -> Result<(), Box<dyn st
         })
         .ok_or("missing sample paragraph")?;
     assert_eq!(0.0, heading.rect.x);
-    assert_eq!(32.0, heading.rect.height);
+    // 独立 KatanA の論理行高は Linux で 30.4375、macOS で 31.5。
+    let title_height = if cfg!(target_os = "linux") {
+        31.0
+    } else {
+        32.0
+    };
+    assert_eq!(title_height, heading.rect.height);
     let hovered = scene
         .tree
         .with_hover_surface_for_node_id(Some(&heading.node_id.0.as_str().into()));
-    let hits = KucThemeBridge::document_host(scene.theme.clone(), scene.typography)
-        .document_node_hits(
-            hovered.root(),
-            katana_ui_core_storybook::UiTreeRenderArea {
-                x: 0,
-                y: 0,
-                width: KATANA_PREVIEW_CONTENT_LOGICAL_WIDTH,
-                height: KATANA_PREVIEW_CONTENT_LOGICAL_HEIGHT,
-                scroll_y: 0.0,
-            },
-        );
+    let hits = KucThemeBridge::document_host_with_typography(
+        scene.theme.clone(),
+        scene.document_typography,
+    )
+    .document_node_hits(
+        hovered.root(),
+        katana_ui_core_storybook::UiTreeRenderArea {
+            x: 0,
+            y: 0,
+            width: KATANA_PREVIEW_CONTENT_LOGICAL_WIDTH,
+            height: KATANA_PREVIEW_CONTENT_LOGICAL_HEIGHT,
+            scroll_y: 0.0,
+        },
+    );
     let paragraph_hit = hits
         .iter()
         .find(|hit| {

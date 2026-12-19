@@ -1,5 +1,8 @@
 """Storybook acceptance DoD configuration."""
 from __future__ import annotations
+
+import sys
+
 try:
     from scripts.release.dod_config_core import *
     from scripts.release.dod_config_paths import *
@@ -15,7 +18,7 @@ REQUIRED_ACCEPTANCE_CROP_CHANGED_PIXELS = (
         250,
     ),
 )
-REQUIRED_ACCEPTANCE_HOVER_HIGHLIGHT_BANDS = (
+MACOS_HOVER_HIGHLIGHT_BANDS = (
     (
         ROOT / "target/kdv-storybook-window-hover-smoke.png",
         ROOT / "target/kdv-storybook-window-hover-smoke-hover.png",
@@ -31,7 +34,7 @@ REQUIRED_ACCEPTANCE_HOVER_HIGHLIGHT_BANDS = (
         24_400,
     ),
 )
-REQUIRED_ACCEPTANCE_TITLE_BODY_TEXT_BANDS = (
+MACOS_TITLE_BODY_TEXT_BANDS = (
     (
         ROOT / "target/acceptance/text-regression-crops/title-body.png",
         "title heading",
@@ -74,6 +77,22 @@ REQUIRED_ACCEPTANCE_TITLE_BODY_TEXT_BANDS = (
         1_550,
         2_100,
     ),
+)
+# 各 OS の独立 KatanA 参照を使用する。候補画像の計測値で参照を選択しない。
+LINUX_RENDERING = sys.platform == "linux"
+LINUX_HOVER_HIGHLIGHT_BANDS = (
+    (*MACOS_HOVER_HIGHLIGHT_BANDS[0][:2], 515, 1264, 78, 111, 747, 749, 30, 32, 22_700, 23_700),
+)
+LINUX_TITLE_BODY_TEXT_BANDS = (
+    (*MACOS_TITLE_BODY_TEXT_BANDS[0][:2], 12, 22, 35, 45, 310, 410, 21, 27, 1_600, 2_300),
+    (*MACOS_TITLE_BODY_TEXT_BANDS[1][:2], 11, 21, 85, 93, 620, 750, 14, 20, 1_900, 2_750),
+    (*MACOS_TITLE_BODY_TEXT_BANDS[2][:2], 12, 22, 105, 113, 350, 440, 14, 20, 1_100, 1_650),
+)
+REQUIRED_ACCEPTANCE_HOVER_HIGHLIGHT_BANDS = (
+    LINUX_HOVER_HIGHLIGHT_BANDS if LINUX_RENDERING else MACOS_HOVER_HIGHLIGHT_BANDS
+)
+REQUIRED_ACCEPTANCE_TITLE_BODY_TEXT_BANDS = (
+    LINUX_TITLE_BODY_TEXT_BANDS if LINUX_RENDERING else MACOS_TITLE_BODY_TEXT_BANDS
 )
 REQUIRED_ACCEPTANCE_SIDEBAR_SELECTED_ROW_BANDS = (
     (
@@ -121,9 +140,9 @@ REQUIRED_ACCEPTANCE_TABLE_SECTION_BANDS = (
     ("5. Tables heading", 0, 40),
     ("5.1 Basic Table heading", 50, 90),
     ("basic table header row", 105, 145),
-    ("basic table bottom row", 250, 275),
+    ("basic table bottom row", *((245, 270) if LINUX_RENDERING else (250, 275))),
     ("5.2 Table with Alignment heading", 310, 345),
-    ("alignment table first row", 365, 395),
-    ("alignment table bottom row", 435, 465),
+    ("alignment table first row", *((357, 387) if LINUX_RENDERING else (365, 395))),
+    ("alignment table bottom row", *((427, 457) if LINUX_RENDERING else (435, 465))),
     ("5.3 Single Row Table heading", 495, 530),
 )

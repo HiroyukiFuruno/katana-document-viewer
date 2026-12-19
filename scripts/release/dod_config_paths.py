@@ -75,6 +75,7 @@ REQUIRED_ACCEPTANCE_SOURCE_ARTIFACT_PATHS = (
     ROOT / "target/kdv-storybook-window-diagram-smoke-hover-pan-down.png",
     ROOT / "target/kdv-storybook-window-diagram-smoke-pan-down.png",
     ROOT / "target/kdv-storybook-window-diagram-smoke-hover-reset-view.png",
+    ROOT / "target/kdv-storybook-window-diagram-hidpi-smoke-hover-reset-view.png",
     ROOT / "target/kdv-storybook-window-diagram-smoke-reset-view.png",
     ROOT / "target/kdv-storybook-window-diagram-smoke-hover-pan-left.png",
     ROOT / "target/kdv-storybook-window-diagram-smoke-pan-left.png",

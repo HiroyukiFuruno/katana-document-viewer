@@ -1,8 +1,31 @@
-use katana_document_viewer::{ViewerTextSpan, ViewerTextStyle};
+use katana_document_viewer::{ViewerNode, ViewerTextSpan, ViewerTextStyle};
 
 pub(super) struct ListSpanRows;
 
 impl ListSpanRows {
+    pub(super) fn list_rows(node: &ViewerNode) -> Vec<Vec<ViewerTextSpan>> {
+        if node.spans.is_empty() {
+            return node
+                .text
+                .lines()
+                .map(ViewerTextSpan::plain)
+                .map(|span| vec![span])
+                .collect();
+        }
+        ListSpanRows::split_by_line(&node.spans)
+    }
+
+    pub(super) fn body_spans_for_row(
+        row_spans: Vec<ViewerTextSpan>,
+        body: &str,
+    ) -> Vec<ViewerTextSpan> {
+        let span_text = ListSpanRows::text(&row_spans);
+        let Some(offset) = span_text.find(body) else {
+            return Vec::new();
+        };
+        ListSpanRows::after_offset(row_spans, offset)
+    }
+
     pub(super) fn body_text_spans(body: &str, spans: Vec<ViewerTextSpan>) -> Vec<ViewerTextSpan> {
         if spans.is_empty() {
             return vec![ViewerTextSpan {

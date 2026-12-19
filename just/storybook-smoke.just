@@ -146,6 +146,7 @@ storybook-acceptance-artifact:
     {{RTK_CMD}}just storybook-window-code-copy-screenshot-smoke
     {{RTK_CMD}}just storybook-window-selection-screenshot-smoke
     {{RTK_CMD}}just storybook-window-diagram-screenshot-smoke
+    {{RTK_CMD}}env KDV_STORYBOOK_SCALE=2 {{CARGO}} run --release --locked -p kdv-storybook -- --window-diagram-screenshot-smoke --screenshot-output target/kdv-storybook-window-diagram-hidpi-smoke.png && test -s target/kdv-storybook-window-diagram-hidpi-smoke-hover-reset-view.png
     {{RTK_CMD}}just storybook-window-drawio-diagram-screenshot-smoke
     {{RTK_CMD}}just storybook-window-slideshow-screenshot-smoke
     {{RTK_CMD}}just storybook-scroll-performance-artifact

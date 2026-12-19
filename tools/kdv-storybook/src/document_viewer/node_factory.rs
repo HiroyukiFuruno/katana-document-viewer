@@ -37,6 +37,7 @@ pub(crate) struct KucNodeFactory<'a> {
     typography: ViewerTypographyConfig,
     viewer_node_plan_metrics: Option<ViewerNodePlanMetrics>,
     body_line_height: f32,
+    list_host: Option<&'a katana_ui_core_storybook::UiTreeSurfaceHost>,
     plain_fit_by_id: RefCell<BTreeMap<String, bool>>,
     measurement_error: RefCell<Option<String>>,
     export_surface: bool,
@@ -75,6 +76,8 @@ mod html_badge;
 mod html_badge_parser;
 #[path = "node_factory_html_image.rs"]
 mod html_image;
+#[path = "node_factory_list_height.rs"]
+mod list_height;
 #[path = "node_factory_list_impl.rs"]
 mod list_impl;
 #[path = "node_factory_media_controls.rs"]

@@ -45,7 +45,7 @@ def hover_metric_selftest_failures(api: dict[str, object]) -> list[str]:
                 max_height,
                 min_area,
                 max_area,
-            ) in REQUIRED_ACCEPTANCE_HOVER_HIGHLIGHT_BANDS
+            ) in MACOS_HOVER_HIGHLIGHT_BANDS
         },
     )
     if hover_highlight_errors:
@@ -87,7 +87,7 @@ def hover_metric_selftest_failures(api: dict[str, object]) -> list[str]:
                 max_height,
                 min_area,
                 max_area,
-            ) in REQUIRED_ACCEPTANCE_HOVER_HIGHLIGHT_BANDS
+            ) in MACOS_HOVER_HIGHLIGHT_BANDS
         },
     )
     if not any("wrong hover highlight y position" in error for error in hover_highlight_errors):
@@ -129,7 +129,7 @@ def hover_metric_selftest_failures(api: dict[str, object]) -> list[str]:
                 max_height,
                 min_area,
                 max_area,
-            ) in REQUIRED_ACCEPTANCE_HOVER_HIGHLIGHT_BANDS
+            ) in MACOS_HOVER_HIGHLIGHT_BANDS
         },
     )
     if not any("wrong hover highlight width" in error for error in hover_highlight_errors):
