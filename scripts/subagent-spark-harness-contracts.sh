@@ -61,66 +61,74 @@ check_policy_contracts() {
 }
 
 check_justfile_contract() {
-  if ! grep -Eq '^check:.*(^|[[:space:]])check-subagent-harness([[:space:]]|$)' "$JUSTFILE" && \
-     ! { grep -Eq '^_check:.*(^|[[:space:]])check-subagent-harness([[:space:]]|$)' "$JUSTFILE" && \
-         recipe_contains_command "$JUSTFILE" "check" '{{VERIFICATION_STATE}} run --stage check' && \
+  local effective_justfile
+
+  effective_justfile="$(mktemp)"
+  trap 'rm -f "$effective_justfile"' EXIT
+  python3 "${SCRIPT_DIR}/release/justfile_source.py" "$JUSTFILE" >"$effective_justfile"
+  if ! grep -Eq '^check:.*(^|[[:space:]])check-subagent-harness([[:space:]]|$)' "$effective_justfile" && \
+     ! { grep -Eq '^_check:.*(^|[[:space:]])check-subagent-harness([[:space:]]|$)' "$effective_justfile" && \
+         recipe_contains_command "$effective_justfile" "check" '{{VERIFICATION_STATE}} run --stage check' && \
          grep -Fq '"check": ("just", "_check")' "$(dirname "$JUSTFILE")/scripts/coverage/verification_state.py"; }; then
+    rm -f "$effective_justfile"
     fail_fast "$JUSTFILE" "just check must include check-subagent-harness."
   fi
 
-  if ! recipe_contains_command "$JUSTFILE" \
+  if ! recipe_contains_command "$effective_justfile" \
     "check-subagent-harness" \
     "bash scripts/check-subagent-spark-harness.sh"; then
     fail_fast "$JUSTFILE" "check-subagent-harness must run scripts/check-subagent-spark-harness.sh."
   fi
 
-  if ! recipe_contains_command "$JUSTFILE" \
+  if ! recipe_contains_command "$effective_justfile" \
     "check-subagent-harness" \
     "bash scripts/check-subagent-spark-harness-tests.sh"; then
     fail_fast "$JUSTFILE" "check-subagent-harness must run scripts/check-subagent-spark-harness-tests.sh."
   fi
 
-  if ! recipe_contains_command "$JUSTFILE" \
+  if ! recipe_contains_command "$effective_justfile" \
     "check-subagent-harness" \
     "bash scripts/check-subagent-spark-harness-edge-tests.sh"; then
     fail_fast "$JUSTFILE" "check-subagent-harness must run scripts/check-subagent-spark-harness-edge-tests.sh."
   fi
 
-  if ! recipe_contains_command "$JUSTFILE" \
+  if ! recipe_contains_command "$effective_justfile" \
     "check-subagent-harness" \
     "bash scripts/check-subagent-spark-harness-policy-tests.sh"; then
     fail_fast "$JUSTFILE" "check-subagent-harness must run scripts/check-subagent-spark-harness-policy-tests.sh."
   fi
 
-  if ! recipe_contains_command "$JUSTFILE" \
+  if ! recipe_contains_command "$effective_justfile" \
     "check-subagent-harness" \
     "bash scripts/check-subagent-spark-harness-change-tests.sh"; then
     fail_fast "$JUSTFILE" "check-subagent-harness must run scripts/check-subagent-spark-harness-change-tests.sh."
   fi
 
-  if ! recipe_contains_command "$JUSTFILE" \
+  if ! recipe_contains_command "$effective_justfile" \
     "check-subagent-harness" \
     "bash scripts/check-subagent-spark-harness-verify-tests.sh"; then
     fail_fast "$JUSTFILE" "check-subagent-harness must run scripts/check-subagent-spark-harness-verify-tests.sh."
   fi
 
-  if ! recipe_contains_command "$JUSTFILE" \
+  if ! recipe_contains_command "$effective_justfile" \
     "check-subagent-harness" \
     "bash scripts/check-subagent-spark-harness-coverage-tests.sh"; then
     fail_fast "$JUSTFILE" "check-subagent-harness must run scripts/check-subagent-spark-harness-coverage-tests.sh."
   fi
 
-  if ! recipe_contains_command "$JUSTFILE" \
+  if ! recipe_contains_command "$effective_justfile" \
     "check-subagent-harness" \
     "bash scripts/check-subagent-spark-harness-ci-tests.sh"; then
     fail_fast "$JUSTFILE" "check-subagent-harness must run scripts/check-subagent-spark-harness-ci-tests.sh."
   fi
 
-  if ! recipe_contains_command "$JUSTFILE" \
+  if ! recipe_contains_command "$effective_justfile" \
     "check-subagent-harness" \
     "bash scripts/check-subagent-spark-harness-diff-tests.sh"; then
     fail_fast "$JUSTFILE" "check-subagent-harness must run scripts/check-subagent-spark-harness-diff-tests.sh."
   fi
+  rm -f "$effective_justfile"
+  trap - EXIT
 }
 
 check_ci_contract() {

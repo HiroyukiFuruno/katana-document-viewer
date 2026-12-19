@@ -18,44 +18,21 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+if __package__:
+    from scripts.release.acceptance_provenance_contract_sources import (
+        ROOT, SELF_SOURCES, production_artifact_set, production_source_set, tracked_files,
+    )
+else:
+    from acceptance_provenance_contract_sources import (
+        ROOT, SELF_SOURCES, production_artifact_set, production_source_set, tracked_files,
+    )
 
-ROOT = Path(__file__).resolve().parents[2]
 PROVENANCE = importlib.util.module_from_spec(
     spec := importlib.util.spec_from_file_location("acceptance_provenance", Path(__file__).with_name("acceptance_provenance.py"))
 )
 assert spec.loader is not None
 spec.loader.exec_module(PROVENANCE)
-DOD = importlib.util.module_from_spec(
-    dod_spec := importlib.util.spec_from_file_location("assert_viewer_recovery_dod", Path(__file__).with_name("assert-viewer-recovery-dod.py"))
-)
-assert dod_spec.loader is not None
-dod_spec.loader.exec_module(DOD)
-
 SCHEMA_VERSION = 1
-CAPTURE_SCRIPTS = (ROOT / "scripts/release/generate-storybook-acceptance-artifact.sh",
-                   ROOT / "scripts/release/generate-storybook-live-acceptance-artifact.sh")
-SELF_SOURCES = (Path(__file__), Path(__file__).with_name("acceptance_provenance.py"))
-
-
-TRACKED_SOURCE_DIRS = ("assets/fixtures", "assets/reference", "crates", "tools", ".cargo", "scripts")
-
-
-def tracked_files(root: Path) -> list[Path]:
-    result = subprocess.run(["git", "-C", str(root), "ls-files", "-z", "--", *TRACKED_SOURCE_DIRS],
-                            check=True, stdout=subprocess.PIPE)
-    return [root / item for item in result.stdout.decode().split("\0") if item]
-
-
-def tracked_rust_sources(root: Path) -> list[Path]:
-    found: list[Path] = []
-    for source_root in DOD.REQUIRED_ACCEPTANCE_SOURCE_CODE_ROOTS:
-        relative = source_root.resolve().relative_to(root.resolve())
-        result = subprocess.run(["git", "-C", str(root), "ls-files", "-z", "--", str(relative)],
-                                check=True, stdout=subprocess.PIPE)
-        for item in result.stdout.decode().split("\0"):
-            if item.endswith(".rs"):
-                found.append(root / item)
-    return found
 
 
 def load_contract(path: Path) -> dict[str, Any]:
@@ -74,24 +51,6 @@ def load_contract(path: Path) -> dict[str, Any]:
     if not isinstance(value.get("binary_paths"), list) or any(not isinstance(path, str) or not path for path in value["binary_paths"]):
         raise ValueError("malformed contract binary paths")
     return value
-
-
-def production_source_set(root: Path = ROOT) -> list[Path]:
-    paths = [root / "Cargo.toml", root / "Cargo.lock", *CAPTURE_SCRIPTS, *SELF_SOURCES]
-    paths.extend(DOD.REQUIRED_ACCEPTANCE_SOURCE_CODE_PATHS)
-    paths.extend(tracked_rust_sources(root))
-    for root_path in DOD.REQUIRED_ACCEPTANCE_SOURCE_CODE_ROOTS:
-        paths.extend(root_path.rglob("*.rs"))
-    paths.extend(tracked_files(root))
-    missing = sorted({str(path.resolve()) for path in paths if not path.is_file()})
-    if missing:
-        raise ValueError(f"required source file is missing: {missing[0]}")
-    unique = {path.resolve() for path in paths}
-    return sorted(unique)
-
-
-def production_artifact_set() -> list[Path]:
-    return sorted({path.resolve() for path in DOD.required_acceptance_file_paths()})
 
 
 def resolve_artifact_args(values: list[str] | None, required: list[Path]) -> list[str]:

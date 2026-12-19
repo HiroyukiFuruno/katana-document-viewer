@@ -23,12 +23,24 @@ class ContractTests(unittest.TestCase):
     def test_production_source_set_includes_provenance_harnesses(self) -> None:
         paths = {path.resolve() for path in contract.production_source_set()}
         self.assertTrue(set(path.resolve() for path in contract.SELF_SOURCES) <= paths)
+        self.assertTrue(
+            set((contract.ROOT / "just").glob("*.just")) <= paths
+        )
         self.assertTrue(any(path.suffix == ".rs" for path in paths))
         tracked = {path.relative_to(contract.ROOT).as_posix() for path in contract.tracked_files(contract.ROOT)}
         self.assertIn("crates/katana-document-viewer/Cargo.toml", tracked)
         self.assertIn("tools/kdv-storybook/Cargo.toml", tracked)
         self.assertIn("scripts/release/generate-storybook-acceptance-artifact.sh", tracked)
         self.assertIn("scripts/maintenance/cargo-guard", tracked)
+        capture_helpers = {
+            "storybook-acceptance-setup.sh",
+            "storybook-acceptance-validators.sh",
+            "storybook-acceptance-generate.sh",
+            "storybook-acceptance-crops.sh",
+            "storybook-acceptance-manifest.sh",
+        }
+        for name in capture_helpers:
+            self.assertIn((contract.ROOT / "scripts/release" / name).resolve(), paths)
 
     def test_artifact_arguments_default_to_required_and_explicit_values_are_kept(self) -> None:
         required = [Path("/required/a"), Path("/required/b")]

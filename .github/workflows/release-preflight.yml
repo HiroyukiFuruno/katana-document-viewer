@@ -71,6 +71,7 @@ jobs:
         run: |
           # Use the baseline policy, never policy modified by the change itself.
           if git show "$BASE_SHA:scripts/docs_gate.py" > "$RUNNER_TEMP/docs_gate.py" 2>/dev/null; then
+            git show "$BASE_SHA:scripts/docs_gate_markdown.py" > "$RUNNER_TEMP/docs_gate_markdown.py" 2>/dev/null || rm -f "$RUNNER_TEMP/docs_gate_markdown.py"
             python "$RUNNER_TEMP/docs_gate.py" ci "$BASE_SHA" "$TIP_SHA" "$HEAD_REF"
           else
             echo "Full validation required (baseline policy unavailable)."
@@ -78,7 +79,7 @@ jobs:
 
       - name: Test documentation gate
         if: steps.docs_scope.outputs.docs_only != 'true'
-        run: python -m unittest discover -s scripts -p test_docs_gate.py
+        run: python -m unittest discover -s scripts -p 'test_docs_gate*.py'
 
       - name: Install Rust
         if: steps.docs_scope.outputs.docs_only != 'true'
@@ -124,14 +125,14 @@ jobs:
             printf '%s\n' \
               '#!/usr/bin/env bash' \
               'set -euo pipefail' \
-              'case "${1:-}" in' \
+              "case \"\${1:-}\" in" \
               '  identify|compare|montage)' \
-              '    command="$1"' \
+              "    command=\"\$1\"" \
               '    shift' \
-              '    exec "$command" "$@"' \
+              "    exec \"\$command\" \"\$@\"" \
               '    ;;' \
               '  *)' \
-              '    exec convert "$@"' \
+              "    exec convert \"\$@\"" \
               '    ;;' \
               'esac' | sudo tee /usr/local/bin/magick >/dev/null
             sudo chmod +x /usr/local/bin/magick
@@ -142,7 +143,10 @@ jobs:
         id: version
         if: steps.docs_scope.outputs.docs_only != 'true' && (github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'release/v'))
         shell: bash
-        run: bash scripts/release/resolve-release-version.sh "${{ github.event_name }}" "" "${{ github.head_ref }}"
+        env:
+          RELEASE_EVENT_NAME: ${{ github.event_name }}
+          RELEASE_HEAD_REF: ${{ github.head_ref }}
+        run: bash scripts/release/resolve-release-version.sh "$RELEASE_EVENT_NAME" "" "$RELEASE_HEAD_REF"
 
       - name: Quality gate
         if: steps.docs_scope.outputs.docs_only != 'true' && (github.event_name == 'pull_request' && !startsWith(github.head_ref, 'release/v'))
@@ -158,7 +162,9 @@ jobs:
             xvfb-run -a just storybook-release-acceptance-artifacts
           mkdir -p "$RUNNER_TEMP/storybook-preview-crop-diagnostics"
           cp -a target/acceptance/preview-crop-reference/. "$RUNNER_TEMP/storybook-preview-crop-diagnostics/"
-          cargo clean
+          # 受入画像と由来の検証に使う実行ファイルを target/acceptance に残す。
+          cargo clean --profile dev
+          cargo clean --profile release
           cargo clean --target-dir target/llvm-cov-target
           xvfb-run -a just VERSION="${{ steps.version.outputs.version }}" release-check
 
@@ -176,66 +182,10 @@ jobs:
 
   focused-test:
     if: github.event_name == 'workflow_dispatch' && inputs.verify_platform != 'full'
-    runs-on: ${{ inputs.verify_platform == 'linux' && 'ubuntu-24.04' || inputs.verify_platform == 'macos' && 'macos-latest' || 'windows-latest' }}
-    steps:
-      - name: Reject invalid install-only request
-        if: inputs.verify_install_only == true && inputs.verify_platform != 'windows'
-        shell: bash
-        run: |
-          echo 'Install-only verification requires the Windows platform.' >&2
-          exit 1
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
-      - uses: dtolnay/rust-toolchain@3c5f7ea28cd621ae0bf5283f0e981fb97b8a7af9 # master
-        if: inputs.verify_install_only != true
-        with:
-          toolchain: stable
-      - name: Install Linux render dependencies
-        if: inputs.verify_platform == 'linux'
-        run: |
-          .github/scripts/install-linux-render-dependencies.sh
-          echo 'GRAPHVIZ_DOT=/opt/local/bin/dot' >> "$GITHUB_ENV"
-      - name: Install Graphviz on macOS
-        if: inputs.verify_platform == 'macos'
-        run: brew list graphviz || brew install graphviz
-      - name: Install Graphviz on Windows
-        if: inputs.verify_platform == 'windows' && inputs.verify_install_only != true
-        shell: pwsh
-        run: |
-          choco install graphviz --no-progress -y
-          'GRAPHVIZ_DOT=C:\Program Files\Graphviz\bin\dot.exe' | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-      - name: Install just on Windows
-        if: inputs.verify_platform == 'windows' && inputs.verify_install_only == true
-        shell: pwsh
-        run: '& .github/scripts/install-just-windows.ps1'
-      - name: Verify just installation on Windows
-        if: inputs.verify_platform == 'windows' && inputs.verify_install_only == true
-        shell: pwsh
-        run: just --version
-      - name: Run selected test
-        if: inputs.verify_install_only != true
-        shell: bash
-        env:
-          VERIFY_PACKAGE: ${{ inputs.verify_package }}
-          VERIFY_FILTER: ${{ inputs.verify_filter }}
-          VERIFY_PLATFORM: ${{ inputs.verify_platform }}
-          VERIFY_TARGET: ${{ inputs.verify_target }}
-          RAPPCT_DEBUG_LAUNCH: '1'
-        run: |
-          if [[ -z "$VERIFY_FILTER" ]]; then
-            echo 'A test name filter is required.' >&2
-            exit 1
-          fi
-          set -o pipefail
-          command=(cargo test -p "$VERIFY_PACKAGE" --locked)
-          if [[ -n "$VERIFY_TARGET" ]]; then
-            command+=(--test "$VERIFY_TARGET")
-          fi
-          command+=("$VERIFY_FILTER" -- --test-threads=1)
-          if [[ "$VERIFY_PLATFORM" == linux ]]; then
-            command=(xvfb-run -a "${command[@]}")
-          fi
-          "${command[@]}" | tee "$RUNNER_TEMP/focused-test.log"
-          if ! grep -Eq '^running [1-9][0-9]* tests?$' "$RUNNER_TEMP/focused-test.log"; then
-            echo 'No tests matched the requested filter.' >&2
-            exit 1
-          fi
+    uses: ./.github/workflows/release-focused-test.yml
+    with:
+      verify_platform: ${{ inputs.verify_platform }}
+      verify_package: ${{ inputs.verify_package }}
+      verify_filter: ${{ inputs.verify_filter }}
+      verify_target: ${{ inputs.verify_target }}
+      verify_install_only: ${{ inputs.verify_install_only }}
