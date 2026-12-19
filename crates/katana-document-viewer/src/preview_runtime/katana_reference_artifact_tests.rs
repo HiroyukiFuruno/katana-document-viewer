@@ -33,11 +33,18 @@ const VIEWER_EXPORT_PARITY_REFERENCE_FILES: &[&str] = &[
     "assets/reference/katana/pdf/sample_html.pdf",
     "assets/reference/katana/pdf/sample_html.png",
     "assets/reference/katana/export_png/sample.png",
+    "assets/reference/katana/export_png/sample-linux-x86_64.png",
     "assets/reference/katana/preview_crops/sample-top.png",
     "assets/reference/katana/preview_crops/sample-diagrams-top.png",
 ];
 
 const PARITY_AUDIT_REQUIREMENTS: &[ParityAuditRequirement] = &[
+    ParityAuditRequirement::new(
+        "katana-viewer-export-png-linux-x86-64",
+        "assets/reference/katana/export_png/sample-linux-x86_64.png",
+        &["storybook_score_visual_uses_katana_export_png_reference"],
+        &[ParityAuditCategory::Visual],
+    ),
     ParityAuditRequirement::new(
         "katana-viewer-markdown",
         "assets/reference/katana/preview_crops/sample-top.png",
