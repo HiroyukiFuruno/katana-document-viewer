@@ -6,10 +6,12 @@ use katana_ui_core::render_model::{UiDimension, UiNodeKind};
 use katana_ui_core::theme::ThemeSnapshot;
 use katana_ui_core_storybook::UiTreeRenderArea;
 
-#[cfg(target_os = "linux")]
 #[test]
 fn linux_measured_single_row_fit_respects_viewport_and_preserves_rich_wrap()
 -> Result<(), Box<dyn std::error::Error>> {
+    use katana_document_viewer::{ViewerTextSpan, ViewerTextStyle};
+    use katana_ui_core::render_model::UiTextWrapMode;
+
     let typography = ViewerTypographyConfig::default();
     let metrics = KucThemeBridge::viewer_node_plan_metrics(typography)?;
     let text = "Plain paragraph text can only use no-wrap when it fits.";
@@ -27,11 +29,15 @@ fn linux_measured_single_row_fit_respects_viewport_and_preserves_rich_wrap()
     node.rect.height = metrics.body_row_height() * 2.0;
     node.spans = vec![ViewerTextSpan::plain(text)];
     let wide_node = make_factory(wide).viewer_node(&node);
-    assert_eq!(UiTextWrapMode::NoWrap, wide_node.props().text.wrap);
-    assert_eq!(
-        UiDimension::Px(metrics.body_row_height().ceil() as u16),
-        wide_node.props().common.height
-    );
+    if cfg!(target_os = "linux") {
+        assert_eq!(UiTextWrapMode::NoWrap, wide_node.props().text.wrap);
+        assert_eq!(
+            UiDimension::Px(metrics.body_row_height().ceil() as u16),
+            wide_node.props().common.height
+        );
+    } else {
+        assert_eq!(UiTextWrapMode::Wrap, wide_node.props().text.wrap);
+    }
     assert_eq!(node.node_id.0, wide_node.props().common.semantic_node_id);
     assert_eq!(
         UiTextWrapMode::Wrap,
