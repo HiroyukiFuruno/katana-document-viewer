@@ -12,6 +12,11 @@ fn storybook_centered_html_section_advances_match_current_katana()
     let root = workspace_root()?;
     let (platform, image) = if cfg!(target_os = "linux") {
         ("linux", super::KATANA_PREVIEW_CROP_LINUX_X64_REFERENCE)
+    } else if cfg!(target_os = "windows") {
+        (
+            "yugothic",
+            "assets/reference/katana/preview_crops/sample-top-yugothic.png",
+        )
     } else {
         ("macos", super::KATANA_PREVIEW_CROP_MACOS_REFERENCE)
     };

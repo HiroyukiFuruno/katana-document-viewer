@@ -48,7 +48,9 @@ fn heading_before_table_preserves_the_planned_vertical_spacing()
         );
         linux_reference_table_gap()?
     };
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(target_os = "windows")]
+    let reference_gap = super::yugothic::reference_table_gap()?;
+    #[cfg(not(any(target_os = "linux", target_os = "windows")))]
     let reference_gap = 447.0;
     let measured_gap = single_table.rect.y - basic_table.rect.y;
     assert!(

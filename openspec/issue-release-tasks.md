@@ -422,4 +422,13 @@ KDV-local DoD。関数/行 coverage 100% と既存品質・score・互換性基�
 - [x] 表の見出しの前後の余白を配分し、リストは画面内外で同じ折り返し後の行高を使用。リンク行には実測した本文行高を使用する。リストを通過した後にホバー範囲がずれた2件と、内部ボタンの描画と操作範囲で異なる文字設定を使った1件を含む関連26件成功。診断用 KUC は使わず公開版で検証した。
 - [x] 固定 KatanA v0.22.50 の本文・見出しは `sample-top-linux-receipt.json`、表は `table-positions-linux-scale1.json` の独立計測を使用。表の上端は表示原点60、先頭表のスクロール位置120、切り抜き原点80から100。独立参照の罫線 338・591・772 を同じ原点に揃えると 100・353・534。候補は 100・353・535。表の面積、行数、見出しとの最小間隔、位置の許容幅を維持。
 - [x] 暗色の独立参照は同じ固定版で英語、14px、表示幅748、高さ792、スクロール0、2倍密度。本文とホバー前後の撮影条件は `integration-native-dod-135b352a/matched-linux-2x.json`、画像・ソース・実行ファイルの SHA-256 は `integration-geometry-fix.json` に保管。図の操作部は1倍の実窓検査に加え、2倍で再描画した画像から全ボタンを切り出し、色数30以上とリセット記号の内側を検査。Linux の公開前検査で失敗した13項目の局所検査が成功（`integration-native-crops-corrected.log`）。仮想環境では Java 未導入のため、図の全文書採点と正式受入は CI で判定する。
-- [ ] [Windows CI](https://github.com/HiroyukiFuruno/katana-document-viewer/actions/runs/50508401127/job/155847113347) は文字コード、容量検査、AppContainer を通過。`visibility_qualified_path_modules_are_recursively_bundled` は `pub(in crate::score)` のコロンを一時ディレクトリ名に含めて OS エラー123。入力4種類を維持し、専用の一時ディレクトリを使う。最終コミットで Windows の実行結果を確認する。
+- [x] [Windows CI](https://github.com/HiroyukiFuruno/katana-document-viewer/actions/runs/50508401127/job/155847113347) は文字コード、容量検査、AppContainer を通過。`visibility_qualified_path_modules_are_recursively_bundled` は `pub(in crate::score)` のコロンを一時ディレクトリ名に含めて OS エラー123。入力4種類を維持し、専用の一時ディレクトリを使用。修正後は [Windows の workspace テスト](https://github.com/HiroyukiFuruno/katana-document-viewer/actions/runs/50514439437/job/155865681197) が成功。
+
+### v0.5.15 の受入と検証出力の回収（#76・#115）
+
+- [x] `7455e1c5` の [Linux x86_64 公開前検査](https://github.com/HiroyukiFuruno/katana-document-viewer/actions/runs/50514439453/job/155865680767) で撮影元の照合が 2026-12-19T17:25:05Z、`release DoD check: ok` が同 17:29:33Z（Actions ログ時刻）。[Ubuntu](https://github.com/HiroyukiFuruno/katana-document-viewer/actions/runs/50514439437/job/155865681293) の Storybook 試験と macOS の全工程も成功。
+- [x] 同じ Ubuntu の coverage は集計前の実行ファイル差し替え試験で終了101。書込ハンドルを子が保持した状態で Linux のエラー26を再現し、同じファイルシステム上のハードリンクを別ファイルで置換する方式で再試験成功。起動元が変わらず子のパスだけが置換されたことも検査する。
+- [x] 上記の公開前検査は workspace のテスト後に 53,206,947,095 バイトに達し、次の Storybook 起動前に容量検査が停止。専用の GitHub ホストで実施する公開前検査と公開処理に限り、終了した KDV の dev 出力を Cargo で回収する。Linux で実際の Cargo テスト出力を疎ファイルで拡大し、40 GiB 超過時の拒否、回収、依存と証跡の保持、次の試験の成功を確認した。証跡は `tmp/v0515-release/integration-{busy,40g}-ubuntu.json`。
+- [x] [Windows の表示試験](https://github.com/HiroyukiFuruno/katana-document-viewer/actions/runs/50514439437/job/155865681197) で6件失敗。固定版 KatanA に Windows の先頭候補の游ゴシックと Consolas を指定し、Ubuntu arm64 の仮想画面で本文と表を独立計測。2回の本文と表の比較範囲がそれぞれ全画素一致。採点画像は維持し、追加した2枚は Windows の位置検査にのみ使う。フォント・入力・実行ファイル・画像の SHA と論理寸法は `assets/reference/katana/preview_crops/sample-top-yugothic-receipt.json`。
+- [x] 同じフォントで KDV の6件を再現。リスト行の実測、本文の折り返し、行間と表の端数の積算、リンク・バッジ行の高さの修正で、同じ6件が合格。検証環境は Ubuntu 24.04 arm64 で、Windows ネイティブの試験は別に確認する。証跡は `tmp/v0515-release/integration-yu-{sim,v4}.log`。
+- [ ] 変更後のソースで全 OS、受入、カバレッジ、公開を通し、公開版を新規利用者の構成で確認する。

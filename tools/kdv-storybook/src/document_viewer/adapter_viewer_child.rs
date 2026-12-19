@@ -104,13 +104,8 @@ impl KucViewerAdapter {
             }
             previous_one_line_body = matches!(node.kind, ViewerNodeKind::Paragraph)
                 && measured_body_row.is_some_and(|h| (node.rect.height - h).abs() < 0.01);
-            let projected_gap = if linux_text_layout && gap > 0.0 {
-                let before = measured_spacers.round();
-                measured_spacers += f64::from(gap);
-                (measured_spacers.round() - before) as f32
-            } else {
-                gap
-            };
+            let projected_gap =
+                Self::project_gap(gap, config.export_surface, &mut measured_spacers);
             column = Self::append_gap_from_plan(column, projected_gap);
             let node_ui = node_factory.viewer_node(node);
             if let Some(error) = node_factory.take_measurement_error() {

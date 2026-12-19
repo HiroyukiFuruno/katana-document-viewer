@@ -114,9 +114,11 @@ fn sample_top_description_target_uses_rendered_line_height()
 -> Result<(), Box<dyn std::error::Error>> {
     const NATIVE_VIEWPORT_WIDTH: f32 = 1187.0;
     const NATIVE_VIEWPORT_HEIGHT: f32 = 2225.0;
-    // ソース行の折り返しは Linux では1行に収まる。固定 KatanA の描画行を使う。
+    // 固定 KatanA の描画結果では游ゴシックと Noto Sans CJK で本文が1行に収まる。
     let (description_top, description_height): (f32, f32) = if cfg!(target_os = "linux") {
         (71.5, 20.5)
+    } else if cfg!(target_os = "windows") {
+        (78.5, 22.5)
     } else {
         (73.5, 42.0)
     };

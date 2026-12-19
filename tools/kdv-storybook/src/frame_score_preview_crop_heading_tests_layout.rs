@@ -156,9 +156,11 @@ fn heading_hover_preserves_hit_geometry_and_paragraph() -> Result<(), Box<dyn st
         })
         .ok_or("missing sample paragraph")?;
     assert_eq!(0.0, heading.rect.x);
-    // 独立 KatanA の論理行高は Linux で 30.4375、macOS で 31.5。
+    // 独立 KatanA の見出し高さは Noto 30.4375、游ゴシック 33.625、ヒラギノ 31.5。
     let title_height = if cfg!(target_os = "linux") {
         31.0
+    } else if cfg!(target_os = "windows") {
+        34.0
     } else {
         32.0
     };

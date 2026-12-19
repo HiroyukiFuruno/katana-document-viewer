@@ -40,6 +40,7 @@ impl KucViewerAdapter {
             };
             let content_width = node.rect.width.round().max(1.0) as u32;
             let widths = projection.column_widths(content_width);
+            let mut remainder = 0.0_f64;
             let mut row_heights = Vec::with_capacity(projection.rows.len());
             for (row_index, row) in projection.rows.iter().enumerate() {
                 let mut max_cell_height = table_cell_height(body_height, 1);
@@ -50,6 +51,13 @@ impl KucViewerAdapter {
                     let lines = host.grid_cell_line_count(&cell.text, &appearance, width as usize);
                     let height = table_cell_height(body_height, lines);
                     max_cell_height = max_cell_height.max(height);
+                }
+                if cfg!(target_os = "windows") && max_cell_height == body_height.round() {
+                    // 単行セルごとの丸め誤差だけを次の行へ繰り越す。折り返したセルは切り詰めない。
+                    remainder += f64::from(body_height - body_height.round());
+                    let correction = remainder.round();
+                    max_cell_height += correction as f32;
+                    remainder -= correction;
                 }
                 let row_height =
                     max_cell_height + TABLE_CELL_PAD_Y * (row.cells.len() as f32 + 1.0);

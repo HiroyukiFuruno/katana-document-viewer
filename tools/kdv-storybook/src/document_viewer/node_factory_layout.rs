@@ -5,7 +5,7 @@ use super::{
 
 impl<'a> KucNodeFactory<'a> {
     pub(super) fn plain_single_row_fit(&self, node: &ViewerNode) -> bool {
-        if !cfg!(target_os = "linux")
+        if !cfg!(any(target_os = "linux", target_os = "windows"))
             || self.export_surface
             || !matches!(node.kind, ViewerNodeKind::Paragraph)
             || node.spans.is_empty()

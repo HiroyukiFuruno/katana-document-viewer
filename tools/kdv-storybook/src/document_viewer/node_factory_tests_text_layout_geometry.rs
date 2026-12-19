@@ -7,7 +7,7 @@ use katana_ui_core::theme::ThemeSnapshot;
 use katana_ui_core_storybook::UiTreeRenderArea;
 
 #[test]
-fn linux_measured_single_row_fit_respects_viewport_and_preserves_rich_wrap()
+fn measured_single_row_fit_respects_viewport_and_preserves_rich_wrap()
 -> Result<(), Box<dyn std::error::Error>> {
     use katana_document_viewer::{ViewerTextSpan, ViewerTextStyle};
     use katana_ui_core::render_model::UiTextWrapMode;
@@ -29,7 +29,7 @@ fn linux_measured_single_row_fit_respects_viewport_and_preserves_rich_wrap()
     node.rect.height = metrics.body_row_height() * 2.0;
     node.spans = vec![ViewerTextSpan::plain(text)];
     let wide_node = make_factory(wide).viewer_node(&node);
-    if cfg!(target_os = "linux") {
+    if cfg!(any(target_os = "linux", target_os = "windows")) {
         assert_eq!(UiTextWrapMode::NoWrap, wide_node.props().text.wrap);
         assert_eq!(
             UiDimension::Px(metrics.body_row_height().ceil() as u16),

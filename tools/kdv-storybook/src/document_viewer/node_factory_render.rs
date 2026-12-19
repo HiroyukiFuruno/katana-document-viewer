@@ -128,14 +128,18 @@ impl<'a> KucNodeFactory<'a> {
     }
 
     pub(super) fn interactive_html_parent_row_height(&self) -> u16 {
-        // 計画と異なる固定行高を使うと Linux でリンク行ごとに後続の見出しがずれる。
-        if cfg!(target_os = "linux")
+        // 計画と異なる固定行高を使うとリンク行ごとに後続の見出しがずれる。
+        if cfg!(any(target_os = "linux", target_os = "windows"))
             && let Some(metrics) = self.viewer_node_plan_metrics
         {
             let height = metrics.body_row_height()
                 + f32::from(KATANA_HTML_TOP_ADJUSTMENT_PX)
                 + KATANA_HTML_PARENT_ROW_EXTRA_PX;
-            return height.round() as u16;
+            return if cfg!(target_os = "windows") {
+                height.ceil() as u16
+            } else {
+                height.round() as u16
+            };
         }
         (f32::from(self.typography.preview_font_size) * 1.5
             + f32::from(KATANA_HTML_TOP_ADJUSTMENT_PX)

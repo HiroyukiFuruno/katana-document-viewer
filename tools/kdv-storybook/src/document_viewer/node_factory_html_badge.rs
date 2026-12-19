@@ -95,7 +95,15 @@ impl<'a> KucNodeFactory<'a> {
             width,
         )
         .ok()?;
-        surface::html_badge_surface_node(node, surface, metrics.row_height)
+        // 画像自体の寸法は変えず、リンク行と同じ高さを確保する。
+        let height = if cfg!(target_os = "windows") && !self.export_surface {
+            metrics
+                .row_height
+                .max(u32::from(self.interactive_html_parent_row_height()))
+        } else {
+            metrics.row_height
+        };
+        surface::html_badge_surface_node(node, surface, height)
     }
 
     fn badge_render_metrics(&self) -> BadgeRenderMetrics {

@@ -76,6 +76,9 @@ mod heading_tests_contract;
 #[path = "frame_score_preview_crop_score_metrics_core.rs"]
 mod score_metrics_core;
 
+#[path = "frame_score_preview_crop_yugothic.rs"]
+mod yugothic;
+
 #[path = "frame_score_preview_crop_score_metrics_text.rs"]
 mod score_metrics_text;
 

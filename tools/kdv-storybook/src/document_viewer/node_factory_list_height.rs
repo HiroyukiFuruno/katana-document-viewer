@@ -11,7 +11,7 @@ impl<'a> KucNodeFactory<'a> {
         let Some(host) = self.list_host else {
             return row;
         };
-        if !cfg!(target_os = "linux") || self.export_surface {
+        if !cfg!(any(target_os = "linux", target_os = "windows")) || self.export_surface {
             return row;
         }
         // 画面外では各行の高さが整数に丸められる。表示中の行と操作領域にも
