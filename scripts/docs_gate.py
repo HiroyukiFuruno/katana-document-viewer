@@ -21,10 +21,17 @@ def git(*args):
 
 
 def hook_full(command):
+    # Git hook の作業先を一時リポジトリへ持ち込まない。解除後も同じ checkout で検査する。
+    local = set(git("rev-parse", "--local-env-vars").decode().splitlines())
+    environment = {name: value for name, value in os.environ.items() if name not in local}
+    expected = git("rev-parse", "--absolute-git-dir").strip()
+    actual = subprocess.check_output(["git", "rev-parse", "--absolute-git-dir"], env=environment).strip()
+    if expected != actual:
+        raise ValueError("Hook and validation checkouts differ")
     if command[-1] == "check" and os.name == "posix" and "CI" not in os.environ:
         owner = os.path.join(os.path.dirname(__file__), "maintenance", "rust-verify.py")
-        return subprocess.call([sys.executable, owner, "--jobs", command[1].split("=", 1)[1], "check"])
-    return subprocess.call(command)
+        command = [sys.executable, owner, "--jobs", command[1].split("=", 1)[1], "check"]
+    return subprocess.call(command, env=environment)
 
 
 def validation_jobs():

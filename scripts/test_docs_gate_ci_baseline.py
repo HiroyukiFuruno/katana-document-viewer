@@ -6,6 +6,8 @@ import sys
 import tempfile
 import unittest
 
+from scripts.release.git_fixture_environment import isolated_git_fixture
+
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -17,7 +19,7 @@ class BaselineDocsGateTests(unittest.TestCase):
             self.assertIn('$BASE_SHA:scripts/docs_gate.py', workflow)
             self.assertIn('$BASE_SHA:scripts/docs_gate_markdown.py', workflow)
 
-        with tempfile.TemporaryDirectory() as directory:
+        with isolated_git_fixture(), tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             repo, runner = root / "repo", root / "runner"
             repo.mkdir()

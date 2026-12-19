@@ -394,3 +394,6 @@ KDV-local DoD。関数/行 coverage 100% と既存品質・score・互換性基�
 - [x] `cargo update --dry-run --verbose` の追加更新は0。crypto-common 0.1.7 が generic-array 0.14.7、KRR 0.4.26 が kurbo 0.13.1 を固定している。全708依存の照合、公開契約・計測・図の失敗検査などライブラリ63件が成功（`integrated-registry-updated.log`、`integration-lock-post.log`、`integration-kmm-lib.log`）。
 - [x] 専用検証用の coverage ディレクトリを手作成した場合は Cargo が識別できず終了101。Cargo 自身に生成させて再検証し、3種類のビルド出力を回収後も受入画像、切り抜き、検証記録、実行ファイルの4件を保持（`integration-clean-fixture-cargo.log`）。識別できない実ディレクトリは消さない。
 - [x] `just JOBS=1 fmt-check ast-lint lint` で整形・AST・行数検査は成功、Clippy は `storybook_contract_settings_tests.rs` の不要な二重参照2件で終了101（tree `7672993d`、`integration-kmm-lint.log`）。該当2箇所の参照だけを修正し同コマンドに成功（`integration-kmm-lint-retry.log`）。
+
+- [x] 統合 tree `0ebe71a4` の `just JOBS=1 check` 成功。Rust の集計は成功3,296件、失敗0件、通常実行の対象外33件。証跡 `integration-kmm-check.log`。
+- [x] 最初の push は `file-length-check` で終了1（`integration-push.log`）。フックが渡す Git の参照先を行数検査のテストが継承し、テスト用の履歴が作業先に混入した。検査済みの `565165e0` と2,096ファイルを照合し、差分0で索引と先端を復旧。親と子で同じ Git ディレクトリを参照することを検査し、子への Git 環境の継承を止めた。テスト側でも一時リポジトリの隔離を行う。親の Git 情報を再照合する回帰を含む13件、文書判定12件に成功（`integration-hook-safe-recheck.log`）。

@@ -7,6 +7,8 @@ import unittest
 from unittest.mock import patch
 
 
+from scripts.maintenance.length_guard_fixture import LengthGuardFixture
+
 ROOT = Path(__file__).resolve().parents[2]
 SPEC = importlib.util.spec_from_file_location("file_length_guard", ROOT / "scripts/maintenance/file_length_guard.py")
 assert SPEC and SPEC.loader
@@ -15,7 +17,7 @@ SPEC.loader.exec_module(guard)
 git_helper = sys.modules["file_length_guard_git"]
 
 
-class FileLengthGuardBatchTests(unittest.TestCase):
+class FileLengthGuardBatchTests(LengthGuardFixture):
     def init_repo(self, root: Path) -> None:
         subprocess.run(["git", "init", "-q"], cwd=root, check=True)
         (root / ".gitignore").write_text("", encoding="utf-8")
@@ -58,10 +60,10 @@ class FileLengthGuardBatchTests(unittest.TestCase):
             subprocess.run(["git", "branch", "side"], cwd=root, check=True)
             path.write_text("main\n", encoding="utf-8")
             subprocess.run(["git", "commit", "-qam", "main-change"], cwd=root, check=True)
-            subprocess.run(["git", "checkout", "-q", "side"], cwd=root, check=True)
+            subprocess.run(["git", "switch", "-q", "side"], cwd=root, check=True)
             path.write_text("side\n", encoding="utf-8")
             subprocess.run(["git", "commit", "-qam", "side-change"], cwd=root, check=True)
-            subprocess.run(["git", "checkout", "-q", "-"], cwd=root, check=True)
+            subprocess.run(["git", "switch", "-q", "-"], cwd=root, check=True)
             merge = subprocess.run(["git", "merge", "side", "-m", "merge"], cwd=root, capture_output=True, text=True)
             self.assertNotEqual(merge.returncode, 0)
             with self.assertRaises(ValueError):

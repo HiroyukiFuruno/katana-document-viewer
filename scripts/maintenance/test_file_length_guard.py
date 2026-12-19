@@ -6,6 +6,8 @@ import tempfile
 import unittest
 
 
+from scripts.maintenance.length_guard_fixture import LengthGuardFixture
+
 ROOT = Path(__file__).resolve().parents[2]
 SPEC = importlib.util.spec_from_file_location("file_length_guard", ROOT / "scripts/maintenance/file_length_guard.py")
 assert SPEC and SPEC.loader
@@ -13,7 +15,7 @@ guard = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(guard)
 
 
-class FileLengthGuardTests(unittest.TestCase):
+class FileLengthGuardTests(LengthGuardFixture):
     def write(self, root: Path, name: str, text: str) -> Path:
         path = root / name
         path.parent.mkdir(parents=True, exist_ok=True)
