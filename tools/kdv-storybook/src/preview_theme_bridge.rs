@@ -30,6 +30,9 @@ static VIEWER_METRICS_CACHE: OnceLock<ViewerMetricsCache> = OnceLock::new();
 mod colors;
 #[path = "preview_theme_bridge_fonts.rs"]
 mod fonts;
+#[path = "preview_measurement_hosts.rs"]
+mod measurement_hosts;
+pub(crate) use measurement_hosts::MeasurementHosts;
 #[path = "preview_theme_bridge_metrics.rs"]
 mod metrics;
 #[cfg(test)]

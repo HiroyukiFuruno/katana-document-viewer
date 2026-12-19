@@ -10,6 +10,7 @@ impl KucViewerAdapter {
         node_plan: &ViewerNodePlan,
         config: &KucViewerConfig,
         table_row_metrics: Option<&BTreeMap<String, ViewerTableRowMetrics>>,
+        hosts: &mut super::MeasurementHosts,
     ) -> Result<(UiNode, f32), KucViewerError> {
         if node_plan.nodes.is_empty() {
             return Ok((Text::new(EMPTY_VIEWER_TEXT).into(), 0.0));
@@ -45,8 +46,11 @@ impl KucViewerAdapter {
             None
         } else {
             Some(
-                KucThemeBridge::try_document_host(config.theme.clone(), output.input.typography)
-                    .map_err(KucViewerError::ViewerMetrics)?,
+                hosts.get(
+                    &config.theme,
+                    KucThemeBridge::try_document_typography(output.input.typography)
+                        .map_err(KucViewerError::ViewerMetrics)?,
+                ),
             )
         };
         let mut column = Column::new();

@@ -138,6 +138,7 @@ impl KucThemeBridge {
         )
     }
 
+    #[cfg(test)]
     pub(crate) fn try_document_host(
         theme: ThemeSnapshot,
         typography: ViewerTypographyConfig,

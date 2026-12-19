@@ -1,4 +1,3 @@
-use crate::preview_theme_bridge::KucThemeBridge;
 use katana_document_viewer::{
     ArtifactId, DiagramViewportState, PreviewSurfaceImage, ViewerMode, ViewerRect, ViewerTarget,
     ViewerTypographyConfig,

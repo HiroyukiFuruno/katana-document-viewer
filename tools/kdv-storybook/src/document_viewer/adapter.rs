@@ -3,7 +3,7 @@ use super::adapter_types::{KucViewerAdapter, KucViewerPlan};
 use crate::document_viewer::config::KucViewerConfig;
 use crate::document_viewer::error::KucViewerError;
 use crate::document_viewer::node_factory::KucNodeFactory;
-use crate::preview_theme_bridge::KucThemeBridge;
+use crate::preview_theme_bridge::{KucThemeBridge, MeasurementHosts};
 use katana_document_viewer::{
     PreviewOutput, ViewerNode, ViewerNodeKind, ViewerTableProjection, ViewerTableRowMetrics,
 };
@@ -27,15 +27,30 @@ fn table_cell_height(body_height: f32, lines: usize) -> f32 {
 }
 
 impl KucViewerAdapter {
+    #[cfg(test)]
     pub fn render(
         &self,
         output: &PreviewOutput,
         config: &KucViewerConfig,
     ) -> Result<KucViewerPlan, KucViewerError> {
-        let table_row_metrics = Self::table_row_metrics(output, config)?;
+        self.render_with_hosts(output, config, &mut MeasurementHosts::default())
+    }
+
+    pub(super) fn render_with_hosts(
+        &self,
+        output: &PreviewOutput,
+        config: &KucViewerConfig,
+        hosts: &mut MeasurementHosts,
+    ) -> Result<KucViewerPlan, KucViewerError> {
+        let table_row_metrics = Self::table_row_metrics(output, config, hosts)?;
         let node_plan = Self::node_plan(output, config, table_row_metrics.as_ref())?;
-        let (viewer_child, added_height) =
-            Self::viewer_child(output, &node_plan, config, table_row_metrics.as_ref())?;
+        let (viewer_child, added_height) = Self::viewer_child(
+            output,
+            &node_plan,
+            config,
+            table_row_metrics.as_ref(),
+            hosts,
+        )?;
         let content_height = Self::content_height(output, &node_plan, config) + added_height;
         let paint_request =
             Self::paint_request(config, output, &node_plan, content_height, viewer_child);
@@ -97,26 +112,17 @@ impl KucViewerAdapter {
                 "interactive viewer metrics were not provided".to_string(),
             )
         })?;
-        let provisional =
-            ViewerNodePlanner::create_with_metrics(input, output.scroll_offset, metrics);
-        let mut rows = table_row_metrics
-            .ok_or_else(|| {
-                KucViewerError::ViewerMetrics(
-                    "interactive table row metrics were not provided".to_string(),
-                )
-            })?
-            .clone();
-        rows.retain(|id, _| {
-            provisional
-                .nodes
-                .iter()
-                .any(|node| node.node_id.0 == *id && matches!(node.kind, ViewerNodeKind::Table))
-        });
+        // 表の計測時に同一 viewport の計画に存在する表だけを選んでいる。
+        let rows = table_row_metrics.ok_or_else(|| {
+            KucViewerError::ViewerMetrics(
+                "interactive table row metrics were not provided".to_string(),
+            )
+        })?;
         ViewerNodePlanner::create_with_metrics_and_table_rows(
             input,
             output.scroll_offset,
             metrics,
-            &rows,
+            rows,
         )
         .map_err(|error| KucViewerError::ViewerMetrics(error.to_string()))
     }

@@ -7,7 +7,7 @@ use crate::preview_scene::{
     viewer_internal_anchor_lookup, viewer_target_lookup, viewer_targets,
 };
 use crate::preview_search_targets::StorybookSearchTargets;
-use crate::preview_theme_bridge::KucThemeBridge;
+use crate::preview_theme_bridge::{KucThemeBridge, MeasurementHosts};
 use katana_document_viewer::{
     MarkdownSource, PreviewAssetLoadReport, PreviewOutput, ViewerNodeKind, ViewerNodePlan,
 };
@@ -22,8 +22,18 @@ impl PreviewBuilder {
         &self,
         source: &MarkdownSource,
         request: &PreviewBuildRequest<'_>,
-        mut output: PreviewOutput,
+        output: PreviewOutput,
         _asset_report: PreviewAssetLoadReport,
+    ) -> Result<PreviewScene, Box<dyn std::error::Error>> {
+        self.scene_with_hosts(source, request, output, &mut MeasurementHosts::default())
+    }
+
+    pub(super) fn scene_with_hosts(
+        &self,
+        source: &MarkdownSource,
+        request: &PreviewBuildRequest<'_>,
+        mut output: PreviewOutput,
+        hosts: &mut MeasurementHosts,
     ) -> Result<PreviewScene, Box<dyn std::error::Error>> {
         let theme_snapshot = request
             .theme
@@ -56,7 +66,7 @@ impl PreviewBuilder {
             paint_request,
             node_plan,
             content_height,
-        } = self.host.project(
+        } = self.host.project_with_hosts(
             &output,
             &PreviewBuildSupport::kuc_config(
                 &config,
@@ -71,6 +81,7 @@ impl PreviewBuilder {
                 },
             )?
             .export_surface(request.export_surface),
+            hosts,
         )?;
         let tree = paint_request.into_tree();
         let asset_request_count = Self::pending_asset_count(&output, &node_plan);
@@ -80,10 +91,9 @@ impl PreviewBuilder {
         let targets = viewer_targets(
             &node_plan,
             &tree,
-            &theme,
+            hosts.get(&theme, document_typography),
             config.viewport.width,
             content_height,
-            document_typography,
         )?;
         let content_height = Self::content_height_for_targets(
             content_height,

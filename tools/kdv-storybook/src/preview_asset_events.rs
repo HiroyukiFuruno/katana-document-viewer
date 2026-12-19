@@ -51,6 +51,7 @@ impl PreviewBuilder {
             .map_err(std::io::Error::other)?;
             return Ok(());
         }
+        let mut hosts = crate::preview_theme_bridge::MeasurementHosts::default();
         let worker_output = output.clone();
         let received = self.render_assets_incrementally(
             &worker_output,
@@ -72,7 +73,7 @@ impl PreviewBuilder {
                 self.store_artifacts(&source, &config, request.dark, &output)
                     .map_err(|error| error.to_string())?;
                 let scene = self
-                    .scene_from_output(&source, &request, output.clone(), report)
+                    .scene_with_hosts(&source, &request, output.clone(), &mut hosts)
                     .map_err(|error| error.to_string())?;
                 emit(PreviewAssetSceneEvent { scene, complete })
             },

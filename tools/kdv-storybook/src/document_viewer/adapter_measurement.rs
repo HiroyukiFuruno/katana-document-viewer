@@ -9,27 +9,30 @@ impl KucViewerAdapter {
     pub(super) fn table_row_metrics(
         output: &PreviewOutput,
         config: &KucViewerConfig,
+        hosts: &mut super::MeasurementHosts,
     ) -> Result<Option<BTreeMap<String, ViewerTableRowMetrics>>, KucViewerError> {
         if config.export_surface {
             return Ok(None);
         }
         let typography = output.input.typography;
-        let body_height = KucThemeBridge::viewer_node_plan_metrics(typography)
-            .map_err(KucViewerError::ViewerMetrics)?
-            .body_row_height();
-        let host = KucThemeBridge::try_document_host(
-            katana_ui_core::theme::ThemeSnapshot::dark(),
-            typography,
-        )
-        .map_err(KucViewerError::ViewerMetrics)?;
-        let mut input = output.input.clone();
-        input.viewport = config.viewport;
         let planner_metrics = KucThemeBridge::viewer_node_plan_metrics(typography)
             .map_err(KucViewerError::ViewerMetrics)?;
+        let body_height = planner_metrics.body_row_height();
+        let projections = ViewerTableProjection::from_input(&output.input);
+        if projections.is_empty() {
+            return Ok(Some(BTreeMap::new()));
+        }
+        let host = hosts.get(
+            &katana_ui_core::theme::ThemeSnapshot::dark(),
+            KucThemeBridge::try_document_typography(typography)
+                .map_err(KucViewerError::ViewerMetrics)?,
+        );
+        let mut input = output.input.clone();
+        input.viewport = config.viewport;
         let provisional =
             ViewerNodePlanner::create_with_metrics(&input, output.scroll_offset, planner_metrics);
         let mut measured = BTreeMap::new();
-        for (table_id, projection) in ViewerTableProjection::from_input(&output.input) {
+        for (table_id, projection) in projections {
             let Some(node) = provisional.nodes.iter().find(|node| {
                 node.node_id.0 == table_id && matches!(node.kind, ViewerNodeKind::Table)
             }) else {

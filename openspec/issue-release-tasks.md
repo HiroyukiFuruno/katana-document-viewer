@@ -397,3 +397,9 @@ KDV-local DoD。関数/行 coverage 100% と既存品質・score・互換性基�
 
 - [x] 統合 tree `0ebe71a4` の `just JOBS=1 check` 成功。Rust の集計は成功3,296件、失敗0件、通常実行の対象外33件。証跡 `integration-kmm-check.log`。
 - [x] 最初の push は `file-length-check` で終了1（`integration-push.log`）。フックが渡す Git の参照先を行数検査のテストが継承し、テスト用の履歴が作業先に混入した。検査済みの `565165e0` と2,096ファイルを照合し、差分0で索引と先端を復旧。親と子で同じ Git ディレクトリを参照することを検査し、子への Git 環境の継承を止めた。テスト側でも一時リポジトリの隔離を行う。親の Git 情報を再照合する回帰を含む13件、文書判定12件に成功（`integration-hook-safe-recheck.log`）。
+
+### #76 公開候補での読み込みと描画の再検証
+
+- [x] 公開版 KUC 0.8.4 を取り込み、依存・公開 API 4件と公開契約を検証した。0.8.3 から raster_host に差分なし。registry の checksum と lock を照合済み。証跡は `tmp/v0515-release/integration-kuc084-{lock,dependency,contract}.log`。
+- [x] `8ef1e1c3` の push 前検査で Storybook の1件が読み込み中に時間切れ。実行ファイル `kdv_storybook-8cc48b3b37c251f9` の `sequence_diagram_` 2件でも再現した。単体実行が通った際も、画像の準備中に計測した195サンプル中181件で画面を組み立てていた。表・見出し・操作領域の計測ごとに描画ホストを生成し直す処理を確認した。証跡は `integration-push-isolated.log`、`integration-scroll-recheck.log`、`integration-scroll-stack.txt`。
+- [x] テーマ・文字設定が同じ場合に限り1回の読み込みの中で描画ホストを再利用し、表の事前レイアウトの重複を解消した。Mac の同じ2件が既存の8秒制限で成功した。別途、参照画像3件、細部14件、保存失敗からの復旧、再利用と設定変更、配置4件の計23件と整形・AST・行数・Clippy が成功した。証跡は `integration-scroll-fixed.log`、`integration-host-acceptance.log`、`integration-host-lint.log`。負荷が異なるため速度の改善率は未判定。

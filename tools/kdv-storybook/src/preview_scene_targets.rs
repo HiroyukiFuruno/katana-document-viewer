@@ -1,17 +1,16 @@
 use super::{
-    ArtifactId, BTreeMap, KucThemeBridge, ThemeSnapshot, UiTree, UiTreeDocumentTypography,
-    UiTreeHitRect, UiTreeNodeHit, UiTreeRenderArea, ViewerNodeKind, ViewerNodePlan, ViewerRect,
-    ViewerTarget,
+    ArtifactId, BTreeMap, UiTree, UiTreeHitRect, UiTreeNodeHit, UiTreeRenderArea, ViewerNodeKind,
+    ViewerNodePlan, ViewerRect, ViewerTarget,
 };
+use katana_ui_core_storybook::UiTreeSurfaceHost;
 pub fn viewer_targets(
     plan: &ViewerNodePlan,
     tree: &UiTree,
-    theme: &ThemeSnapshot,
+    host: &UiTreeSurfaceHost,
     width: f32,
     height: f32,
-    document_typography: UiTreeDocumentTypography,
 ) -> Result<Vec<ViewerTarget>, String> {
-    let rendered_hits = rendered_node_hits(tree, theme, width, height, document_typography);
+    let rendered_hits = rendered_node_hits(tree, host, width, height);
     let rendered_rects = rendered_node_rects(&rendered_hits);
     let semantic_rects = rendered_semantic_rects(&rendered_hits);
     let mut targets = plan
@@ -112,22 +111,20 @@ pub(super) fn scroll_redraw_band_y_for_diagram_boundaries(
 
 fn rendered_node_hits(
     tree: &UiTree,
-    theme: &ThemeSnapshot,
+    host: &UiTreeSurfaceHost,
     width: f32,
     height: f32,
-    document_typography: UiTreeDocumentTypography,
 ) -> Vec<UiTreeNodeHit> {
-    KucThemeBridge::document_host_with_typography(theme.clone(), document_typography)
-        .document_node_hits(
-            tree.root(),
-            UiTreeRenderArea {
-                x: 0,
-                y: 0,
-                width: width.ceil().max(1.0) as usize,
-                height: height.ceil().max(1.0) as usize,
-                scroll_y: 0.0,
-            },
-        )
+    host.document_node_hits(
+        tree.root(),
+        UiTreeRenderArea {
+            x: 0,
+            y: 0,
+            width: width.ceil().max(1.0) as usize,
+            height: height.ceil().max(1.0) as usize,
+            scroll_y: 0.0,
+        },
+    )
 }
 
 fn rendered_node_rects(hits: &[UiTreeNodeHit]) -> BTreeMap<String, ViewerRect> {
