@@ -41,7 +41,8 @@ fn yugothic_typography_and_table_match_the_independent_capture()
         let hash = Sha256::digest(std::fs::read(root.join(file))?);
         assert_eq!(
             hash.iter().map(|b| format!("{b:02x}")).collect::<String>(),
-            key.as_str().ok_or("missing digest")?
+            key.as_str().ok_or("missing digest")?,
+            "independent capture input mismatch: {file}"
         );
     }
     assert_eq!(receipt["viewport"], serde_json::json!([1187, 2225]));
