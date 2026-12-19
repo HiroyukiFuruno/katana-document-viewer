@@ -7,11 +7,11 @@ members = [
 resolver = "2"
 
 [workspace.package]
-version = "0.5.14"
+version = "0.5.15"
 edition = "2024"
 license = "MIT"
 repository = "https://github.com/HiroyukiFuruno/katana-document-viewer"
-rust-version = "1.95.0"
+rust-version = "1.96.0"
 authors = ["Hiroyuki Furuno"]
 
 [workspace.dependencies]
@@ -24,22 +24,22 @@ quick-xml = "0.42"
 rappct = "=0.13.3"
 rlimit = "0.12"
 zip = { version = "9.9", default-features = false, features = ["deflate"] }
-katana-markdown-model = "0.2.4"
-katana-render-runtime = "0.4.24"
-katana-ui-core = { version = "=0.7.8", features = ["raster-host"] }
+katana-markdown-model = "0.2.5"
+katana-render-runtime = "0.4.26"
+katana-ui-core = { version = "=0.8.4", features = ["raster-host"] }
 serde_json = "1"
 sha2 = "0.11"
 syntect = { version = "5.3", default-features = false, features = ["default-fancy"] }
 cosmic-text = "0.19"
 flate2 = "1"
-hayro = "=0.9.0"
+hayro = "=0.10.0"
 image = { version = "0.25", default-features = false, features = ["bmp", "gif", "jpeg", "png", "webp"] }
 ironcalc = "=0.9.1"
 libc = "=0.2.191"
 minifb = "0.29"
-office2pdf = { package = "office2pdf", version = "=0.11.1" }
+office2pdf = { package = "office2pdf", version = "=0.12.1" }
 process_control = "5.2"
-resvg = "0.50"
+resvg = "0.51"
 skarn-sandbox = "=1.0.1"
 seccompiler = "=0.5.0"
 sysinfo = { version = "=0.40.5", default-features = false, features = ["system"] }
@@ -50,7 +50,7 @@ proc-macro2 = { version = "1", features = ["span-locations"] }
 katana-ast-lint = "0.5.5"
 syn = { version = "3", features = ["full", "visit"] }
 toml = "1.2"
-which = "8.0.6"
+which = "8.0.7"
 xmltree = "0.12"
 
 [profile.test]

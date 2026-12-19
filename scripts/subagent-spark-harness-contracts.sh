@@ -60,68 +60,72 @@ check_policy_contracts() {
   check_forbidden_regex_terms_absent "$TASK_DELEGATION_SKILL_FILE"
 }
 
-check_justfile_contract() {
-  if ! grep -Eq '^check:.*(^|[[:space:]])check-subagent-harness([[:space:]]|$)' "$JUSTFILE" && \
-     ! { grep -Eq '^_check:.*(^|[[:space:]])check-subagent-harness([[:space:]]|$)' "$JUSTFILE" && \
-         recipe_contains_command "$JUSTFILE" "check" '{{VERIFICATION_STATE}} run --stage check' && \
+# 終了時の回収処理と一時ファイルの変数を同じサブシェルに閉じる。
+check_justfile_contract() (
+  effective_justfile="$(mktemp)" || exit 1
+  trap 'rm -f "$effective_justfile"' EXIT
+  python3 "${SCRIPT_DIR}/release/justfile_source.py" "$JUSTFILE" >"$effective_justfile" || exit 1
+  if ! grep -Eq '^check:.*(^|[[:space:]])check-subagent-harness([[:space:]]|$)' "$effective_justfile" && \
+     ! { grep -Eq '^_check:.*(^|[[:space:]])check-subagent-harness([[:space:]]|$)' "$effective_justfile" && \
+         recipe_contains_command "$effective_justfile" "check" '{{VERIFICATION_STATE}} run --stage check' && \
          grep -Fq '"check": ("just", "_check")' "$(dirname "$JUSTFILE")/scripts/coverage/verification_state.py"; }; then
     fail_fast "$JUSTFILE" "just check must include check-subagent-harness."
   fi
 
-  if ! recipe_contains_command "$JUSTFILE" \
+  if ! recipe_contains_command "$effective_justfile" \
     "check-subagent-harness" \
     "bash scripts/check-subagent-spark-harness.sh"; then
     fail_fast "$JUSTFILE" "check-subagent-harness must run scripts/check-subagent-spark-harness.sh."
   fi
 
-  if ! recipe_contains_command "$JUSTFILE" \
+  if ! recipe_contains_command "$effective_justfile" \
     "check-subagent-harness" \
     "bash scripts/check-subagent-spark-harness-tests.sh"; then
     fail_fast "$JUSTFILE" "check-subagent-harness must run scripts/check-subagent-spark-harness-tests.sh."
   fi
 
-  if ! recipe_contains_command "$JUSTFILE" \
+  if ! recipe_contains_command "$effective_justfile" \
     "check-subagent-harness" \
     "bash scripts/check-subagent-spark-harness-edge-tests.sh"; then
     fail_fast "$JUSTFILE" "check-subagent-harness must run scripts/check-subagent-spark-harness-edge-tests.sh."
   fi
 
-  if ! recipe_contains_command "$JUSTFILE" \
+  if ! recipe_contains_command "$effective_justfile" \
     "check-subagent-harness" \
     "bash scripts/check-subagent-spark-harness-policy-tests.sh"; then
     fail_fast "$JUSTFILE" "check-subagent-harness must run scripts/check-subagent-spark-harness-policy-tests.sh."
   fi
 
-  if ! recipe_contains_command "$JUSTFILE" \
+  if ! recipe_contains_command "$effective_justfile" \
     "check-subagent-harness" \
     "bash scripts/check-subagent-spark-harness-change-tests.sh"; then
     fail_fast "$JUSTFILE" "check-subagent-harness must run scripts/check-subagent-spark-harness-change-tests.sh."
   fi
 
-  if ! recipe_contains_command "$JUSTFILE" \
+  if ! recipe_contains_command "$effective_justfile" \
     "check-subagent-harness" \
     "bash scripts/check-subagent-spark-harness-verify-tests.sh"; then
     fail_fast "$JUSTFILE" "check-subagent-harness must run scripts/check-subagent-spark-harness-verify-tests.sh."
   fi
 
-  if ! recipe_contains_command "$JUSTFILE" \
+  if ! recipe_contains_command "$effective_justfile" \
     "check-subagent-harness" \
     "bash scripts/check-subagent-spark-harness-coverage-tests.sh"; then
     fail_fast "$JUSTFILE" "check-subagent-harness must run scripts/check-subagent-spark-harness-coverage-tests.sh."
   fi
 
-  if ! recipe_contains_command "$JUSTFILE" \
+  if ! recipe_contains_command "$effective_justfile" \
     "check-subagent-harness" \
     "bash scripts/check-subagent-spark-harness-ci-tests.sh"; then
     fail_fast "$JUSTFILE" "check-subagent-harness must run scripts/check-subagent-spark-harness-ci-tests.sh."
   fi
 
-  if ! recipe_contains_command "$JUSTFILE" \
+  if ! recipe_contains_command "$effective_justfile" \
     "check-subagent-harness" \
     "bash scripts/check-subagent-spark-harness-diff-tests.sh"; then
     fail_fast "$JUSTFILE" "check-subagent-harness must run scripts/check-subagent-spark-harness-diff-tests.sh."
   fi
-}
+)
 
 check_ci_contract() {
   if ! ci_runs_command "$CI_WORKFLOW_FILE" "just check-subagent-harness"; then

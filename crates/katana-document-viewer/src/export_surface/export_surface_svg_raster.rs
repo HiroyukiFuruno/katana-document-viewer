@@ -32,6 +32,20 @@ impl RasterTarget {
         Self::new_with_content_scale_and_layout(size, max_width, content_scale, true)
     }
 
+    pub(super) fn new_export_percentage(size: usvg::Size, width: f32, content_scale: u32) -> Self {
+        let scale = width / size.width();
+        let effective_scale = (scale * content_scale.max(1) as f32 / 100.0)
+            .min(MAX_RASTERIZED_SVG_EDGE / size.width())
+            .min(MAX_RASTERIZED_SVG_EDGE / size.height());
+        Self {
+            display_width: width.ceil().max(1.0) as u32,
+            display_height: (size.height() * scale).ceil().max(1.0) as u32,
+            effective_scale,
+            width: (size.width() * effective_scale).ceil().max(1.0) as u32,
+            height: (size.height() * effective_scale).ceil().max(1.0) as u32,
+        }
+    }
+
     fn new_with_content_scale_and_layout(
         size: usvg::Size,
         max_width: u32,
@@ -84,12 +98,16 @@ impl RasterTarget {
     }
 }
 
-pub(super) fn rasterizer_options() -> usvg::Options<'static> {
+pub(super) fn rasterizer_options() -> usvg::Options {
     usvg::Options {
-        fontdb: font_db(),
         font_family: FALLBACK_PROPORTIONAL_FONT_FAMILY.to_string(),
         ..usvg::Options::default()
     }
+}
+
+pub(super) fn font_resolver() -> &'static usvg::FontdbResolver {
+    static RESOLVER: std::sync::OnceLock<usvg::FontdbResolver> = std::sync::OnceLock::new();
+    RESOLVER.get_or_init(|| usvg::FontdbResolver::new(font_db))
 }
 
 fn font_db() -> std::sync::Arc<usvg::fontdb::Database> {

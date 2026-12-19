@@ -38,12 +38,22 @@ pub struct DocumentViewerStorybookHost {
 }
 
 impl DocumentViewerStorybookHost {
+    #[cfg(test)]
     pub fn project(
         &self,
         output: &PreviewOutput,
         config: &KucViewerConfig,
     ) -> Result<KucViewerPlan, KucViewerError> {
-        Ok(self.adapter.render(output, config))
+        self.adapter.render(output, config)
+    }
+
+    pub(crate) fn project_with_hosts(
+        &self,
+        output: &PreviewOutput,
+        config: &KucViewerConfig,
+        hosts: &mut crate::preview_theme_bridge::MeasurementHosts,
+    ) -> Result<KucViewerPlan, KucViewerError> {
+        self.adapter.render_with_hosts(output, config, hosts)
     }
 }
 

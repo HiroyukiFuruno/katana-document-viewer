@@ -9,6 +9,7 @@ pub mod multi_format;
 use multi_format::OfficeWorkerEntrypoint;
 
 fn main() {
+    multi_format::debug_trace::DebugTrace::event("office.process_entry", "worker=office");
     std::process::exit(OfficeWorkerEntrypoint::run_from_env());
 }
 

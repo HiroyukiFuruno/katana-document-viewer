@@ -54,6 +54,37 @@ fn measured_table_changes_the_following_position_and_preserves_export_layout()
 }
 
 #[test]
+fn measured_layout_positions_heading_between_tables() {
+    let table = |name: &str| {
+        node(
+            KmmNodeKind::Table(TableNode {
+                alignments: Vec::new(),
+                rows: vec![table_row(&["A"]), table_row(&["---"]), table_row(&["B"])],
+            }),
+            name,
+            Vec::new(),
+        )
+    };
+    let heading = node(
+        KmmNodeKind::Heading(HeadingNode {
+            level: 2,
+            text: "Next".to_string(),
+        }),
+        "## Next",
+        Vec::new(),
+    );
+    let input = input_with_nodes(vec![table("first"), heading, table("second")]);
+    let metrics = crate::ViewerNodePlanMetrics::new(17.0, [30.0; 6]);
+    let plan = ViewerNodePlanner::create_with_metrics(&input, 0.0, metrics);
+    assert_eq!(plan.nodes.len(), 3);
+    let first = &plan.nodes[0].rect;
+    let heading = &plan.nodes[1].rect;
+    let second = &plan.nodes[2].rect;
+    assert_eq!(heading.y - (first.y + first.height), 23.0);
+    assert_eq!(second.y - (heading.y + heading.height), 17.0);
+}
+
+#[test]
 fn measurements_reject_invalid_values_and_overflow() {
     for height in [0.0, -1.0, f32::NAN, f32::INFINITY, 4_294_967_296.0] {
         assert!(ViewerTableRowMetrics::try_new(&[height]).is_none());

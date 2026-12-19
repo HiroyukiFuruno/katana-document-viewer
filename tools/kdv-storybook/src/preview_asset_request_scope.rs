@@ -1,3 +1,5 @@
+use crate::document_viewer::KucViewerError;
+use crate::preview_theme_bridge::KucThemeBridge;
 use katana_document_viewer::{
     Artifact, ArtifactFormat, PreviewAssetLoadReport, PreviewOutput, ViewerAssetLoadRequest,
     ViewerNodePlanner,
@@ -6,19 +8,25 @@ use katana_document_viewer::{
 pub(crate) struct PreviewAssetRequestScope;
 
 impl PreviewAssetRequestScope {
-    pub(crate) fn pending_asset_requests(output: &PreviewOutput) -> Vec<ViewerAssetLoadRequest> {
-        ViewerNodePlanner::create(&output.input, output.scroll_offset)
-            .asset_requests
-            .into_iter()
-            .filter(Self::loads_in_incremental_scope)
-            .filter(|request| {
-                !output
-                    .input
-                    .artifacts
-                    .iter()
-                    .any(|artifact| artifact.manifest.id == request.artifact_id)
-            })
-            .collect()
+    pub(crate) fn pending_asset_requests(
+        output: &PreviewOutput,
+    ) -> Result<Vec<ViewerAssetLoadRequest>, KucViewerError> {
+        let metrics = KucThemeBridge::viewer_node_plan_metrics(output.input.typography)
+            .map_err(KucViewerError::ViewerMetrics)?;
+        Ok(
+            ViewerNodePlanner::create_with_metrics(&output.input, output.scroll_offset, metrics)
+                .asset_requests
+                .into_iter()
+                .filter(Self::loads_in_incremental_scope)
+                .filter(|request| {
+                    !output
+                        .input
+                        .artifacts
+                        .iter()
+                        .any(|artifact| artifact.manifest.id == request.artifact_id)
+                })
+                .collect(),
+        )
     }
 
     pub(crate) fn append_artifact(
@@ -59,7 +67,10 @@ mod tests {
         };
         let config = PreviewConfig::default();
         let output = PreviewOutputFactory::from_source(&source, &config, 4000.0)?;
-        let plan = ViewerNodePlanner::create(&output.input, 0.0);
+        let metrics = crate::preview_theme_bridge::KucThemeBridge::viewer_node_plan_metrics(
+            output.input.typography,
+        )?;
+        let plan = ViewerNodePlanner::create_with_metrics(&output.input, 0.0, metrics);
 
         assert!(
             plan.asset_requests
@@ -68,7 +79,7 @@ mod tests {
         );
         assert_eq!(
             plan.asset_requests.len(),
-            PreviewAssetRequestScope::pending_asset_requests(&output).len()
+            PreviewAssetRequestScope::pending_asset_requests(&output)?.len()
         );
         Ok(())
     }

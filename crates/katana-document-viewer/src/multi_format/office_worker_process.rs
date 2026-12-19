@@ -82,9 +82,12 @@ fn wait_with_monitor(
 ) -> Result<Option<i64>, OfficeWorkerError> {
     #[cfg(target_os = "macos")]
     let memory_monitor = start_memory_monitor(child, config)?;
-    let result = match cancellation {
-        Some(token) => cancellable::wait(child, config, token),
-        None => wait_for_worker(child, config),
+    let result = {
+        let _wait = super::debug_trace::DebugTrace::start("office.worker_wait");
+        match cancellation {
+            Some(token) => cancellable::wait(child, config, token),
+            None => wait_for_worker(child, config),
+        }
     };
     #[cfg(target_os = "macos")]
     let memory_monitor_result = finish_memory_monitor(memory_monitor, config.max_memory_bytes);
@@ -122,6 +125,7 @@ fn start_memory_monitor(
     child: &mut std::process::Child,
     config: &OfficeWorkerConfig,
 ) -> Result<MacOsMemoryMonitor, OfficeWorkerError> {
+    let _monitor = super::debug_trace::DebugTrace::start("office.monitor_start");
     handle_monitor_result(
         child,
         config,

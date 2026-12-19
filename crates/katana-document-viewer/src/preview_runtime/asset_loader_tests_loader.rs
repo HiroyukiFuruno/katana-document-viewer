@@ -40,6 +40,9 @@ fn loader_records_diagram_error_artifact() -> Result<(), Box<dyn std::error::Err
         1,
         loaded.input.artifacts[0].manifest.diagnostics.entries.len()
     );
+    let diagnostic = &loaded.input.artifacts[0].manifest.diagnostics.entries[0];
+    assert_eq!("diagram-render-failed", diagnostic.code);
+    assert_eq!("render failed", diagnostic.message);
     assert!(String::from_utf8(loaded.input.artifacts[0].bytes.bytes.clone())?.contains("mermaid"));
     Ok(())
 }

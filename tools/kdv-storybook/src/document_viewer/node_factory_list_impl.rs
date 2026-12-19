@@ -16,20 +16,15 @@ const MAX_LIST_DEPTH: usize = 8;
 impl<'a> KucNodeFactory<'a> {
     pub(super) fn list_node(&self, node: &ViewerNode) -> UiNode {
         let mut column = Column::new();
-        let span_rows = Self::list_rows(node);
+        let span_rows = ListSpanRows::list_rows(node);
         let row_height = self.body_line_height_px();
         for (index, line) in node.text.lines().enumerate() {
             let row_spans = span_rows
                 .get(index)
                 .cloned()
                 .unwrap_or_else(|| vec![ViewerTextSpan::plain(line)]);
-            column = column.child(self.list_row_node(
-                &node.node_id.0,
-                line,
-                row_spans,
-                index,
-                row_height,
-            ));
+            let row = self.list_row_node(&node.node_id.0, line, row_spans, index, row_height);
+            column = column.child(self.measured_list_row(row));
         }
         UiNode::from(column)
     }
@@ -44,7 +39,7 @@ impl<'a> KucNodeFactory<'a> {
     ) -> UiNode {
         let row = KdvListRow::parse(line);
         let body = row.body.to_string();
-        let body_spans = Self::body_spans_for_row(row_spans, &body);
+        let body_spans = ListSpanRows::body_spans_for_row(row_spans, &body);
         match row.marker {
             KdvListMarker::Task(state) => self.task_row_node(TaskRowNodeInput {
                 node_id,
@@ -145,26 +140,6 @@ impl<'a> KucNodeFactory<'a> {
                 .stable_state_id(node_id.to_string());
         }
         rendered
-    }
-
-    fn list_rows(node: &ViewerNode) -> Vec<Vec<ViewerTextSpan>> {
-        if node.spans.is_empty() {
-            return node
-                .text
-                .lines()
-                .map(ViewerTextSpan::plain)
-                .map(|span| vec![span])
-                .collect();
-        }
-        ListSpanRows::split_by_line(&node.spans)
-    }
-
-    fn body_spans_for_row(row_spans: Vec<ViewerTextSpan>, body: &str) -> Vec<ViewerTextSpan> {
-        let span_text = ListSpanRows::text(&row_spans);
-        let Some(offset) = span_text.find(body) else {
-            return Vec::new();
-        };
-        ListSpanRows::after_offset(row_spans, offset)
     }
 
     fn list_depth_common(depth: usize) -> UiCommonProps {

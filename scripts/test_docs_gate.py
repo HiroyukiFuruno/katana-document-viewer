@@ -5,8 +5,11 @@ import subprocess
 import sys
 import tempfile
 import unittest
-
-SCRIPT = Path(__file__).with_name('docs_gate.py').resolve()
+from unittest import mock
+if __package__:
+    from scripts.docs_gate_test_support import DOCS_GATE, SCRIPT
+else:
+    from docs_gate_test_support import DOCS_GATE, SCRIPT
 
 
 class GateTests(unittest.TestCase):
@@ -135,6 +138,45 @@ class GateTests(unittest.TestCase):
         result = self.run_gate('push','unused',input=update)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('checked-out HEAD', result.stderr)
+
+    def test_full_push_respects_valid_jobs_environment(self):
+        update = f'refs/heads/master {self.base} refs/heads/master {self.base}\n'
+        for jobs in ('1', '999', None):
+            with self.subTest(jobs=jobs):
+                captured = []
+                old_cwd = os.getcwd()
+                os.chdir(self.root)
+                try:
+                    with mock.patch.dict(os.environ, self.env, clear=True):
+                        if jobs is None:
+                            os.environ.pop('JOBS', None)
+                        else:
+                            os.environ['JOBS'] = jobs
+                        with mock.patch.object(
+                            DOCS_GATE,
+                            'hook_full',
+                            side_effect=lambda command: captured.append(command) or 0,
+                        ):
+                            result = DOCS_GATE.full_push(update.splitlines())
+                finally:
+                    os.chdir(old_cwd)
+                self.assertEqual(result, 0)
+                self.assertEqual(captured, [['just', f'JOBS={jobs or "2"}', 'check']])
+
+    def test_full_push_rejects_unsafe_jobs_environment(self):
+        for value in ('0', '-1', 'workers'):
+            with self.subTest(value=value):
+                update = f'refs/heads/master {self.base} refs/heads/master {self.base}\n'
+                old_cwd = os.getcwd()
+                os.chdir(self.root)
+                try:
+                    with mock.patch.dict(os.environ, {**self.env, 'JOBS': value}, clear=True):
+                        with mock.patch.object(DOCS_GATE, 'hook_full') as hook:
+                            result = DOCS_GATE.full_push(update.splitlines())
+                finally:
+                    os.chdir(old_cwd)
+                self.assertNotEqual(result, 0)
+                hook.assert_not_called()
 
     def test_existing_push_and_new_branch(self):
         self.docs()
