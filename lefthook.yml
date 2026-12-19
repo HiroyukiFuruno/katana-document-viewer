@@ -6,6 +6,8 @@ output:
 pre-commit:
   parallel: false
   commands:
+    file-length:
+      run: python3 scripts/maintenance/file_length_guard.py . --scope changed --base-ref origin/master
     scope-validation:
       run: python3 scripts/docs_gate.py commit
 
