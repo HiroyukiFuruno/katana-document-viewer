@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -51,6 +52,7 @@ class ScreenshotFailurePropagationTest(unittest.TestCase):
             (root / "Justfile").write_text(
                 (ROOT / "Justfile").read_text(encoding="utf-8"), encoding="utf-8"
             )
+            shutil.copytree(ROOT / "just", root / "just")
             (root / "Cargo.toml").write_text('[package]\nversion = "0.5.15"\n', encoding="utf-8")
             (root / "target").mkdir()
             (root / "scripts").mkdir()

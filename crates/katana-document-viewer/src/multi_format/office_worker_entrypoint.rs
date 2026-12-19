@@ -73,6 +73,7 @@ impl OfficeWorkerEntrypoint {
         let _trace_session = super::debug_trace::DebugTrace::session_from_environment_or_workspace(
             &arguments.workspace,
         );
+        let _entrypoint = super::debug_trace::DebugTrace::start("office.worker_entrypoint");
         match executor(&arguments) {
             Ok(response) => write_response(&arguments.workspace, &response, 0),
             Err((stage, message)) => write_response(
@@ -103,6 +104,7 @@ fn execute_with_constraints(
         prepare_fonts(&arguments.workspace)?
     };
     let result = convert_document(arguments, &input, fonts)?;
+    trace_engine_metrics(&result);
     validate_output_size(arguments, result.pdf.len())?;
     write_pdf(arguments, result.pdf)?;
     Ok(OfficeWorkerResponse::Completed {
@@ -112,6 +114,21 @@ fn execute_with_constraints(
             .map(|warning| warning.to_string())
             .collect(),
     })
+}
+
+fn trace_engine_metrics(result: &office2pdf::error::ConvertResult) {
+    if let Some(metrics) = &result.metrics {
+        super::debug_trace::DebugTrace::event(
+            "office.engine_metrics",
+            format_args!(
+                "parse_ms={} codegen_ms={} compile_ms={} total_ms={}",
+                metrics.parse_duration.as_millis(),
+                metrics.codegen_duration.as_millis(),
+                metrics.compile_duration.as_millis(),
+                metrics.total_duration.as_millis()
+            ),
+        );
+    }
 }
 
 fn write_pdf(arguments: &WorkerArguments, pdf: Vec<u8>) -> Result<(), (String, String)> {

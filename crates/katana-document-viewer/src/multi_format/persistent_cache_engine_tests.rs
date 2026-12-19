@@ -43,9 +43,17 @@ fn process_engine_revision_is_reused_and_image_io_failures_remain_explicit() -> 
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 #[test]
 fn replaced_running_engine_keeps_its_original_fingerprint() -> TestResult {
-    let root = tempfile::tempdir()?;
+    use std::os::unix::fs::MetadataExt;
+
+    let source = std::env::current_exe()?;
+    let parent = source.parent().ok_or("missing test executable directory")?;
+    let root = tempfile::tempdir_in(parent)?;
     let image = root.path().join("running-engine");
-    std::fs::copy(std::env::current_exe()?, &image)?;
+    // 並列 fork がコピー先の書込ハンドルを継承すると Linux で起動できない。
+    // 同じファイルシステムでリンクだけを作り、子は別ファイルの rename で置き換える。
+    std::fs::hard_link(&source, &image)?;
+    let inode = source.metadata()?.ino();
+    assert_eq!(inode, image.metadata()?.ino());
     let output = std::process::Command::new(&image)
         .args([
             "--exact",
@@ -57,6 +65,8 @@ fn replaced_running_engine_keeps_its_original_fingerprint() -> TestResult {
         .output()?;
     assert!(output.status.success(), "{output:?}");
     assert!(String::from_utf8_lossy(&output.stdout).contains("1 passed"));
+    assert_eq!(inode, source.metadata()?.ino());
+    assert_ne!(inode, image.metadata()?.ino());
     Ok(())
 }
 

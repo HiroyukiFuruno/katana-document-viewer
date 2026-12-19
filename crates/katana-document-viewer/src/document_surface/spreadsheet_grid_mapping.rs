@@ -117,6 +117,7 @@ fn cell_appearance(
         icon: conditional.icon.map(values::icon),
         rating: conditional.rating.map(values::rating),
         borders: cell_borders(borders),
+        ..GridCellAppearance::default()
     }
 }
 

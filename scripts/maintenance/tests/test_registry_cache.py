@@ -25,8 +25,10 @@ class RegistryCacheTest(unittest.TestCase):
         if not candidates:
             self.skipTest("itoa registry source is not available offline")
         version = candidates[-1].parent.name.removeprefix("itoa-")
-        with tempfile.TemporaryDirectory() as directory:
+        # 親の一時領域が深い場合でも macOS の Unix ソケット長を超えない。
+        with tempfile.TemporaryDirectory(dir="/tmp", prefix="kdv-sccache-") as directory:
             root = Path(directory).resolve()
+            self.assertLess(len(os.fsencode(root / "server.sock")), 104)
             project = root / "project"
             (project / "src").mkdir(parents=True)
             (project / "Cargo.toml").write_text(
@@ -119,7 +121,7 @@ class RegistryCacheTest(unittest.TestCase):
             run(registry / "index" / "crate", "--crate-type", "bin")
             run(registry / "index" / "crate", "--crate-type", "lib", "-Cincremental=tmp")
             run(registry / "index" / "crate", "--crate-type", "lib", extra={"CARGO_PRIMARY_PACKAGE": "1"})
-            run(registry / "index" / "katana-ui-core-0.8.1", "--crate-type", "lib", extra={"CARGO_PKG_NAME": "katana-ui-core"})
+            run(registry / "index" / "katana-ui-core-0.8.2", "--crate-type", "lib", extra={"CARGO_PKG_NAME": "katana-ui-core"})
             self.assertFalse(calls.exists())
             run(registry / "index" / "crate", "--crate-type", "lib")
             self.assertEqual(calls.read_text(), "cache")

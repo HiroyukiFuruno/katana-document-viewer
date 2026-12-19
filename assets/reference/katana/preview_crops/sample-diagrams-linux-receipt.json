@@ -1,0 +1,35 @@
+{
+  "producer": "KatanA in-process screenshot runner",
+  "source_commit": "3fe40f42956e18f6458d787671f4d05a6c09de24",
+  "source_snapshot": "git archive of source_commit, with KRR pinned to 0.4.26 and the root and screenshot lockfiles updated",
+  "source_manifest_sha256": "9f8423f905010241f6eec3dc840d17a78bf859c4204014ca317f12e3030b998f",
+  "source_manifest_files_verified_before_and_after": 3951,
+  "manifest_sha256": "2b9c4e57ea71d9b8b82ce4c4d7eb823f46b2012268719ee14db337d0da47e4e1",
+  "root_lock_sha256": "831dbc27c3fb99fa987c86de734fd46eb9dbd7907c360550427a0152f689450a",
+  "runner_lock_sha256": "be2c35b7ff985d920276d2463beb0906ed96cae95d22e0a37e3da6fcddd17ce4",
+  "kdv_version": "0.5.14",
+  "krr_version": "0.4.26",
+  "kuc_version": "0.7.8",
+  "fixture_sha256": "88f5cfae620fa721cd0a53765402833dc6e705dfc27c6cd1808143530e043dd3",
+  "platform": "Ubuntu 24.04 aarch64",
+  "fontconfig_trebuchet_fallback": "DejaVu Sans Book",
+  "theme": "KatanaDark",
+  "font_size": 14,
+  "pixels_per_point": 2,
+  "scroll_y": 0,
+  "controls_and_hover": false,
+  "normalization": "ImageMagick Box filter, fixed crop, stripped metadata",
+  "top": {
+    "viewport": [1187, 2225],
+    "physical_crop": [83, 328, 2374, 4450],
+    "output_size": [1280, 2400],
+    "sha256": "d2fdb19cc37f81e7adb584ae0011f6c5aaf784f1f8e6341d8f50dae703a4b4fe"
+  },
+  "tall": {
+    "viewport": [1187, 2680],
+    "physical_crop": [83, 328, 2374, 5360],
+    "full_screenshot_sha256": "77035dc669fe349b039047d8eb4841b39c3b64df759a9c5fb724255ae90addba",
+    "output_size": [1280, 2890],
+    "sha256": "f592d03fe72ee000302c05663d61a42d8e07f38edb64e35d574e843f723f675a"
+  }
+}

@@ -3,12 +3,14 @@ use katana_document_viewer::{
     ViewerInteractionConfig, ViewerMediaControlAction, ViewerMediaControlKind, ViewerNode,
     ViewerNodeKind, ViewerRect,
 };
-use katana_markdown_model::{
-    ByteRange, KmmNodeId, LineColumn, LineColumnRange, RawSnippet, SourceSpan,
-};
+use katana_markdown_model::KmmNodeId;
 use katana_ui_core::render_model::{
     UiDimension, UiHostActionPayload, UiHostActionPlan, UiNode, UiPosition, UiVariant, UiZIndex,
 };
+
+#[path = "node_factory_media_control_tests_support_source.rs"]
+mod source_builder;
+use source_builder::source;
 
 const NODE_WIDTH: f32 = 120.0;
 const NODE_HEIGHT: f32 = 32.0;
@@ -191,23 +193,4 @@ fn assert_button(node: &UiNode, value: &str, kind: ViewerMediaControlKind) {
         ViewerMediaControlAction::host_action_id_for(kind, value),
         action.action_id
     );
-}
-
-fn source(raw: &str) -> SourceSpan {
-    SourceSpan {
-        byte_range: ByteRange {
-            start: 0,
-            end: raw.len(),
-        },
-        line_column_range: LineColumnRange {
-            start: LineColumn { line: 1, column: 1 },
-            end: LineColumn {
-                line: 1,
-                column: raw.len() + 1,
-            },
-        },
-        raw: RawSnippet {
-            text: raw.to_string(),
-        },
-    }
 }

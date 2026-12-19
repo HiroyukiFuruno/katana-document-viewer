@@ -5,7 +5,7 @@ is_harness_owned_path() {
   local name="${path##*/}"
 
   case "$path" in
-    Justfile | \
+    Justfile | just/quality.just | \
       .github/workflows/test-and-build.yml | \
       .codex/workflows/subagent-spark-policy.md | \
       scripts/check-subagent-spark-harness.sh)

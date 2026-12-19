@@ -151,33 +151,34 @@ fn changed_pixel_bounds(normal: &Canvas, hovered: &Canvas) -> Option<(usize, usi
 }
 
 fn internal_diagram_control_hits(scene: &crate::preview::PreviewScene) -> Vec<InternalControlHit> {
-    KucThemeBridge::document_host(scene.theme.clone(), scene.typography)
-        .document_node_hits(
-            scene.tree.root(),
-            UiTreeRenderArea {
-                x: 0,
-                y: 0,
-                width: preview_content_width(super::support::FRAME_WIDTH),
-                height: scene.content_height.ceil().max(1.0) as usize,
-                scroll_y: 0.0,
-            },
-        )
-        .into_iter()
-        .filter_map(|hit| {
-            let action = KucDiagramControlResolver::internal_action_for_node(
-                scene.tree.root(),
-                &hit.node_id,
-            )?;
-            Some(InternalControlHit {
-                command: action.command,
-                node_id: hit.node_id,
-                host_x: hit.rect.x,
-                host_y: hit.rect.y,
-                host_width: hit.rect.width,
-                host_height: hit.rect.height,
-            })
+    let host = KucThemeBridge::document_host_with_typography(
+        scene.theme.clone(),
+        scene.document_typography,
+    );
+    host.document_node_hits(
+        scene.tree.root(),
+        UiTreeRenderArea {
+            x: 0,
+            y: 0,
+            width: preview_content_width(super::support::FRAME_WIDTH),
+            height: scene.content_height.ceil().max(1.0) as usize,
+            scroll_y: 0.0,
+        },
+    )
+    .into_iter()
+    .filter_map(|hit| {
+        let action =
+            KucDiagramControlResolver::internal_action_for_node(scene.tree.root(), &hit.node_id)?;
+        Some(InternalControlHit {
+            command: action.command,
+            node_id: hit.node_id,
+            host_x: hit.rect.x,
+            host_y: hit.rect.y,
+            host_width: hit.rect.width,
+            host_height: hit.rect.height,
         })
-        .collect()
+    })
+    .collect()
 }
 
 struct InternalControlHit {

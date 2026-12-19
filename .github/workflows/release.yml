@@ -82,14 +82,14 @@ jobs:
             printf '%s\n' \
               '#!/usr/bin/env bash' \
               'set -euo pipefail' \
-              'case "${1:-}" in' \
+              "case \"\${1:-}\" in" \
               '  identify|compare|montage)' \
-              '    command="$1"' \
+              "    command=\"\$1\"" \
               '    shift' \
-              '    exec "$command" "$@"' \
+              "    exec \"\$command\" \"\$@\"" \
               '    ;;' \
               '  *)' \
-              '    exec convert "$@"' \
+              "    exec convert \"\$@\"" \
               '    ;;' \
               'esac' | sudo tee /usr/local/bin/magick >/dev/null
             sudo chmod +x /usr/local/bin/magick
@@ -99,19 +99,22 @@ jobs:
       - name: Resolve version
         id: version
         shell: bash
-        run: |
-          bash scripts/release/resolve-release-version.sh \
-            "${{ github.event_name }}" \
-            "${{ inputs.version }}" \
-            "${{ github.event.pull_request.head.ref }}"
+        env:
+          RELEASE_EVENT_NAME: ${{ github.event_name }}
+          RELEASE_VERSION: ${{ inputs.version }}
+          RELEASE_HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        run: bash scripts/release/resolve-release-version.sh "$RELEASE_EVENT_NAME" "$RELEASE_VERSION" "$RELEASE_HEAD_REF"
 
       - name: Release verify
         run: |
           xvfb-run -a just storybook-release-acceptance-artifacts
           mkdir -p "$RUNNER_TEMP/storybook-preview-crop-diagnostics"
           cp -a target/acceptance/preview-crop-reference/. "$RUNNER_TEMP/storybook-preview-crop-diagnostics/"
-          cargo clean
+          # 受入画像と由来の検証に使う実行ファイルを target/acceptance に残す。
+          cargo clean --profile dev
+          cargo clean --profile release
           cargo clean --target-dir target/llvm-cov-target
+          just release-dod-check
           xvfb-run -a just VERSION="${{ steps.version.outputs.version }}" release-verify
 
       - name: Upload Storybook preview-crop diagnostics on failure

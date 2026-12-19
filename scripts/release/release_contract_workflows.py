@@ -1,0 +1,132 @@
+"""Workflow and cache release contract checks."""
+from __future__ import annotations
+import re
+from release_contract_config import *
+def release_workflow_errors(preflight: str, release: str) -> list[str]:
+    workflows = {
+        "release preflight": (preflight, "release-check"),
+        "release workflow": (release, "release-verify"),
+    }
+    errors: list[str] = []
+    for label, (workflow, required_recipe) in workflows.items():
+        artifact_command = "xvfb-run -a just storybook-release-acceptance-artifacts"
+        recipe_command = (
+            'xvfb-run -a just VERSION="${{ steps.version.outputs.version }}" '
+            f"{required_recipe}"
+        )
+        if recipe_command not in workflow:
+            errors.append(f"{label} must run the KDV {required_recipe} recipe.")
+        if label == "release workflow":
+            semver_install = "uses: taiki-e/install-action@cargo-semver-checks"
+            semver_position = workflow.find(semver_install)
+            recipe_position = workflow.find(recipe_command)
+            if semver_position < 0 or semver_position > recipe_position:
+                errors.append(
+                    "release workflow must install cargo-semver-checks before release-verify."
+                )
+        artifact_position = workflow.find(artifact_command)
+        recipe_position = workflow.find(recipe_command)
+        if artifact_position < 0 or recipe_position < 0 or artifact_position > recipe_position:
+            errors.append(
+                f"{label} must refresh static and live Storybook acceptance artifacts "
+                f"before the KDV {required_recipe} recipe."
+            )
+        preserve_position = workflow.find(
+            'cp -a target/acceptance/preview-crop-reference/. '
+            '"$RUNNER_TEMP/storybook-preview-crop-diagnostics/"',
+            artifact_position,
+        )
+        clean_position = workflow.find("cargo clean --profile dev\n", artifact_position)
+        release_clean_position = workflow.find("cargo clean --profile release\n", artifact_position)
+        if re.search(r"^\s*cargo clean\s*$", workflow[artifact_position:recipe_position], re.MULTILINE):
+            errors.append(f"{label} must retain acceptance artifacts until the release gate.")
+        coverage_clean_position = workflow.find(
+            "cargo clean --target-dir target/llvm-cov-target", artifact_position
+        )
+        if not (
+            artifact_position
+            < preserve_position
+            < clean_position
+            < release_clean_position
+            < coverage_clean_position
+            < recipe_position
+        ):
+            errors.append(
+                f"{label} must preserve preview-crop diagnostics, then clear default "
+                f"and coverage build outputs before {required_recipe}."
+            )
+        if label == "release workflow" and not (
+            coverage_clean_position < workflow.find("just release-dod-check", artifact_position) < recipe_position
+        ):
+            errors.append("release workflow must validate the regenerated acceptance evidence.")
+        diagnostic_position = workflow.find(
+            "name: Upload Storybook preview-crop diagnostics on failure"
+        )
+        diagnostic = workflow[diagnostic_position:] if diagnostic_position >= 0 else ""
+        diagnostic_required = (
+            "if: failure()",
+            "uses: actions/upload-artifact@v4",
+            "path:",
+            "target/acceptance/preview-crop-reference",
+            "${{ runner.temp }}/storybook-preview-crop-diagnostics",
+            "if-no-files-found: warn",
+        )
+        if diagnostic_position <= recipe_position or any(
+            marker not in diagnostic for marker in diagnostic_required
+        ):
+            errors.append(
+                f"{label} must upload preview-crop diagnostics after a failed release gate."
+            )
+    release_created = release.find("name: Create GitHub Release")
+    cleanup = release.find("name: Audit merged remote release branch")
+    publish = release.find("name: Publish crates.io")
+    cleanup_block = release[cleanup:] if cleanup >= 0 else ""
+    cleanup_required = (
+        "GH_TOKEN: ${{ github.token }}",
+        "post-release-cleanup.py",
+        '--scope remote',
+        '--branch "${RELEASE_BRANCH}"',
+    )
+    if (
+        release_created < 0
+        or cleanup < 0
+        or publish < 0
+        or not release_created < publish < cleanup
+        or any(token not in cleanup_block for token in cleanup_required)
+        or "--apply" in cleanup_block
+    ):
+        errors.append(
+            "release workflow must publish crates.io after the GitHub Release before a non-destructive remote branch audit."
+        )
+    return errors
+
+
+def v8_cache_refresh_errors(workflows: dict[str, str]) -> list[str]:
+    errors: list[str] = []
+    for label, workflow in workflows.items():
+        cache_position = workflow.find("uses: Swatinem/rust-cache@v2")
+        refresh_position = workflow.find(
+            "name: Refresh V8 link artifact after cache restore"
+        )
+        clean_position = workflow.find("run: cargo clean\n")
+        if (
+            cache_position == -1
+            or refresh_position == -1
+            or clean_position == -1
+            or not cache_position < refresh_position <= clean_position
+        ):
+            errors.append(
+                f"{label} must refresh V8 link artifacts after restoring the Rust cache."
+            )
+    return errors
+
+
+def kuc_guard_consistency_errors(recovery_scanner: str, boundary_check: str) -> list[str]:
+    errors = []
+    match = re.search(r'^KUC_REGISTRY_VERSION = "([0-9]+\.[0-9]+\.[0-9]+)"$', recovery_scanner, re.MULTILINE)
+    if match is None or match.group(1) != KUC_VERSION:
+        errors.append("recovery DoD KUC version must match the release contract")
+    for resolver in ("resolve_cargo_package_root", "resolve_cargo_package_tree"):
+        if f'{resolver} katana-ui-core registry+ "$kuc_version"' not in boundary_check:
+            errors.append(f"document boundary {resolver} must use the declared KUC version")
+    return errors

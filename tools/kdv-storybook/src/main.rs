@@ -98,8 +98,31 @@ use catalog::FixtureCatalog;
 use preview::PreviewBuilder;
 use window::StorybookWindow;
 
+fn github_hosted_actions(actions: Option<&str>, runner: Option<&str>) -> bool {
+    actions == Some("true") && runner == Some("github-hosted")
+}
+
+fn foreground_smoke_blocked(args: &[String], macos: bool, hosted_ci: bool) -> bool {
+    macos
+        && !hosted_ci
+        && args
+            .iter()
+            .any(|arg| arg.starts_with("--window-") && arg.ends_with("-screenshot-smoke"))
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let args = StorybookArgs::parse(std::env::args().skip(1))?;
+    let raw_args: Vec<String> = std::env::args().skip(1).collect();
+    if foreground_smoke_blocked(
+        &raw_args,
+        cfg!(target_os = "macos"),
+        github_hosted_actions(
+            std::env::var("GITHUB_ACTIONS").ok().as_deref(),
+            std::env::var("RUNNER_ENVIRONMENT").ok().as_deref(),
+        ),
+    ) {
+        return Err("macOS の実画面 smoke は作業中の画面を前面化するため禁止です。Linux の Xvfb または CI で実行してください".into());
+    }
+    let args = StorybookArgs::parse(raw_args)?;
     let catalog = FixtureCatalog::load(&args.fixture_root)?;
     let preview = PreviewBuilder::default();
     let clipboard_smoke = args.clipboard_smoke;
@@ -153,3 +176,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod foreground_smoke_guard_tests;

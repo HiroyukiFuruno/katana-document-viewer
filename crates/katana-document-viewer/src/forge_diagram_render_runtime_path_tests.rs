@@ -2,45 +2,100 @@ use super::super::{DiagramRenderEngine, DiagramRenderRequest, KrrDiagramRenderEn
 use super::support::{must_render_error, with_runtime_env};
 use crate::KdvThemeSnapshot;
 use katana_markdown_model::DiagramKind;
+use katana_render_runtime::{RenderDiagnostics, RenderOutput, RendererProfile, RuntimeVersion};
 
 #[test]
-fn diagram_render_engine_rejects_raw_code_fallback_with_runtime_warning() {
+fn plantuml_raw_fallback_is_reported_as_render_failure() {
     let theme = KdvThemeSnapshot::katana_light();
     let request = DiagramRenderRequest {
-        node_id: "node-fallback",
-        document_id: "doc-fallback",
+        node_id: "node-raw",
+        document_id: "doc-raw",
         kind: DiagramKind::PlantUml,
         source: "@startuml\nAlice -> Bob\n@enduml".to_string(),
         theme: &theme,
     };
-    let result = KrrDiagramRenderEngine::rendered_diagram_from_output(
-        request,
-        Ok(raw_code_fallback_output()),
-    );
-    assert_eq!(result.err().as_deref(), Some("libjvm was not found"));
+    let error = KrrDiagramRenderEngine::rendered_diagram_from_output(request, Ok(raw_output()));
+    assert!(error.is_err_and(|message| message.contains("PlantUML runtime unavailable")));
 }
 
 #[test]
-fn diagram_render_engine_reports_missing_dimensions_without_diagnostics() {
+fn valid_svg_with_warning_and_no_viewbox_is_accepted() {
     let theme = KdvThemeSnapshot::katana_light();
     let request = DiagramRenderRequest {
-        node_id: "node-fallback",
-        document_id: "doc-fallback",
+        node_id: "node-valid",
+        document_id: "doc-valid",
         kind: DiagramKind::PlantUml,
         source: "@startuml\nAlice -> Bob\n@enduml".to_string(),
         theme: &theme,
     };
-    let mut output = raw_code_fallback_output();
+    let mut output = raw_output();
+    output.svg = "<svg width=\"20\" height=\"10\"></svg>".into();
+    output.width = 20.0;
+    output.height = 10.0;
+    let result = KrrDiagramRenderEngine::rendered_diagram_from_output(request, Ok(output));
+    assert!(result.is_ok_and(|diagram| diagram.svg.contains("<svg")));
+}
+
+#[test]
+fn empty_render_output_without_diagnostics_is_rejected() {
+    let theme = KdvThemeSnapshot::katana_light();
+    let request = DiagramRenderRequest {
+        node_id: "node-empty",
+        document_id: "doc-empty",
+        kind: DiagramKind::PlantUml,
+        source: String::new(),
+        theme: &theme,
+    };
+    let mut output = raw_output();
+    output.svg.clear();
+    output.width = 20.0;
+    output.height = 10.0;
     output.diagnostics.warnings.clear();
     let result = KrrDiagramRenderEngine::rendered_diagram_from_output(request, Ok(output));
-    assert_eq!(
-        result.err().as_deref(),
-        Some("diagram renderer returned no SVG dimensions")
+    assert!(result.is_err_and(|message| message.contains("empty SVG")));
+}
+
+#[test]
+fn svg_output_with_error_diagnostic_is_rejected() {
+    let theme = KdvThemeSnapshot::katana_light();
+    let request = DiagramRenderRequest {
+        node_id: "node-error",
+        document_id: "doc-error",
+        kind: DiagramKind::PlantUml,
+        source: "@startuml\nAlice -> Bob\n@enduml".to_string(),
+        theme: &theme,
+    };
+    let mut output = raw_output();
+    output.svg = "<svg width=\"20\" height=\"10\"></svg>".into();
+    output.width = 20.0;
+    output.height = 10.0;
+    output.diagnostics.errors.push("renderer failed".into());
+    let result = KrrDiagramRenderEngine::rendered_diagram_from_output(request, Ok(output));
+    assert!(
+        result.is_err_and(|message| message.contains("renderer failed")
+            && message.contains("PlantUML runtime unavailable"))
     );
 }
 
-fn raw_code_fallback_output() -> katana_render_runtime::RenderOutput {
-    use katana_render_runtime::{RenderDiagnostics, RenderOutput, RendererProfile, RuntimeVersion};
+#[test]
+fn non_finite_render_dimensions_are_rejected() {
+    let theme = KdvThemeSnapshot::katana_light();
+    for (width, height) in [(f32::NAN, 10.0), (10.0, f32::INFINITY)] {
+        let request = DiagramRenderRequest {
+            node_id: "node-invalid-size",
+            document_id: "doc-invalid-size",
+            kind: DiagramKind::PlantUml,
+            source: String::new(),
+            theme: &theme,
+        };
+        let mut output = raw_output();
+        output.width = width;
+        output.height = height;
+        assert!(KrrDiagramRenderEngine::rendered_diagram_from_output(request, Ok(output)).is_err());
+    }
+}
+
+fn raw_output() -> RenderOutput {
     RenderOutput {
         svg: "```plantuml\n@startuml\nAlice -> Bob\n@enduml\n```".to_string(),
         width: 0.0,
@@ -56,8 +111,8 @@ fn raw_code_fallback_output() -> katana_render_runtime::RenderOutput {
             description: None,
         },
         diagnostics: RenderDiagnostics {
-            warnings: vec!["libjvm was not found".into()],
-            errors: vec![],
+            warnings: vec!["PlantUML runtime unavailable".into()],
+            errors: Vec::new(),
         },
         cache_fingerprint: "test".into(),
     }

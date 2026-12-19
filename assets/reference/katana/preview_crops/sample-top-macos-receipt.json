@@ -1,0 +1,52 @@
+{
+  "producer": "KatanA in-process screenshot runner",
+  "source_commit": "3fe40f42956e18f6458d787671f4d05a6c09de24",
+  "source_snapshot": "git archive of source_commit, with KRR pinned to 0.4.26 and the root and screenshot lockfiles updated",
+  "source_manifest_sha256": "9f8423f905010241f6eec3dc840d17a78bf859c4204014ca317f12e3030b998f",
+  "source_manifest_files_verified_before_and_after": 3951,
+  "manifest_sha256": "2b9c4e57ea71d9b8b82ce4c4d7eb823f46b2012268719ee14db337d0da47e4e1",
+  "root_lock_sha256": "831dbc27c3fb99fa987c86de734fd46eb9dbd7907c360550427a0152f689450a",
+  "runner_lock_sha256": "be2c35b7ff985d920276d2463beb0906ed96cae95d22e0a37e3da6fcddd17ce4",
+  "kdv_version": "0.5.14",
+  "krr_version": "0.4.26",
+  "kuc_version": "0.7.8",
+  "platform": "macOS aarch64",
+  "fixture": "sample.md",
+  "fixture_sha256": "489360a81d60af20d67f8ea47e251732a194983431ea1ab261627490cc9009e1",
+  "theme": "KatanaLight",
+  "font_size": 14,
+  "pixels_per_point": 2,
+  "scroll_y": 0,
+  "controls_and_hover": false,
+  "logical_window": [
+    1278,
+    2395
+  ],
+  "viewport": [
+    1187,
+    2225
+  ],
+  "physical_crop": [
+    83,
+    280,
+    2374,
+    4450
+  ],
+  "output_size": [
+    1280,
+    2400
+  ],
+  "normalization": "ImageMagick Box filter, fixed crop, stripped metadata",
+  "full_screenshot_sha256": "83601336ba8dc379353fcd5529fd834305360960dc17520c7548c8b7eb6f4a67",
+  "geometry_sha256": "51456cf6cc2d7df73dab93e81f2b9e2fba0fc7e7c78c151687ac7e59e68da804",
+  "capture_request_sha256": "b96db699bf4e399a5a50cc9976b5f085780f4280ea5da906923646a9992f63fe",
+  "sha256": "008601320f15512b66ce2ff4b58fcf3d472ebdc1bde26cd4f7553f246b59ad3f",
+  "heading_anchor_y": {
+    "1.1": 270.734375,
+    "1.2": 408.234375,
+    "1.3": 541.234375,
+    "1.4": 762.734375,
+    "1.5": 896.734375,
+    "1.6": 1030.734375
+  }
+}

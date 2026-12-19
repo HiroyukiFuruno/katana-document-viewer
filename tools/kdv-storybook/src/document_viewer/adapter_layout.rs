@@ -14,6 +14,23 @@ const PREVIEW_SURFACE_PADDING_RIGHT: u16 = 0;
 const PREVIEW_SURFACE_PADDING_BOTTOM: u16 = 0;
 
 impl KucViewerAdapter {
+    pub(super) fn project_gap(gap: f32, export: bool, total: &mut f64) -> f32 {
+        if export || gap <= 0.0 {
+            return gap;
+        }
+        let gap = if cfg!(target_os = "windows") {
+            // 游ゴシックでの参照は2倍密度。半ピクセル単位の行間を積算してから整数にする。
+            (f64::from(gap) * 2.0).round() * 0.5
+        } else if cfg!(target_os = "linux") {
+            f64::from(gap)
+        } else {
+            return gap;
+        };
+        let before = total.round();
+        *total += gap;
+        (total.round() - before) as f32
+    }
+
     pub(super) fn append_gap_from_plan(column: Column, gap: f32) -> Column {
         if gap <= MIN_VISIBLE_PLAN_GAP_PX {
             return column;

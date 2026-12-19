@@ -55,7 +55,10 @@ impl<'a> KucNodeFactory<'a> {
         };
         let output =
             PreviewOutputFactory::from_source(&source, &self.body_preview_config(), 0.0).ok()?;
-        let plan = ViewerNodePlanner::create(&output.input, 0.0);
+        let plan = self
+            .viewer_node_plan_metrics
+            .map(|metrics| ViewerNodePlanner::create_with_metrics(&output.input, 0.0, metrics))
+            .unwrap_or_else(|| ViewerNodePlanner::create(&output.input, 0.0));
         if plan.nodes.is_empty() {
             return None;
         }

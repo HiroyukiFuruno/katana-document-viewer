@@ -105,6 +105,8 @@ mod fixture_score_matrix_support;
 #[path = "fixture_score_matrix_tests.rs"]
 mod fixture_score_matrix_tests;
 #[cfg(test)]
+mod justfile_source;
+#[cfg(test)]
 #[path = "katana_fixture_inventory_tests.rs"]
 mod katana_fixture_inventory_tests;
 #[cfg(test)]

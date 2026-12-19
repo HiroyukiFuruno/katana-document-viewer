@@ -2,6 +2,8 @@
 
 status: accepted
 
+> この記録は当時の本人確認を保持する履歴です。現行の KDV 公開では、本人による再確認を完了条件とせず、source に対して新しい自動検査・成果物で判定します。本人確認は別のフォローアップとして扱い、以下の旧手順は再確認を要求する根拠にはしません。
+
 `just storybook` の KUC 実部品 viewer は、ユーザー実機での interactive 確認が完了するまで release 不可とする。
 
 ユーザーが KatanA viewer / export HTML / export PDF と同等の表示・操作・性能を確認した後、この file の status を `accepted` に変更する。

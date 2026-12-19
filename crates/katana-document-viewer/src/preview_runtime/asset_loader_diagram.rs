@@ -1,3 +1,5 @@
+use crate::export_html_ops::ExportHtmlOps;
+use crate::multi_format::debug_trace::DebugTrace;
 use crate::preview_runtime::asset_loader::PreviewAssetLoader;
 use crate::preview_runtime::asset_loader_cache::{
     PreviewDiagramAssetCache, PreviewDiagramAssetCacheKey,
@@ -44,11 +46,22 @@ fn render_diagram_payload(
             cache_diagram_svg(disk_root, cache_key, diagram.svg),
             PreviewAssetDiagnostics::empty(),
         ),
-        Err(message) => (
-            context.node.source.raw.text.as_bytes().to_vec(),
-            PreviewAssetLoaderSupport::error_diagnostics(message),
-        ),
+        Err(message) => diagram_failure(context, message),
     }
+}
+
+fn diagram_failure(
+    context: &DiagramArtifactContext<'_>,
+    message: String,
+) -> (Vec<u8>, crate::ArtifactDiagnostics) {
+    DebugTrace::event(
+        "preview.asset_diagram_error",
+        diagram_error_trace_detail(context, &message),
+    );
+    (
+        context.node.source.raw.text.as_bytes().to_vec(),
+        PreviewAssetLoaderSupport::error_diagnostics(message),
+    )
 }
 
 fn cached_diagram_svg(
@@ -85,4 +98,37 @@ fn cache_diagram_svg(
         PreviewDiagramAssetCache::put_disk(root, &cache_key, &bytes);
     }
     bytes
+}
+
+fn diagram_error_trace_detail(context: &DiagramArtifactContext<'_>, error: &str) -> String {
+    format!(
+        "node_id={} diagram_kind={} document_id={} artifact_id={} error={}",
+        trace_value(&context.node.id.0),
+        trace_value(ExportHtmlOps::diagram_kind_label(&context.kind)),
+        trace_value(&context.output.input.snapshot.id.0),
+        trace_value(&context.request.artifact_id.0),
+        trace_value(error)
+    )
+}
+
+fn trace_value(value: &str) -> String {
+    let mut encoded = String::with_capacity(value.len());
+    for byte in value.bytes() {
+        if byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-' | b'_') {
+            encoded.push(byte as char);
+        } else {
+            encoded.push_str(&format!("%{byte:02X}"));
+        }
+    }
+    encoded
+}
+
+#[cfg(test)]
+mod tests {
+    use super::trace_value;
+
+    #[test]
+    fn trace_value_escapes_field_boundaries() {
+        assert_eq!(trace_value("node id\n100%"), "node%20id%0A100%25");
+    }
 }

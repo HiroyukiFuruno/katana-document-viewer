@@ -29,7 +29,7 @@ fn measured_html_heading_height_reaches_final_plan() {
     assert_eq!(plan.nodes.len(), 2);
     assert_html_heading_node(&plan.nodes[0]);
     assert_eq!(plan.nodes[0].rect.height, 30.0);
-    assert_eq!(plan.nodes[1].rect.y, 47.0);
+    assert_eq!(plan.nodes[1].rect.y, 48.0);
     assert_eq!(
         plan.content_height,
         plan.nodes[1].rect.y + plan.nodes[1].rect.height

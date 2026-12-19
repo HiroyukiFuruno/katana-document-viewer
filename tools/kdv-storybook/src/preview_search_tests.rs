@@ -65,7 +65,7 @@ fn diagram_artifact_text_reaches_storybook_search_targets() -> Result<(), Box<dy
             Default::default(),
             Default::default(),
         )?,
-    );
+    )?;
 
     let targets = StorybookSearchTargets::collect(
         &kuc_plan.node_plan,
