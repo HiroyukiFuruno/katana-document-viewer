@@ -20,6 +20,12 @@ const PREVIEW_HEIGHT: f32 = 20_000.0;
 const KATANA_REFERENCE_PREVIEW_FONT_SIZE: u16 = 24;
 const CONTRAST_SAMPLE_HEIGHT: u32 = 900;
 const MIN_REFERENCE_LUMA_STDDEV: f64 = 0.08;
+// Linux x86_64 has independently reproduced diagram heights; keep the existing
+// producer reference for every other platform without a runtime fallback.
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+const KATANA_EXPORT_PNG_REFERENCE: &str =
+    "assets/reference/katana/export_png/sample-linux-x86_64.png";
+#[cfg(not(all(target_os = "linux", target_arch = "x86_64")))]
 const KATANA_EXPORT_PNG_REFERENCE: &str = "assets/reference/katana/export_png/sample.png";
 
 #[test]

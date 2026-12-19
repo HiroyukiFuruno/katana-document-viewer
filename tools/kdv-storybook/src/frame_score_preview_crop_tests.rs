@@ -20,7 +20,14 @@ const LEGACY_SCORE_RENDER_SCALE: f32 =
     KATANA_REFERENCE_CROP_PHYSICAL_WIDTH as f32 / SURFACE_WIDTH as f32;
 const KATANA_PREVIEW_CONTENT_LOGICAL_WIDTH: usize = 1187;
 const KATANA_PREVIEW_CONTENT_LOGICAL_HEIGHT: usize = 2225;
-const KATANA_PREVIEW_CROP_REFERENCE: &str = "assets/reference/katana/preview_crops/sample-top.png";
+const KATANA_PREVIEW_CROP_MACOS_REFERENCE: &str =
+    "assets/reference/katana/preview_crops/sample-top.png";
+const KATANA_PREVIEW_CROP_LINUX_X64_REFERENCE: &str =
+    "assets/reference/katana/preview_crops/sample-top-linux-x86_64.png";
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+const KATANA_PREVIEW_CROP_REFERENCE: &str = KATANA_PREVIEW_CROP_LINUX_X64_REFERENCE;
+#[cfg(not(all(target_os = "linux", target_arch = "x86_64")))]
+const KATANA_PREVIEW_CROP_REFERENCE: &str = KATANA_PREVIEW_CROP_MACOS_REFERENCE;
 
 #[cfg(not(target_os = "linux"))]
 const KATANA_SAMPLE_DIAGRAMS_CROP_REFERENCE: &str =
@@ -1031,7 +1038,7 @@ fn storybook_centered_html_section_advances_match_current_katana()
     let receipt_path =
         root.join("assets/reference/katana/preview_crops/sample-top-macos-receipt.json");
     let receipt: serde_json::Value = serde_json::from_slice(&std::fs::read(receipt_path)?)?;
-    let reference = std::fs::read(root.join(KATANA_PREVIEW_CROP_REFERENCE))?;
+    let reference = std::fs::read(root.join(KATANA_PREVIEW_CROP_MACOS_REFERENCE))?;
     assert_eq!(
         Sha256::digest(&reference)
             .iter()
@@ -1114,6 +1121,19 @@ fn storybook_sample_rule_and_following_heading_bands_match_katana_reference()
                 <= 2,
         "storybook heading after horizontal rule diverges from KatanA reference: reference={reference_metrics:?} candidate={candidate_metrics:?}"
     );
+    Ok(())
+}
+
+#[test]
+fn storybook_sample_rule_heading_locator_handles_both_reference_wraps()
+-> Result<(), Box<dyn std::error::Error>> {
+    let macos =
+        LocalRuleHeadingMetrics::collect(&PreviewCrop::load(KATANA_PREVIEW_CROP_MACOS_REFERENCE)?)?;
+    let linux_x64 = LocalRuleHeadingMetrics::collect(&PreviewCrop::load(
+        KATANA_PREVIEW_CROP_LINUX_X64_REFERENCE,
+    )?)?;
+    assert_eq!((205, 241), (macos.rule.max_y, macos.heading.min_y));
+    assert_eq!((178, 215), (linux_x64.rule.max_y, linux_x64.heading.min_y));
     Ok(())
 }
 
@@ -1650,10 +1670,13 @@ impl LocalRuleHeadingMetrics {
     fn collect(crop: &PreviewCrop) -> Result<Self, Box<dyn std::error::Error>> {
         let rule = wide_horizontal_band(crop, 170..220, crop.width * 3 / 4)
             .ok_or("expected top horizontal rule band")?;
+        // WHY: 折り返し行数がOSで異なるため、絶対座標ではなく区切り線の直後を探す。
+        // 位置の合否は、参照との既存の絶対座標比較で別途判定する。
         let heading = content_bands(crop)
             .into_iter()
-            .find(|band| {
-                (230..=300).contains(&band.min_y) && band.width() >= 600 && band.height() >= 12
+            .find(|band| band.min_y > rule.max_y)
+            .filter(|band| {
+                band.min_y - rule.max_y <= 95 && band.width() >= 600 && band.height() >= 12
             })
             .ok_or("expected heading after top horizontal rule")?;
         Ok(Self { rule, heading })
