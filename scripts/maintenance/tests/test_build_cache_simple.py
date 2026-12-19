@@ -20,14 +20,18 @@ except ImportError:
 
 
 class BuildCacheTest(BuildCacheTestBase):
-    def test_only_hosted_releases_reclaim_finished_workspace_test_outputs(self):
-        root = Path(__file__).resolve().parents[3]
+    @staticmethod
+    def _test_plan(*overrides):
+        # just は日本語コメントも含めて UTF-8 で出力する。Windows の既定コードページでは読めない。
         plan = subprocess.run(
-            ["just", "--dry-run", "CARGO=echo", "test"], cwd=root,
-            capture_output=True, text=True, check=True,
+            ["just", "--dry-run", *overrides, "test"], cwd=SCRIPT.parents[2],
+            env=dict(os.environ, JOBS="1"), capture_output=True, encoding="utf-8", check=True,
         )
-        commands = [line for line in (plan.stdout + plan.stderr).splitlines()
-                    if line.strip() and not line.startswith("#")]
+        return [line for line in (plan.stdout + plan.stderr).splitlines()
+                if line.strip() and not line.startswith("#")]
+
+    def test_only_hosted_releases_reclaim_finished_workspace_test_outputs(self):
+        commands = self._test_plan("CARGO=echo")
         self.assertEqual(len(commands), 4)
         self.assertIn("--workspace", commands[0])
         self.assertIn("-p kdv-storybook", commands[2])
@@ -41,20 +45,16 @@ class BuildCacheTest(BuildCacheTestBase):
         ):
             with self.subTest(workflow=workflow, runner=runner, actions=actions):
                 result = subprocess.run(
-                    ["bash", "-euc", commands[1]], cwd=root,
+                    ["bash", "-euc", commands[1]], cwd=SCRIPT.parents[2],
                     env=dict(os.environ, GITHUB_ACTIONS=actions,
                              RUNNER_ENVIRONMENT=runner, GITHUB_WORKFLOW=workflow),
-                    capture_output=True, text=True, check=True,
+                    capture_output=True, encoding="utf-8", check=True,
                 )
                 expected = "clean --profile dev -p katana-document-viewer --locked" if enabled else ""
                 self.assertEqual(result.stdout.strip(), expected)
 
     def test_just_test_honors_requested_cargo_jobs(self):
-        root = Path(__file__).resolve().parents[3]
-        result = subprocess.run(["just", "--dry-run", "test"], cwd=root,
-                                env=dict(os.environ, JOBS="1"), capture_output=True,
-                                text=True, check=True)
-        commands = [line for line in (result.stdout + result.stderr).splitlines() if " test -j " in line]
+        commands = [line for line in self._test_plan() if " test -j " in line]
         self.assertEqual(len(commands), 3)
         for command in commands:
             self.assertIn(" test -j 1 ", command)
