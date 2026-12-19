@@ -20,21 +20,17 @@ except ImportError:
 
 
 class BuildCacheTest(BuildCacheTestBase):
-    @staticmethod
-    def _test_plan(*overrides):
-        # just は日本語コメントも含めて UTF-8 で出力する。Windows の既定コードページでは読めない。
-        plan = subprocess.run(
-            ["just", "--dry-run", *overrides, "test"], cwd=SCRIPT.parents[2],
-            env=dict(os.environ, JOBS="1"), capture_output=True, encoding="utf-8", check=True,
+    def _test_commands(self, *args, **environment):
+        # just の UTF-8 出力を Windows の既定コードページに依存させない。
+        run = subprocess.run(
+            ["just", *args, "test"], cwd=SCRIPT.parents[2],
+            env=dict(os.environ, JOBS="1", **environment),
+            capture_output=True, encoding="utf-8",
         )
-        return [line for line in (plan.stdout + plan.stderr).splitlines()
-                if line.strip() and not line.startswith("#")]
+        self.assertEqual(run.returncode, 0, run.stderr)
+        return run
 
     def test_only_hosted_releases_reclaim_finished_workspace_test_outputs(self):
-        commands = self._test_plan("CARGO=echo")
-        self.assertEqual(len(commands), 4)
-        self.assertIn("--workspace", commands[0])
-        self.assertIn("-p kdv-storybook", commands[2])
         for workflow, runner, actions, enabled in (
             ("release-preflight", "github-hosted", "true", True),
             ("Release", "github-hosted", "true", True),
@@ -44,17 +40,23 @@ class BuildCacheTest(BuildCacheTestBase):
             ("", "", "", False),
         ):
             with self.subTest(workflow=workflow, runner=runner, actions=actions):
-                result = subprocess.run(
-                    ["bash", "-euc", commands[1]], cwd=SCRIPT.parents[2],
-                    env=dict(os.environ, GITHUB_ACTIONS=actions,
-                             RUNNER_ENVIRONMENT=runner, GITHUB_WORKFLOW=workflow),
-                    capture_output=True, encoding="utf-8", check=True,
+                # Python から別の bash を起動せず、レシピを実行するシェルで分岐と順序を確認する。
+                result = self._test_commands(
+                    "CARGO=echo", GITHUB_ACTIONS=actions,
+                    RUNNER_ENVIRONMENT=runner, GITHUB_WORKFLOW=workflow,
                 )
-                expected = "clean --profile dev -p katana-document-viewer --locked" if enabled else ""
-                self.assertEqual(result.stdout.strip(), expected)
+                commands = result.stdout.splitlines()
+                self.assertEqual(len(commands), 4 if enabled else 3, commands)
+                self.assertIn("--workspace", commands[0])
+                if enabled:
+                    self.assertEqual(commands[1], "clean --profile dev -p katana-document-viewer --locked")
+                self.assertIn("-p kdv-storybook", commands[-2])
+                self.assertIn("mouse_click_uses_external_scroll_for_scroll_independent_scene --", commands[-1])
+                self.assertEqual(sum(line.startswith("clean ") for line in commands), int(enabled))
 
     def test_just_test_honors_requested_cargo_jobs(self):
-        commands = [line for line in self._test_plan() if " test -j " in line]
+        plan = self._test_commands("--dry-run")
+        commands = [line for line in (plan.stdout + plan.stderr).splitlines() if " test -j " in line]
         self.assertEqual(len(commands), 3)
         for command in commands:
             self.assertIn(" test -j 1 ", command)
