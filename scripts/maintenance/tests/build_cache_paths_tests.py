@@ -42,7 +42,7 @@ class BuildCachePathTests(BuildCacheTestBase):
             (source / "src/main.rs").write_text('fn main() {}\n', encoding="utf-8")
             outside = root / "outside"; outside.mkdir()
             env = dict(os.environ); env.pop("CARGO_TARGET_DIR", None); env.pop("CARGO_BUILD_BUILD_DIR", None)
-            result = subprocess.run([str(SCRIPT), "--", "cargo", "install", "--path", "../crate", "--root", str(root / "installed"), "--offline"], cwd=outside, env=env, capture_output=True, text=True)
+            result = subprocess.run([sys.executable, str(SCRIPT), "--", "cargo", "install", "--path", "../crate", "--root", str(root / "installed"), "--offline"], cwd=outside, env=env, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
             executable = "guard_install_fixture.exe" if os.name == "nt" else "guard_install_fixture"
             self.assertTrue((root / "installed/bin" / executable).is_file())

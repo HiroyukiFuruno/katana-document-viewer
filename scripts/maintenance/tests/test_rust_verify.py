@@ -85,6 +85,17 @@ parent.mkdir()
         self.assertEqual(self.run_code(WRITE + change), 1)
         self.assertTrue((Path(self.report()["target"]).parent / "keep").exists())
 
+    def test_lsof_record_separator_preserves_path_boundaries(self):
+        target = self.root / "target"
+        path = os.fsencode(target)
+        for prefix in (b"p10\0\n", b"p10\0\nf4\0"):
+            for suffix, active in ((b"", True), (b"/a\nb", True), (b"-old/file", False)):
+                data = prefix + b"n" + path + suffix + b"\0\n"
+                with self.subTest(prefix=prefix, suffix=suffix), patch.object(
+                    subprocess, "run", return_value=subprocess.CompletedProcess([], 0, data)
+                ):
+                    self.assertEqual(owner["open_output"](target), active)
+
     def test_orphan_in_separate_session_is_observed_after_descriptor_close(self):
         proof = self.root / "child"
         inner = """

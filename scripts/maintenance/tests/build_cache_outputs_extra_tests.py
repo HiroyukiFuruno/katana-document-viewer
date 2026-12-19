@@ -1,4 +1,5 @@
 """Build-cache guard tests for target accounting and subprocess outcomes."""
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -30,7 +31,7 @@ class BuildCacheOutputExtraTests(BuildCacheTestBase):
     def test_install_relative_path_resolves_from_cargo_changed_directory(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory); outside = root / "outside"; outside.mkdir()
-            metadata = subprocess.CompletedProcess([], 0, stdout='{"target_directory": "' + str(root / "target") + '"}')
+            metadata = subprocess.CompletedProcess([], 0, stdout=json.dumps({"target_directory": str(root / "target")}))
             with patch.dict(os.environ, {"CARGO_TARGET_DIR": "relative-target", "CARGO_BUILD_BUILD_DIR": "relative-build"}):
                 with patch.object(cache.subprocess, "run", return_value=metadata) as run:
                     cache.output_directories(["cargo", "+nightly", "-Z", "unstable-options", "-C", str(outside), "--config", "extra.toml", "install", "--path", "../crate"])

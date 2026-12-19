@@ -27,6 +27,8 @@ def open_output(target: Path) -> bool:
         raise ValueError("could not verify open files")
     prefix = os.fsencode(target)
     for field in result.stdout.split(b"\0"):
+        # lsof -F0 は各レコードの末尾に改行を置く。ファイル名内の改行は残す。
+        field = field.removeprefix(b"\n")
         if not field.startswith(b"n/"):
             continue
         path = field[1:]
