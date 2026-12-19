@@ -5,8 +5,11 @@ use katana_document_viewer::{
     ArtifactBytes, ArtifactDiagnostics, ArtifactFactory, ArtifactFormat, ArtifactId, DocumentId,
     SourceRevision,
 };
-use katana_ui_core::render_model::{UiNode, UiNodeKind, UiVisualRole};
+use katana_ui_core::render_model::{UiNodeKind, UiVisualRole};
 
+#[path = "node_factory_media_display_surface_tests.rs"]
+mod surface_tests;
+use surface_tests::find_image_surface;
 #[test]
 fn diagram_artifact_surface_keeps_katana_display_size_with_retina_raster_density() {
     let artifact_id = ArtifactId("diagram-svg".to_string());
@@ -48,7 +51,6 @@ fn diagram_artifact_surface_keeps_katana_display_size_with_retina_raster_density
         image_node.props().image_surface.width
     );
 }
-
 #[test]
 fn diagram_artifact_surface_aligns_to_retina_preview_target_pixels() {
     let artifact_id = ArtifactId("diagram-odd-width-svg".to_string());
@@ -195,26 +197,4 @@ fn interactive_diagram_keeps_intrinsic_display_size_for_renderer_downscale() {
         ui_node.props().image_surface.display_width_milli
     );
     assert_eq!(80_000, ui_node.props().image_surface.display_height_milli);
-}
-
-#[test]
-fn image_surface_keeps_original_display_size() {
-    let node = viewer_node(
-        katana_document_viewer::ViewerNodeKind::Image,
-        "image",
-        "image",
-    );
-    let factory = KucNodeFactory::new(&[], STORYBOOK_MEDIA_MAX_WIDTH);
-    let ui_node =
-        factory.image_surface_node(&node, &ArtifactId("artifact".to_string()), image_surface());
-
-    assert_eq!(2_000, ui_node.props().image_surface.display_width_milli);
-    assert_eq!(1_000, ui_node.props().image_surface.display_height_milli);
-}
-
-fn find_image_surface(node: &UiNode) -> Option<&UiNode> {
-    if node.kind() == UiNodeKind::ImageSurface {
-        return Some(node);
-    }
-    node.children().iter().find_map(find_image_surface)
 }

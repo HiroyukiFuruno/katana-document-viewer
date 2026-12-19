@@ -1,7 +1,7 @@
 pub(super) use super::KucNodeFactory;
 
 #[path = "node_factory_tests_support.rs"]
-mod node_factory_tests_support;
+pub(super) mod node_factory_tests_support;
 
 #[path = "node_factory_tests.rs"]
 mod tests;

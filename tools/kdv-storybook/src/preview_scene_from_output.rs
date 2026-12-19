@@ -9,10 +9,13 @@ use crate::preview_scene::{
 use crate::preview_search_targets::StorybookSearchTargets;
 use crate::preview_theme_bridge::KucThemeBridge;
 use katana_document_viewer::{
-    Artifact, ArtifactId, MarkdownSource, PreviewAssetLoadReport, PreviewOutput, ViewerNodeKind,
-    ViewerNodePlan,
+    MarkdownSource, PreviewAssetLoadReport, PreviewOutput, ViewerNodeKind, ViewerNodePlan,
 };
 use std::collections::BTreeSet;
+
+#[path = "preview_scene_asset_report.rs"]
+mod asset_report;
+use asset_report::scene_asset_report;
 
 impl PreviewBuilder {
     pub(crate) fn scene_from_output(
@@ -72,7 +75,7 @@ impl PreviewBuilder {
         let tree = paint_request.into_tree();
         let asset_request_count = Self::pending_asset_count(&output, &node_plan);
         let asset_request_key = Self::pending_asset_key(&output, &node_plan);
-        let asset_report = Self::scene_asset_report(&output, &node_plan);
+        let asset_report = scene_asset_report(&output, &node_plan);
         let image_surface_count = PreviewBuildSupport::count_image_surfaces(tree.root());
         let targets = viewer_targets(
             &node_plan,
@@ -156,40 +159,6 @@ impl PreviewBuilder {
             .document_id
             .clone()
             .unwrap_or_else(|| request.fixture.label.clone())
-    }
-
-    fn scene_asset_report(output: &PreviewOutput, plan: &ViewerNodePlan) -> PreviewAssetLoadReport {
-        let mut report = PreviewAssetLoadReport::default();
-        for request in plan
-            .asset_requests
-            .iter()
-            .filter(|request| Self::loads_in_storybook_scope(request))
-        {
-            let Some(artifact) = Self::artifact_for_request(output, &request.artifact_id) else {
-                continue;
-            };
-            if Self::artifact_failed(artifact) {
-                report.failed_artifact_count += 1;
-            } else {
-                report.loaded_artifact_count += 1;
-            }
-        }
-        report
-    }
-
-    fn artifact_for_request<'a>(
-        output: &'a PreviewOutput,
-        artifact_id: &ArtifactId,
-    ) -> Option<&'a Artifact> {
-        output
-            .input
-            .artifacts
-            .iter()
-            .find(|artifact| artifact.manifest.id == *artifact_id)
-    }
-
-    fn artifact_failed(artifact: &Artifact) -> bool {
-        !artifact.manifest.diagnostics.entries.is_empty()
     }
 }
 
