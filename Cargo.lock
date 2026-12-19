@@ -399,9 +399,9 @@ dependencies = [
 
 [[package]]
 name = "block-buffer"
-version = "0.12.2"
+version = "0.12.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b0f73270c90b44a606fe795a9343b4dcdde2ba004e100a2657480afc6c70dfd7"
+checksum = "43e7eabd7bc4da18c621ff9b7b3c6709f373bc4894616cdc37a72d4cf98b5e88"
 dependencies = [
  "hybrid-array",
 ]
@@ -563,9 +563,9 @@ dependencies = [
 
 [[package]]
 name = "cc"
-version = "1.14.0"
+version = "1.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e2c83b047f9bcb5587644e37662f4d130495e397921920a78a9f7508bb9f9fc9"
+checksum = "6bcc41d6ea6a5a81790848dd0b869637a838ca83a3947105d9d9e415cb25f915"
 dependencies = [
  "find-msvc-tools",
  "jobserver",
@@ -1042,7 +1042,7 @@ version = "0.11.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f1dd6dbb5841937940781866fa1281a1ff7bd3bf827091440879f9994983d5c2"
 dependencies = [
- "block-buffer 0.12.2",
+ "block-buffer 0.12.3",
  "const-oid",
  "crypto-common 0.2.2",
 ]
@@ -1061,9 +1061,9 @@ dependencies = [
 
 [[package]]
 name = "diplomat-runtime"
-version = "0.16.1"
+version = "0.16.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d9d981121ba76150987fda68185b37853c0b928a55dfdc28897348cd068440be"
+checksum = "d08cb8fd0996105e431abf959bccefc4d4c56626ccfcfb9f254f9e92dc10ebe6"
 
 [[package]]
 name = "diplomat_core"
@@ -2269,9 +2269,9 @@ dependencies = [
 
 [[package]]
 name = "icu_locale"
-version = "2.4.0"
+version = "2.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fe8fa57bcddc15cb921582ee5259c5b77da39f946f188ca5213fad24d9241236"
+checksum = "0493e48731671e9a251b8d5555e337c451088dfb08e179543e45bd28d6983d4d"
 dependencies = [
  "icu_collections",
  "icu_locale_core",
@@ -2298,9 +2298,9 @@ dependencies = [
 
 [[package]]
 name = "icu_locale_data"
-version = "2.4.0"
+version = "2.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a64014dac577a11d8d2cee48517c73c1984bd72ab11031e934269bd3cefb2ad9"
+checksum = "52956d2a1d20a9ce7777efbadbc199782dae77bac8638597fee58a4e50382f1d"
 
 [[package]]
 name = "icu_locale_fallback"
@@ -2798,9 +2798,9 @@ dependencies = [
 
 [[package]]
 name = "katana-markdown-model"
-version = "0.2.4"
+version = "0.2.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5677179b946147f051c69708152400edeb0d1780287f11f91c82e715e4c598ce"
+checksum = "813d3f2cbac2ab2876678b66151cbb45f925252a8629c2c91a45b0b34a0215d0"
 dependencies = [
  "serde",
  "serde_json",
@@ -3549,9 +3549,9 @@ dependencies = [
 
 [[package]]
 name = "office2pdf"
-version = "0.12.0"
+version = "0.12.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3df0745bbf928a5464257f895d895fa460b451eb54a8fd0b2a04ae849663a8ef"
+checksum = "496b59a67f7cc5b09772c9326aeb45c0ddff071ee541df5edaf75c973cf77a66"
 dependencies = [
  "comemo",
  "getrandom 0.2.17",
@@ -4292,9 +4292,9 @@ checksum = "63b8176103e19a2643978565ca18b50549f6101881c443590420e4dc998a3c69"
 
 [[package]]
 name = "rangemap"
-version = "1.9.0"
+version = "1.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f2d43a8c8c74056248124068fde0df374d1ddf9039e747d190f01c36faeaab08"
+checksum = "29c02dfcabcb2d496f41c9cdf9d5a33e115455225c68012e1a98f589e04dbffd"
 
 [[package]]
 name = "rappct"
@@ -5081,9 +5081,9 @@ dependencies = [
 
 [[package]]
 name = "smallvec"
-version = "1.16.6"
+version = "1.16.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3244542535d5de959d90ec55d1b5ff0fd2bb7b1310223907d5f11932847f7b59"
+checksum = "a45c9b37f353e2af7d6d19bee9af91fb0c46dec0cdf92fa014e882ee916cb56b"
 
 [[package]]
 name = "smol_str"
@@ -7289,9 +7289,9 @@ dependencies = [
 
 [[package]]
 name = "zip"
-version = "9.9.0"
+version = "9.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "07db37dec4a7c468df4723fba4cadb4822d1d0f10dbea367100b6a6881b2a9c9"
+checksum = "9fffaf455379727f22cc7e9c3cbb53957829e61d7d92d8462d626e7f9114d304"
 dependencies = [
  "constant_time_eq",
  "crc32fast",
@@ -7302,7 +7302,7 @@ dependencies = [
  "memchr",
  "nix",
  "typed-path",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
  "zeroize",
  "zopfli",
 ]
@@ -7361,9 +7361,9 @@ dependencies = [
 
 [[package]]
 name = "zune-jpeg"
-version = "0.5.15"
+version = "0.5.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "27bc9d5b815bc103f142aa054f561d9187d191692ec7c2d1e2b4737f8dbd7296"
+checksum = "6eb1cee40a2340f6da285a47e41ff72a40a3a62b23ded56a1612683014489165"
 dependencies = [
  "zune-core",
 ]

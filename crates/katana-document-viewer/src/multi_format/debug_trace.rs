@@ -80,7 +80,8 @@ impl DebugTrace {
     ) -> String {
         let correlation =
             correlation.map_or_else(String::new, |value| format!(" {}", value.fields()));
-        format!("[KDV_TRACE] stage={stage}{correlation} {detail}")
+        let timestamp = timestamp_label(std::time::SystemTime::now());
+        format!("[KDV_TRACE] stage={stage}{correlation} {detail} unix_ms={timestamp}")
     }
 }
 
@@ -103,9 +104,29 @@ fn debug_value_enabled(value: &str) -> bool {
     value.eq_ignore_ascii_case("true") || value == "1"
 }
 
+fn timestamp_label(time: std::time::SystemTime) -> String {
+    time.duration_since(std::time::UNIX_EPOCH).map_or_else(
+        |_| "unavailable".to_owned(),
+        |value| value.as_millis().to_string(),
+    )
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{DebugTrace, debug_value_enabled};
+    use super::{DebugTrace, debug_value_enabled, timestamp_label};
+
+    #[test]
+    fn timestamp_label_handles_both_sides_of_the_epoch() {
+        use std::time::{Duration, UNIX_EPOCH};
+        assert_eq!(
+            "1234",
+            timestamp_label(UNIX_EPOCH + Duration::from_millis(1234))
+        );
+        assert_eq!(
+            "unavailable",
+            timestamp_label(UNIX_EPOCH - Duration::from_millis(1))
+        );
+    }
 
     #[test]
     fn debug_trace_requires_an_explicit_true_value() {
@@ -139,5 +160,6 @@ mod tests {
         }
         assert!(office_row.contains("stage=office.worker_total"));
         assert!(spreadsheet_row.contains("stage=spreadsheet.package_parse"));
+        assert!(office_row.contains(" unix_ms="));
     }
 }

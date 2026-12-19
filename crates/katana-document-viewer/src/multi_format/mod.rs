@@ -3,7 +3,7 @@ mod capability;
 mod command;
 #[cfg(all(coverage, not(windows)))]
 mod coverage_profile;
-mod debug_trace;
+pub(crate) mod debug_trace;
 mod diagnostic;
 mod document_session;
 mod document_session_paged;

@@ -73,6 +73,7 @@ impl OfficeWorkerEntrypoint {
         let _trace_session = super::debug_trace::DebugTrace::session_from_environment_or_workspace(
             &arguments.workspace,
         );
+        let _entrypoint = super::debug_trace::DebugTrace::start("office.worker_entrypoint");
         match executor(&arguments) {
             Ok(response) => write_response(&arguments.workspace, &response, 0),
             Err((stage, message)) => write_response(
