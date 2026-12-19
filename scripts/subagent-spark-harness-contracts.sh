@@ -60,17 +60,15 @@ check_policy_contracts() {
   check_forbidden_regex_terms_absent "$TASK_DELEGATION_SKILL_FILE"
 }
 
-check_justfile_contract() {
-  local effective_justfile
-
-  effective_justfile="$(mktemp)"
+# 終了時の回収処理と一時ファイルの変数を同じサブシェルに閉じる。
+check_justfile_contract() (
+  effective_justfile="$(mktemp)" || exit 1
   trap 'rm -f "$effective_justfile"' EXIT
-  python3 "${SCRIPT_DIR}/release/justfile_source.py" "$JUSTFILE" >"$effective_justfile"
+  python3 "${SCRIPT_DIR}/release/justfile_source.py" "$JUSTFILE" >"$effective_justfile" || exit 1
   if ! grep -Eq '^check:.*(^|[[:space:]])check-subagent-harness([[:space:]]|$)' "$effective_justfile" && \
      ! { grep -Eq '^_check:.*(^|[[:space:]])check-subagent-harness([[:space:]]|$)' "$effective_justfile" && \
          recipe_contains_command "$effective_justfile" "check" '{{VERIFICATION_STATE}} run --stage check' && \
          grep -Fq '"check": ("just", "_check")' "$(dirname "$JUSTFILE")/scripts/coverage/verification_state.py"; }; then
-    rm -f "$effective_justfile"
     fail_fast "$JUSTFILE" "just check must include check-subagent-harness."
   fi
 
@@ -127,9 +125,7 @@ check_justfile_contract() {
     "bash scripts/check-subagent-spark-harness-diff-tests.sh"; then
     fail_fast "$JUSTFILE" "check-subagent-harness must run scripts/check-subagent-spark-harness-diff-tests.sh."
   fi
-  rm -f "$effective_justfile"
-  trap - EXIT
-}
+)
 
 check_ci_contract() {
   if ! ci_runs_command "$CI_WORKFLOW_FILE" "just check-subagent-harness"; then

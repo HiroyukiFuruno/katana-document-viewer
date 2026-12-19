@@ -408,7 +408,10 @@ KDV-local DoD。関数/行 coverage 100% と既存品質・score・互換性基�
 
 - [x] `7d8a7957` の通常の push 前検査は成功。旧実行ファイル、配置の重複、掃除後も照合できることを含む受入バイナリの検査8件も成功。証跡は `tmp/v0515-release/integration-check-7d8a7957.json` と `integration-staging-7d8a7957.log`。
 - [x] #115 の [Ubuntu 検査](https://github.com/HiroyukiFuruno/katana-document-viewer/actions/runs/50497057968/job/155811965080) で別セッションのプロセスが使用中の出力を検知できなかった。Ubuntu 24.04 で実プロセスを使って再現し、`lsof` のレコード境界の改行だけを除くよう修正。元の再現と関連7件が成功。証跡は `integration-u24-orphan-before.log`、`integration-u24-orphan-fixed.log`、`integration-u24-rust-verify.log`。
-- [ ] [Windows 検査](https://github.com/HiroyukiFuruno/katana-document-viewer/actions/runs/50497057968/job/155811965312) は文書とプロセス生存確認を通過し、容量検査で失敗。パスの JSON 化と Python の明示起動を `671f6b6d` で修正。macOS の関連検査は成功（`integration-output-fixes.log`）。Windows での結果を再確認する。
+- [x] [Windows 検査](https://github.com/HiroyukiFuruno/katana-document-viewer/actions/runs/50497057968/job/155811965312) は文書とプロセス生存確認を通過し、容量検査で失敗。パスの JSON 化と Python の明示起動を `671f6b6d` で修正。macOS の関連検査は成功（`integration-output-fixes.log`）。[修正後の Windows 検査](https://github.com/HiroyukiFuruno/katana-document-viewer/actions/runs/50504550486/job/155835068308) で容量検査も成功した。
 - [x] [公開前検査](https://github.com/HiroyukiFuruno/katana-document-viewer/actions/runs/50497057923/job/155811964893) は `cargo test -p kdv-storybook --release --locked scroll_performance` のコンパイルで終了101（E0433）。分割後の Linux 用テストで不足した3型を読み込み、他の OS でも同じコードをコンパイルし、折り返しを検証する。Linux の1行表示・高さ・狭い領域・リンクの判定は維持する。
   - `cargo test -p kdv-storybook --bin kdv-storybook --locked linux_measured_single_row_fit` が Ubuntu 24.04 arm64 と macOS arm64 で各1件成功。証跡は `integration-u24-layout.log`、`integration-mac-layout.log`。
 - [ ] 統合した最終コミットで3 OS の CI と Linux x86_64 の公開前検査を確認し、自動受入の時刻・結果と公開先を記録する。
+
+- [x] `a9637ca5` の通常 push 前検査と3 OS の容量検査が成功。Linux x86_64 の Clippy と AST も成功（[CI](https://github.com/HiroyukiFuruno/katana-document-viewer/actions/runs/50504550486)）。
+- [ ] Windows の次の検査で、Justfile の日本語を CP1252 で書き出そうとして失敗し、終了時に一時ファイル名も参照できなくなった。標準出力を UTF-8 に固定し、回収処理を同じサブシェルに置いた。`PYTHONIOENCODING=cp1252 bash scripts/check-subagent-spark-harness.sh` は同じ失敗から成功に変化。日本語と改行のバイト照合・存在しない import の診断と回収も確認した。証跡は `integration-win-encoding-before.log`、`integration-win-encoding-fixed.log`。ネイティブの Windows 検査は別途確認する。

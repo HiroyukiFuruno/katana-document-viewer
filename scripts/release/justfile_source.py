@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import re
+import sys
 from pathlib import Path
 
 
@@ -54,7 +55,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("justfile", type=Path)
     args = parser.parse_args(argv)
-    print(effective_justfile_text(args.justfile), end="")
+    sys.stdout.buffer.write(effective_justfile_text(args.justfile).encode("utf-8"))
     return 0
 
 
