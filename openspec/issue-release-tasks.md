@@ -337,3 +337,60 @@ KDV-local DoD。関数/行 coverage 100% と既存品質・score・互換性基�
   - 実文書の要素位置をソース行で照合すると、先頭の余分な段落行で KDV が約20 px 後ろにずれ、HTML 要素の行送り差でその差が徐々に縮む。KatanA の HTML は上下調整・本体・親間隔を含み、本文行高20.3に対してカーソルは20.5刻みで進む。KDV adapter は node と gap を別々に整数化するため、段落の折返しと各 HTML 間隔の双方を実測に合わせる。gap の単純な丸め変更は67点に悪化し、採用しない。証跡 `pr114-linux-all-nodes-diagnostic.log`、`pr114-linux-width-diagnostic.log`、`pr114-linux-katana-html-trace.log`、`pr114-linux-gap-rounding-score-rerun.log`。
 - [ ] #115 の複数段検証後の出力回収は未実装。既存 receipt は source・成果物の整合性を確認する一方、owner・process group・inode・lease を保持しないため、未使用確認だけで削除しない。親管理と最終利用の所有情報を追加し、使用中・証跡・共有 cache・並行処理を保護してから、実入口を2回連続で検証する。
   - live 受入起動スクリプトは `CARGO_TARGET_DIR` 配下の実行ファイルを使用し、stage が記録する実行ファイルと一致させた。空白を含む指定先と未指定時の既定先を、実際のシェル起動テストで確認した。出力の所有・回収は別途必要。
+
+- [x] 統合候補の source 分割直後、公開契約の最小検査は 24 成功・8 失敗。分割した実行元から実際に参照する source を検査し、同一コマンドの成功を確認してから全体検査へ進む。失敗証跡 `tmp/v0515-release/managed-score-gate.log`。旧候補や空の検査による成功は代用しない。
+  - 契約検査は現候補で41件成功したが、その後に必要なテスト分割を加えたため再検証する。Storybookは分割前に局所42件成功・2件参照入力待ち。分割後ビルドで失敗し、原因を修正中。証跡 `tmp/v0515-release/managed-score-gate-retry4.log`、`managed-storybook-crop-tests.log`、`managed-storybook-after-splits.log`。
+- [ ] #65 の office2pdf 0.12.1 単独比較は、1 DOCX・各5回で3方式の中央値が1053/1043/1016 ms、2ページの画像と警告は一致。初回表示全体や他文書・他OSの証明ではなく、現時点ではフォント設定の変更を採用しない。実KDVの初回frameとcold/warmの計測・改善は引き続き必要。証跡 `tmp/v0515-release/issue65-0121-ab-run-new/summary.json`。
+
+## 2026-12-19 再開時の公開条件
+
+- [ ] Linux x86_64 の独立参照と修正候補 `79aa88b2` は、[細部14件](https://github.com/HiroyukiFuruno/katana-document-viewer/actions/runs/50447273398)・[画像採点3件](https://github.com/HiroyukiFuruno/katana-document-viewer/actions/runs/50447275950)に成功。両実行は候補SHAに限定された証跡であり、統合後や依存更新後の成功とは扱わない。診断workflowを除いた必要な変更だけを統合し、最終ソースで再検証する。
+- [ ] office2pdf 0.12.1 を registry から取り込む。DOCX表の罫線修正を含み、worker契約・変換・参照・初回性能を再検証する。0.12.0以前の性能結果を新バージョンの成功に流用しない。
+- [ ] 変更する実装・テスト・検証スクリプトを責務に従い200行以下へ分割し、言語・CI設定を含む機械検査を既存入口へ接続する。201行の負例、未追跡、indexとworktreeの差異を検出する。未解決の既存違反を全域合格と報告しない。
+- [ ] PR #114 は Draft。最終HEADで必要なレビュー・指摘解消・3 OS CI・preflight・coverage・registry consumer を完了し、公開と条件を満たす Issue の Close まで行う。#65、#73、#115は未解消のまま完了扱いしない。
+- [x] 統合 worktree の `cargo check -j 1 -p kdv-storybook --bin kdv-storybook --locked` は、測定コードの import 漏れと並行編集中の scene 分割による名前解決エラーで終了 101。両箇所を修正し、同じ限定検査は終了 0。残ったテスト専用 import の警告も修正し、全体 Clippy に成功（下記）。単発 Cargo は自動的に使い捨て target を生成・回収するため、続く複数段検証では所有者が最終利用まで管理する出力を使い、重複ビルドを防ぐ。
+- [ ] CI の基準版文書検査は分割後の helper も基準コミットから取得するよう修正し、文書検査12件が成功。preflight から手動の対象指定検査を再利用 workflow に分離し、元の runner・steps・環境変数の一致と actionlint 1.7.12 の成功を確認。最終コミットで実際の CI・Windows 対象指定検査を再確認する。
+- [ ] Linux の本文幅測定で段落ごとにフォント一覧を再構築していたため、同一設定の KUC font catalog を再利用し、測定失敗は viewer error として返す変更を追加。測定値の一致・再利用・失敗伝播の限定回帰は成功。統合後の Linux 画像採点は未完。
+- [x] ライブラリのテスト分割後に発生した可視性、import、参照型の不整合を修正。失敗した `cargo test -j 1 -p katana-document-viewer --lib justfile_source::tests --locked` で4件すべて成功。証跡 `tmp/v0515-release/managed-lib-final-source.log`。
+  - 再発防止: 分割前に適用済みの未コミット候補を含むソースと受入条件を固定し、分割後はその候補を基準に全変更・テスト条件を照合する。旧 HEAD とのテスト名比較だけでは、未コミット候補の条件が失われても検出できない。Rust の分割では、rustfmt・ファイル数・テスト名の一致だけで完了とせず、対象 package の test target をコンパイルし、名前解決・可視性を確認してから次へ進む。複数回の検査は同じ管理対象 target を再利用し、重複ビルドを避ける。
+- [x] 公開 DoD の分割レビューで、実 CLI の成功メッセージ欠落と未完了チェック表示での例外を検出。`--self-test` 成功だけでは実 CLI 分岐を保証できないため、両分岐を修正し、`test_dod_cli_runner.py` の成功・未完了の2件を含む `just release-contract-source-check` が成功した。証跡 `tmp/v0515-release/integrated-source-contract-current.log`。
+
+## 統合候補での再検証
+
+- [x] 公開版 KUC 0.8.3、KRR 0.4.26、office2pdf 0.12.1 は crates.io の最新版と lock の checksum が一致。KUC の追加修正は現時点で不要。既存の閾値を維持し、統合候補の macOS arm64 で本文・図・PNG の3件と細部14件がすべて成功。Linux x86_64 の上記2実行は統合前の証跡として区別する。証跡 `tmp/v0515-release/integrated-kuc-scores.log`。
+- [x] テスト分割後の Storybook は745件のテスト名と件数を照合した。フォント一覧再利用、測定エラー伝播、ノード生成118件が成功。公開契約の Rust 検査は42件成功。ログ `tmp/v0515-release/managed-storybook-{after-splits-retry2,width-error,node-tests}.log`、`managed-score-gate-final-split.log`。テスト追加前の件数であり全件の実行結果は別途確認する。
+- [ ] #65 の初回実行は新規バイナリと同一バイナリの再起動を分ける。開発用実行ファイルでは Cargo 再実行でファイル識別子が変わり、DOCX 取得から初回 frame まで3312 ms、同じ実行ファイルを直接起動すると1192/1206 ms。前者の約2秒は子プロセス起動後から Rust 入口まで。OS 内の原因は未確定。証跡 `tmp/v0515-release/issue65-cargo-inode-{observation.json,run.log}`、`issue65-kdv-direct-test-{1,2}.log`。
+  - 新規計測入口 `python3 scripts/feasibility/measure-docx-first-frame.py --output <新規JSON> --runs 3 --fresh-copies 5` は release 構成で実行ファイルを1回ビルドし、通常計測と DEBUG 診断を分離する。公開 DOCX と PDF の空キャッシュ、同一プロセス再開、再起動時を比較する。OS のキャッシュ状態は制御しない。計測器の負例を含む7テストと従来の自己試験が成功。証跡 `tmp/v0515-release/issue65-measurement-unit.log`。公開用構成での計測は下記に記録。レジストリ公開後の確認は未完。
+- [ ] #73 の当時の失敗時点にファイル操作の記録がない。図の読取失敗は文書、ノード、図、原因を DEBUG 記録し、実際のファイル読取失敗と出力先の欠落を分ける。図の回帰は `tmp/v0515-release/managed-issue73-error.log`。PNG 5枚の個別検査、Linux 同一条件、最終 CI の記録が必要。
+
+- [x] #65 公開用構成で実計測した。空の文書キャッシュで同じ worker ファイルを使った場合の初回 frame 中央値は DOCX 1.365 秒、PDF 0.020 秒（各3回）。先に別の直接起動試験で worker を使っており、新規インストール直後の値ではない。直接起動の1回目 2.581 秒、別ファイルにコピーした worker では中央値 3.054 秒（5回、2.330–14.402 秒）。診断用試行で親の起動完了から Rust 入口まで同じ worker 7 ms、新規コピー 799 ms。OS のキャッシュ・負荷は未制御。約2秒の目安を常に達成したとは言えない。証跡 `tmp/v0515-release/issue65-integrated-timing.json`。
+  - 精度改善後の再試験は `issue65-separated.json` に通常8件・DEBUG 2件を分離、全件成功。並行負荷が高いため速度比較には用いない。再起動・再利用・無効化の実プロセス検査は3件成功、子プロセスの専用入口1件は親から起動。`issue65-persistent-regression.log`。検証用出力は親の終了後に回収し、ログと計測 JSON は維持した。
+- [x] #73 の出力先別 ENOENT と同一パス再保存を含む4件、古い出力と再生成の区別等6件成功。`issue73-integrated-io.log`、`issue73-sidebar-output-check.log`。元の Linux 失敗時の syscall は未確定。
+- [x] #115 複数段の一時出力管理をローカルの push 前検査に接続。初回 `just JOBS=1 scoped-lint-test <receipt>` はビルド成功、AST 検査が終了101。テスト分割後の関数長、公開関数、ネスト、テストのファイル名が原因。作業ツリーの分割済み Rust が対象。約327 MiB の一時出力は回収、報告書と失敗ログ `tmp/v0515-release/issue115-two-stage-1.{json,log}` は保存した。AST 再検査と実入口2回の確認を先行する。
+
+  - 上記のAST違反46件はテスト責務の整理、呼出先の明示、長大関数の分割により解消。制限値と受入条件は維持。証跡 `integrated-ast-recheck2.log`、`integrated-format-ast-final.log`。CI の文書判定は12件、Cargo の実行ファイル配置と鮮度検証は8件が成功。検証スクリプトの対象ファイル記録を補い、`scripts/check-subagent-spark-harness.sh` 成功。
+  - 連続2回の `just JOBS=1 scoped-lint-test` がそれぞれビルドから同じ出力を使う検査まで完走。各回 262,819,840 bytes 回収、残留0、専用ディレクトリ消失を確認。共有サーバーの Rust カウンターの各区間の増分は hit 28、miss 5。共有値のため KDV 単体の速度・ヒット率の証明には使わない。実行証跡 `tmp/v0515-release/issue115-after-ast-series.json` と `issue115-after-ast-{1,2}.log`。中断、別セッション、使用中、明示再利用、異常終了の保護5テストと初回失敗時の回収も確認。正式な push と PR ゲートは未完。
+
+- [x] 統合候補の `just JOBS=1 lint` が終了101。Storybook 分割後の本体ビルドでバッジのテスト専用 import 3件とプレビューのワイルドカード2件を検出。対象は `node_factory_html_badge.rs`、`preview_scene_{lookup,targets}.rs`、Cargo.lock SHA-256 `f7070d555c1ab266db6ad04eb80ee1e3424655db9703211d9ebb9f5940449619`。ログ `integration-workspace-lint.log`。同条件で `cargo clippy -j 1 -p kdv-storybook --bin kdv-storybook --all-features --locked` に lint と同じ警告設定を渡し、全体の再実行に先行する。
+
+  - Storybook バイナリの限定 Clippy は終了0（`integration-storybook-min-clippy.log`）。全体検査の次の失敗は lib test の重複モジュールと比較配列の型推論で終了101（`integration-workspace-lint-recheck.log`、同一 lock）。解析コードの読み込みを単一に集約し、監査カテゴリはスライスで検査する。次は同じ Clippy 設定でライブラリのテストを含む対象を検査する。
+  - ライブラリのテスト再検査で上記5件が消え、`acceptance_artifact_source_graph.rs` の冗長な `Option` 変換を検出（終了101、`integration-lib-tests-clippy.log`）。空の配列を返す既存の仕様を維持して標準の `unwrap_or_default` を使う。
+  - Clippy は成功したが AST で `unwrap_or_default` が禁止されているため、必須一覧の欠落はエラー、任意の場合のみ空一覧とする条件を明記（`integration-compilation-lint-3.log`、終了101）。
+
+  - `integration-final-lint.log` で AST・整形・200行上限・全体 Clippy 成功。検証用環境の使用終了済み開発出力18.6 GiBを回収。元の作業場所は Cargo の識別ファイルが無いため維持。受入と計測の38ファイルを SHA-256 で照合。
+  - `just JOBS=1 check` は `integration-check.log` で終了1（tree `586a90b8`）。macOS で親の長い一時パスに入れ子の sccache 検証用ソケットが長さ超過（`path must be shorter than SUN_LEN`）。本番の共有ソケットを変更せず専用テストのみに短い一意な場所を割り当て、親の管理下で `python3 -m unittest discover -s scripts/maintenance/tests -p test_registry_cache.py` を再現する。
+
+- [x] 総合検査（tree `0144285f`）はキャッシュテスト5件を含む検査、Clippy、AST、公開面の依存チェック成功後、Storybook の `no_reintroduced_manual_storybook_action_contracts` が終了101。テストバイナリ `kdv_storybook-f8ff6ebddc437eb7`、ログ `integration-check-socket.log`。分割後も `frame.rs` だけを見ており `frame_preview.rs` の KUC 連携を誤って欠落と判定。マウス操作の判定も同じ構造。分割先の実装と宣言を結び付けて同じ検査を行う。
+- [x] 依存の再監査で KMM 0.2.5 の公開を確認。レジストリの SHA-256 と取得済み実ファイルの一致および parser/engine.rs の関数分割を確認。`cargo update --dry-run` は KMM、rangemap、smallvec の3件（`integration-lock-dry-run.log`）。更新後の確認では既存の画像採点・回帰を省略しない。
+
+- [x] #115 の中断・再利用・一時出力の検証結果は [Issue に記録](https://github.com/HiroyukiFuruno/katana-document-viewer/issues/115#issuecomment-7865060600)。公開前検査と実際の push の完走は別に確認する。
+- [x] 受入成果物のない状態で `python3 scripts/release/assert-viewer-recovery-dod.py` が `required_acceptance_file_paths` の未定義で異常終了した。分割後の読み込み漏れと KUC 使用箇所の参照、並列数を明示した test コマンドの検査を修正した。実入口を含む8件、画像の判定3件、公開契約の自己試験に成功。成果物なしの負例は画像・ログの不足だけで終了1（`integration-dod-no-artifacts-recheck.log`）。自動検査の対象は実ソースと現在の依存で、本人確認の日時は書き換えない。
+- [x] 受入に必要な1,532パスの追跡検査は Windows の引数長を超えないようにし、変更検査での Git 起動を一括化した。変更前後で不足の検出結果が全文一致（`integration-dod-batch.log`）。
+- [ ] `cargo clean --dry-run --verbose` で受入画像も削除対象と判明（`cargo-clean-verbose-preview.log`）。生成後は dev・release・coverage だけを回収し、公開時にも証跡を照合する。手順を戻した場合の負例と actionlint 1.7.12 は成功（`integration-clean-actions-final.log`）。実ファイルの保存と最終 Linux での検証を確認する。
+
+- [x] 分割した Storybook の親ファイルから現行の実装・検査が読み込まれることを確認するよう修正し、同じ操作の契約検査が成功した。KMM 0.2.5 更新後の macOS arm64 で画像採点3件・細部14件・サイドバー保存失敗と同一パス再試行1件が成功。証跡 `integration-action-contract.log`、`integration-kmm-scores.log`。Linux と Windows の最終判定には流用しない。
+- [x] #65 の親プロセスでの起動完了と子の Rust 入口の時刻差を、通常計測と分けて記録する。計測器9件成功。保存済み診断の再集計で、変換・ラスタライズの順に同一ファイルで 12/8 ms、新規コピーで 831/412 ms。負荷のある各1件で速度改善の証明には使わない。証跡 `integration-issue65-offsets.log`。
+
+- [x] `cargo update --dry-run --verbose` の追加更新は0。crypto-common 0.1.7 が generic-array 0.14.7、KRR 0.4.26 が kurbo 0.13.1 を固定している。全708依存の照合、公開契約・計測・図の失敗検査などライブラリ63件が成功（`integrated-registry-updated.log`、`integration-lock-post.log`、`integration-kmm-lib.log`）。
+- [x] 専用検証用の coverage ディレクトリを手作成した場合は Cargo が識別できず終了101。Cargo 自身に生成させて再検証し、3種類のビルド出力を回収後も受入画像、切り抜き、検証記録、実行ファイルの4件を保持（`integration-clean-fixture-cargo.log`）。識別できない実ディレクトリは消さない。
+- [x] `just JOBS=1 fmt-check ast-lint lint` で整形・AST・行数検査は成功、Clippy は `storybook_contract_settings_tests.rs` の不要な二重参照2件で終了101（tree `7672993d`、`integration-kmm-lint.log`）。該当2箇所の参照だけを修正し同コマンドに成功（`integration-kmm-lint-retry.log`）。
