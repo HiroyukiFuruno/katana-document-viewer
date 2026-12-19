@@ -99,20 +99,22 @@ fn visibility_qualified_path_modules_are_recursively_bundled()
         "pub(super)",
         "pub(in crate::score)",
     ] {
-        let root = fixture_root(visibility)?;
+        // Rust の可視性に含まれる :: は Windows のパスには使えない。
+        let directory = tempfile::tempdir()?;
+        let root = directory.path();
         write(
-            &root,
+            root,
             "entry.rs",
             &format!("#[path = \"child.rs\"]\n{visibility} mod child;\n"),
         )?;
-        write(&root, "child.rs", "fn child() {}\n")?;
+        write(root, "child.rs", "fn child() {}\n")?;
         assert_eq!(
             2,
-            RustSourceBundle::resolve(&root.join("entry.rs"), &root)?
+            RustSourceBundle::resolve(&root.join("entry.rs"), root)?
                 .files
                 .len()
         );
-        fs::remove_dir_all(root)?;
+        directory.close()?;
     }
     Ok(())
 }
