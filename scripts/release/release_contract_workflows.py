@@ -141,7 +141,11 @@ def kuc_guard_consistency_errors(recovery_scanner: str, boundary_check: str) -> 
     match = re.search(r'^KUC_REGISTRY_VERSION = "([0-9]+\.[0-9]+\.[0-9]+)"$', recovery_scanner, re.MULTILINE)
     if match is None or match.group(1) != KUC_VERSION:
         errors.append("recovery DoD KUC version must match the release contract")
-    for resolver in ("resolve_cargo_package_root", "resolve_cargo_package_tree"):
-        if f'{resolver} katana-ui-core registry+ "$kuc_version"' not in boundary_check:
-            errors.append(f"document boundary {resolver} must use the declared KUC version")
+    if 'python3 "$script_dir/kuc_consumer_graph.py" "$kuc_version"' not in boundary_check:
+        errors.append("document boundary must check the registry graph at the declared KUC version")
+    if any(token in boundary_check for token in (
+        "manifest_path", "resolve_cargo_package_root", "kuc_core_source_root",
+        "check_file_tree_facade_contract", "katana-ui-core/src", "pub mod raster_host",
+    )):
+        errors.append("document boundary must not depend on KUC implementation sources")
     return errors

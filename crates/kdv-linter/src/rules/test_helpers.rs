@@ -11,12 +11,10 @@ use std::{
 };
 
 #[cfg(test)]
-const CRATE_DIRS: [&str; 5] = [
+const CRATE_DIRS: [&str; 3] = [
     "crates/kdv-linter/src",
     "crates/kdv-linter/tests",
     "crates/katana-document-viewer/src",
-    "crates/katana-ui-core/src",
-    "crates/katana-ui-core/tests",
 ];
 
 #[cfg(test)]

@@ -165,10 +165,6 @@ KUC_INTERACTION_TARGET_COMPLETION_REQUIRED_TOKENS = (
     "interaction_for_hit",
     "UiTreeInteractionTarget",
     "UiTreeSurfaceHost::interaction_target_for_hits_at",
-    "cargo test -p katana-ui-core-storybook --locked ui_tree_interaction_surface",
-    "cargo test -p katana-ui-core-storybook --locked ui_tree_storybook_host",
-    "cargo test -p katana-ui-core --locked settings",
-    "cargo test -p katana-ui-core --locked file_tree",
     "cargo test -p kdv-storybook --locked no_reintroduced_manual_storybook_action_contracts",
 )
 KUC_INTERACTION_TARGET_KDV_REQUIRED_TOKENS = (

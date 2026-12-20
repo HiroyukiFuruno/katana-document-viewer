@@ -70,7 +70,11 @@ fn storybook_kuc_visual_gate_keeps_presentation_downscale_quality_contract()
     let visual_check = recipe_body(&justfile, "storybook-kuc-visual-check-core")?;
 
     assert!(
-        visual_check.contains("presentation"),
+        visual_check.contains("window_loop_delegates_window_presentation_to_kuc")
+            && visual_check.contains(
+                "scaled_logical_frame_buffer_is_presented_through_kuc_at_window_buffer_size"
+            )
+            && visual_check.contains("presented_file_tree_selection_pixels_click_the_same_rows"),
         "storybook-kuc-visual-check-core must include KUC presentation downscale quality tests"
     );
     Ok(())
@@ -173,8 +177,8 @@ fn assert_icon_recipes(recipe_name: &str, recipe: &str) {
         "{recipe_name} must include KatanA diagram control icon source tests"
     );
     assert!(
-        recipe.contains("katana_stroke_icon_tints_white_stroke_to_requested_color"),
-        "{recipe_name} must include KatanA stroke icon theme tint tests"
+        recipe.contains("diagram_control_buttons_keep_transparent_base_in_dark_and_light"),
+        "{recipe_name} must include KDV light and dark diagram control rendering tests"
     );
     assert!(
         recipe.contains("kuc_default_diagram_control_icons_match_katana_asset_files"),

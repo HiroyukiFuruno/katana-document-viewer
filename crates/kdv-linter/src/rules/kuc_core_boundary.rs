@@ -1,152 +1,101 @@
 use crate::diagnostics::{KdvLintError, Violation};
-use crate::workspace::{SourceFile, WorkspaceModel};
-use std::path::PathBuf;
+use crate::span::SpanOps;
+use crate::workspace::WorkspaceModel;
+use std::path::Path;
+use syn::spanned::Spanned;
+use syn::visit::Visit;
 
 pub struct KucCoreBoundaryRule;
 
 impl KucCoreBoundaryRule {
     pub fn check(workspace: &WorkspaceModel) -> Result<Vec<Violation>, KdvLintError> {
         let mut violations = Vec::new();
-        for file in workspace.kuc_core_files() {
-            violations.extend(KucCoreBoundaryChecker::new(file).violations());
+        let viewer = workspace.root().join("crates/katana-document-viewer/src");
+        let sources = workspace
+            .rust_files()
+            .iter()
+            .filter(|file| file.is_under(&viewer));
+        for file in sources.chain(workspace.storybook_files()) {
+            SourceImportChecker {
+                path: file.path(),
+                violations: &mut violations,
+            }
+            .visit_file(file.syntax());
         }
         Ok(violations)
     }
 }
 
-struct KucCoreBoundaryChecker<'a> {
-    file: &'a SourceFile,
+struct SourceImportChecker<'a> {
+    path: &'a Path,
+    violations: &'a mut Vec<Violation>,
 }
 
-impl<'a> KucCoreBoundaryChecker<'a> {
-    fn new(file: &'a SourceFile) -> Self {
-        Self { file }
-    }
-
-    fn violations(&self) -> Vec<Violation> {
-        let mut violations = self
-            .file
-            .source()
-            .lines()
-            .enumerate()
-            .filter_map(|(index, line)| self.violation(index, line))
-            .collect::<Vec<_>>();
-        violations.extend(self.file_tree_facade_violations());
-        violations
-    }
-
-    fn violation(&self, index: usize, line: &str) -> Option<Violation> {
-        let (needle, column) = forbidden_viewer_semantic(line)?;
-        Some(Violation::new(
-            PathBuf::from(self.file.path()),
-            index + 1,
-            column + 1,
-            "kuc-core-boundary",
-            format!("{needle} is a KDV viewer semantic and must not live in KUC core."),
-        ))
+impl SourceImportChecker<'_> {
+    fn check_path(&mut self, path: &str, span: proc_macro2::Span) {
+        if !path.split(['/', '\\']).any(is_kuc_component) {
+            return;
+        }
+        let location = SpanOps::start(span);
+        self.violations.push(Violation::new(
+            self.path.to_path_buf(),
+            location.line,
+            location.column,
+            "kuc-source-boundary",
+            "Use the public katana-ui-core API instead of including KUC sources.".to_owned(),
+        ));
     }
 }
 
-impl<'a> KucCoreBoundaryChecker<'a> {
-    fn file_tree_facade_violations(&self) -> Vec<Violation> {
-        if !self.is_file_tree_source() {
-            return Vec::new();
+fn is_kuc_component(component: &str) -> bool {
+    matches!(
+        component,
+        "katana-ui-core" | "katana_ui_core" | "katana-ui-core-storybook"
+    ) || component
+        .strip_prefix("katana-ui-core-")
+        .is_some_and(|suffix| suffix.starts_with(|c: char| c.is_ascii_digit()))
+}
+
+impl<'ast> Visit<'ast> for SourceImportChecker<'_> {
+    fn visit_attribute(&mut self, attr: &'ast syn::Attribute) {
+        if attr.path().is_ident("path")
+            && let syn::Meta::NameValue(pair) = &attr.meta
+            && let syn::Expr::Lit(expr) = &pair.value
+            && let syn::Lit::Str(path) = &expr.lit
+        {
+            self.check_path(&path.value(), attr.span());
         }
-        let mut violations = Vec::new();
-        violations.extend(self.required_file_tree_patterns());
-        violations.extend(self.forbidden_file_tree_row_ui());
-        violations
+        syn::visit::visit_attribute(self, attr);
     }
 
-    fn is_file_tree_source(&self) -> bool {
-        if self.is_test_source() {
-            return false;
+    fn visit_macro(&mut self, node: &'ast syn::Macro) {
+        if let Some(segment) = node.path.segments.last()
+            && matches!(
+                segment.ident.to_string().as_str(),
+                "include" | "include_str" | "include_bytes"
+            )
+        {
+            self.check_path(&literal_parts(node.tokens.clone()), node.span());
         }
-        self.file.source().contains("pub struct FileTree")
-            && self.file.source().contains("impl FileTree")
-    }
-
-    fn is_test_source(&self) -> bool {
-        self.file.path_ends_with("_tests.rs") || self.file.path_ends_with("/tests.rs")
-    }
-
-    fn required_file_tree_patterns(&self) -> Vec<Violation> {
-        [
-            ("TreeView::new", "FileTree must build KUC TreeView."),
-            (
-                "TreeViewHitTestInput",
-                "FileTree must delegate hit-test to KUC TreeView.",
-            ),
-            (
-                "TreeViewAction::SelectNode",
-                "FileTree must map KUC TreeView selection action.",
-            ),
-            (
-                "TreeViewAction::ToggleNode",
-                "FileTree must map KUC TreeView directory toggle action.",
-            ),
-        ]
-        .iter()
-        .filter_map(|(needle, message)| self.missing_file_tree_pattern(needle, message))
-        .collect()
-    }
-
-    fn missing_file_tree_pattern(&self, needle: &str, message: &str) -> Option<Violation> {
-        if self.file.source().contains(needle) {
-            return None;
-        }
-        Some(self.file_tree_violation(1, 1, message))
-    }
-
-    fn forbidden_file_tree_row_ui(&self) -> Vec<Violation> {
-        ["Text::new", "Row::new", "Column::new", "UiNodeKind::Text"]
-            .iter()
-            .filter_map(|needle| self.find_file_tree_forbidden_row_ui(needle))
-            .collect()
-    }
-
-    fn find_file_tree_forbidden_row_ui(&self, needle: &str) -> Option<Violation> {
-        self.file
-            .source()
-            .lines()
-            .enumerate()
-            .find_map(|(index, line)| {
-                line.find(needle).map(|column| {
-                    self.file_tree_violation(
-                        index + 1,
-                        column + 1,
-                        "FileTree must stay a TreeView facade, not build separate row UI.",
-                    )
-                })
-            })
-    }
-
-    fn file_tree_violation(&self, line: usize, column: usize, message: &str) -> Violation {
-        Violation::new(
-            PathBuf::from(self.file.path()),
-            line,
-            column,
-            "kuc-file-tree-facade",
-            message.to_string(),
-        )
+        syn::visit::visit_macro(self, node);
     }
 }
 
-fn forbidden_viewer_semantic(line: &str) -> Option<(&'static str, usize)> {
-    [
-        "ViewerMediaControl",
-        "UiMediaControl",
-        "media_control_action",
-        "viewer.image",
-        "viewer.diagram",
-        "viewer.code",
-        "ui.diagram",
-        "diagram.zoom",
-        "kdv-",
-        "MediaControl",
-    ]
-    .iter()
-    .find_map(|needle| line.find(needle).map(|column| (*needle, column)))
+// concat! と env! で組み立てる複数行のパスも文字列部分をつないで検査する。
+fn literal_parts(tokens: proc_macro2::TokenStream) -> String {
+    let mut result = String::new();
+    for token in tokens {
+        match token {
+            proc_macro2::TokenTree::Group(group) => result.push_str(&literal_parts(group.stream())),
+            proc_macro2::TokenTree::Literal(lit) => {
+                if let Ok(path) = syn::parse_str::<syn::LitStr>(&lit.to_string()) {
+                    result.push_str(&path.value());
+                }
+            }
+            _ => {}
+        }
+    }
+    result
 }
 
 #[cfg(test)]

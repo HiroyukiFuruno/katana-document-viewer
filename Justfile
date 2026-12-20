@@ -5,7 +5,6 @@ RTK := env_var_or_default("RTK", `command -v rtk 2> /dev/null || true`)
 RTK_CMD := if RTK == "" { "" } else { RTK + " " }
 JOBS := env_var_or_default("JOBS", "2")
 CARGO := env_var_or_default("CARGO", "scripts/maintenance/cargo-guard")
-CARGO_EXTERNAL := env_var_or_default("CARGO", "cargo")
 VERSION := env_var_or_default("VERSION", `awk -F '"' '/^version = / { print $2; exit }' Cargo.toml`)
 VERSION_BARE := replace(VERSION, "v", "")
 TAG := "v" + VERSION_BARE
@@ -30,9 +29,6 @@ STORYBOOK_PROVENANCE_BINARY_DIR := REPO_ROOT + "/target/acceptance/provenance-bi
 STORYBOOK_PROVENANCE_BINARY := STORYBOOK_PROVENANCE_BINARY_DIR + "/kdv-storybook"
 STORYBOOK_PROVENANCE_TEST_BINARY_GLOB := STORYBOOK_PROVENANCE_BINARY_DIR + "/kdv_storybook-*"
 KDV_FMT_PACKAGES := "--package kdv-linter --package katana-document-viewer --package kdv-storybook"
-# Release gates consume the exact crates.io artifact; legacy local KUC recipes remain opt-in.
-KUC_ROOT := env_var_or_default("KUC_ROOT", replace(REPO_ROOT, "/katana-document-viewer", "/katana-ui-core"))
-
 export RUSTFLAGS := env_var_or_default("RUSTFLAGS", "-D warnings")
 
 default: help

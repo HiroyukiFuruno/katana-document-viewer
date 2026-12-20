@@ -2,8 +2,10 @@
 
 ## v0.5.16 公開候補
 
+- [/] KDV が検査する範囲を、KUC の公開 API の利用と KDV 上での振る舞いまでに限定した。KUC 0.8.5 でのファイル分割により、有効な一覧部品が以前の検査で拒否されたため。依存元と版、必要な機能、KDV 側の独自 UI 禁止、ファイルの選択、開閉や描画位置を検査する。KUC の内部構造と KUC 自身のテストは KUC が管理する。KUC の別 checkout やソースの読み取りに戻らないことを公開契約と AST で検査する。
+
 - [#65](https://github.com/HiroyukiFuruno/katana-document-viewer/issues/65) は macOS で worker の内容確認を効率化。公開 DOCX の通常 API と変換キャッシュ API を同じ表示条件で開き、初回フレーム全体を比較する。実行例は `python3 scripts/feasibility/measure-docx-first-frame.py --output <新規ファイル> --runs 3 --fresh-copies 10 --compare-runs 6 --compare-trace`。通常計測と診断を分け、実行順を交替する。
-- 変更前後の実測は `tmp/v0516-release/{before,after,paired}.json` に保管。ページ保存処理の関数分割前、macOS arm64、release、同一 worker の新規コピーで10組。永続キャッシュの DOCX 再表示の中央値は175→3 ms、別プロセスの再表示は179→59 ms。空キャッシュ初回は3.184→3.104秒で、10組中6組が短縮。OS キャッシュ・負荷は未制御で、初回約2秒の目安は未達。別の通常 API との6組の比較では初回画像がすべて一致した。製品版での結果は公開後に別途記録する。
+- 変更前後の実測は `tmp/v0516-release/{before,after,paired}.json` に保管。ページ保存処理の関数分割と照合中の置換対策の前、macOS arm64、release、同一 worker の新規コピーで10組。永続キャッシュの DOCX 再表示の中央値は175→3 ms、別プロセスの再表示は179→59 ms。空キャッシュ初回は3.184→3.104秒で、10組中6組が短縮。OS キャッシュ・負荷は未制御で、初回約2秒の目安は未達。別の通常 API との6組の比較では初回画像がすべて一致した。製品版での結果は公開後に別途記録する。
 - [#73](https://github.com/HiroyukiFuruno/katana-document-viewer/issues/73) は[旧検査の再実行記録](https://github.com/HiroyukiFuruno/katana-document-viewer/actions/runs/46257009862/artifacts/15308632473)を再調査。`hosted-original-files.trace` の行1372–1373では、大型画像のうち `file-hover` のみが再実行の起動（行40686）より前に記録されている。次の文書の取得と `file-click` の作成が候補。旧検査で実際に失敗したシステムコールは未確定。公開前と公開時の両方で初回の記録を必須化し、Linux 公開前検査で2枚目の出力先欠落と同じパスへの再保存を独立した一時領域で検査する。
 - 依存更新は KUC 0.8.5、libc 0.2.192、zip 9.10、検査ツール KAL 0.6.0。KRR 本体と assets は確認時点の公開版 0.4.26。直接依存と lock の調査記録は `tmp/v0516-release/direct-final.log` と `deps-final.log`。generic-array 0.14.7 は crypto-common 0.1.7、kurbo 0.13.1 は KRR の指定で固定されている。
 

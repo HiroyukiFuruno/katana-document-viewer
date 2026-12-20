@@ -1,16 +1,13 @@
 # Check KDV-owned media controls through KUC host action hit rects
 storybook-media-control-clickability-check:
-    cd "{{KUC_ROOT}}" && {{RTK_CMD}}{{CARGO_EXTERNAL}} test -p katana-ui-core-storybook --locked --lib ui_tree_canvas_hit -- --test-threads=1
     {{RTK_CMD}}just storybook-media-control-clickability-check-core
 
 storybook-media-control-clickability-check-core:
-    cd "{{KUC_ROOT}}" && {{RTK_CMD}}{{CARGO_EXTERNAL}} test -p katana-ui-core-storybook --locked --lib icon_variant_button_keeps_transparent_base_on_tree_canvas -- --test-threads=1
-    cd "{{KUC_ROOT}}" && {{RTK_CMD}}{{CARGO_EXTERNAL}} test -p katana-ui-core-storybook --locked --lib diagram_controls_use_katana_icon_preset_by_default -- --test-threads=1
-    cd "{{KUC_ROOT}}" && {{RTK_CMD}}{{CARGO_EXTERNAL}} test -p katana-ui-core-storybook --locked --lib every_diagram_control_uses_katana_icon_asset_source -- --test-threads=1
-    cd "{{KUC_ROOT}}" && {{RTK_CMD}}{{CARGO_EXTERNAL}} test -p katana-ui-core-storybook --locked --lib katana_stroke_icon_tints_white_stroke_to_requested_color -- --test-threads=1
-    cd "{{KUC_ROOT}}" && {{RTK_CMD}}{{CARGO_EXTERNAL}} test -p katana-ui-core-storybook --locked --lib diagram_control_icons_can_be_overridden_from_host_config -- --test-threads=1
-    cd "{{KUC_ROOT}}" && {{RTK_CMD}}{{CARGO_EXTERNAL}} test -p katana-ui-core-storybook --locked --lib document_viewer -- --test-threads=1
-    cd "{{KUC_ROOT}}" && {{RTK_CMD}}{{CARGO_EXTERNAL}} test -p katana-ui-core-storybook --locked --lib diagram_controls_keep_katana_min_container_height_for_short_surface -- --test-threads=1
+    {{RTK_CMD}}{{CARGO}} test -p kdv-storybook --locked diagram_controls_keep_katana_min_container_height_for_short_surface -- --test-threads=1
+    {{RTK_CMD}}{{CARGO}} test -p kdv-storybook --locked diagram_controls_use_katana_icon_preset_by_default -- --test-threads=1
+    {{RTK_CMD}}{{CARGO}} test -p kdv-storybook --locked diagram_control_icons_can_be_overridden_from_host_config -- --test-threads=1
+    {{RTK_CMD}}{{CARGO}} test -p kdv-storybook --locked every_diagram_control_uses_katana_icon_asset_source -- --test-threads=1
+    {{RTK_CMD}}{{CARGO}} test -p kdv-storybook --locked diagram_control_buttons_keep_transparent_base_in_dark_and_light -- --test-threads=1
     {{RTK_CMD}}{{CARGO}} test -p katana-document-viewer --locked media_control -- --test-threads=1
     {{RTK_CMD}}{{CARGO}} test -p kdv-storybook --locked media -- --test-threads=1
     {{RTK_CMD}}{{CARGO}} test -p kdv-storybook --locked media_control -- --test-threads=1
@@ -23,12 +20,11 @@ storybook-media-control-clickability-check-core:
     {{RTK_CMD}}{{CARGO}} test -p kdv-storybook --locked storybook_window_diagram_controls_survive_continuous_kuc_hit_sequence_without_asset_reload -- --test-threads=1
 
 storybook-media-control-clickability-check-full-core:
-    cd "{{KUC_ROOT}}" && {{RTK_CMD}}{{CARGO_EXTERNAL}} test -p katana-ui-core-storybook --locked --lib diagram_controls_use_katana_icon_preset_by_default -- --test-threads=1
-    cd "{{KUC_ROOT}}" && {{RTK_CMD}}{{CARGO_EXTERNAL}} test -p katana-ui-core-storybook --locked --lib every_diagram_control_uses_katana_icon_asset_source -- --test-threads=1
-    cd "{{KUC_ROOT}}" && {{RTK_CMD}}{{CARGO_EXTERNAL}} test -p katana-ui-core-storybook --locked --lib katana_stroke_icon_tints_white_stroke_to_requested_color -- --test-threads=1
-    cd "{{KUC_ROOT}}" && {{RTK_CMD}}{{CARGO_EXTERNAL}} test -p katana-ui-core-storybook --locked --lib diagram_control_icons_can_be_overridden_from_host_config -- --test-threads=1
-    cd "{{KUC_ROOT}}" && {{RTK_CMD}}{{CARGO_EXTERNAL}} test -p katana-ui-core-storybook --locked --lib document_viewer -- --test-threads=1
-    cd "{{KUC_ROOT}}" && {{RTK_CMD}}{{CARGO_EXTERNAL}} test -p katana-ui-core-storybook --locked --lib diagram_controls_keep_katana_min_container_height_for_short_surface -- --test-threads=1
+    {{RTK_CMD}}{{CARGO}} test -p kdv-storybook --locked diagram_controls_keep_katana_min_container_height_for_short_surface -- --test-threads=1
+    {{RTK_CMD}}{{CARGO}} test -p kdv-storybook --locked diagram_controls_use_katana_icon_preset_by_default -- --test-threads=1
+    {{RTK_CMD}}{{CARGO}} test -p kdv-storybook --locked diagram_control_icons_can_be_overridden_from_host_config -- --test-threads=1
+    {{RTK_CMD}}{{CARGO}} test -p kdv-storybook --locked every_diagram_control_uses_katana_icon_asset_source -- --test-threads=1
+    {{RTK_CMD}}{{CARGO}} test -p kdv-storybook --locked diagram_control_buttons_keep_transparent_base_in_dark_and_light -- --test-threads=1
     {{RTK_CMD}}{{CARGO}} test -p katana-document-viewer --locked media_control -- --test-threads=1
     {{RTK_CMD}}{{CARGO}} test -p kdv-storybook --locked kuc_default_diagram_control_icons_match_katana_asset_files -- --test-threads=1
     {{RTK_CMD}}{{CARGO}} test -p kdv-storybook --locked diagram_control_icons_render_as_katana_glyphs_not_blocky_squares -- --test-threads=1
@@ -44,36 +40,27 @@ storybook-image-control-check:
 
 # Check code blocks render syntax-highlighted body and KDV-owned copy control
 storybook-code-block-check:
-    cd "{{KUC_ROOT}}" && {{RTK_CMD}}{{CARGO_EXTERNAL}} test -p katana-ui-core-storybook --locked --lib document_code_block -- --test-threads=1
-    {{RTK_CMD}}{{CARGO}} test -p katana-document-viewer --locked planner_uses_export_surface_height_for_multiline_fenced_code -- --test-threads=1
-    {{RTK_CMD}}{{CARGO}} test -p katana-document-viewer --locked media_control_specs_create_host_action_ids -- --test-threads=1
+    {{RTK_CMD}}just storybook-code-block-check-core
     {{RTK_CMD}}{{CARGO}} test -p kdv-storybook --locked code -- --test-threads=1
 
 storybook-code-block-check-core:
-    cd "{{KUC_ROOT}}" && {{RTK_CMD}}{{CARGO_EXTERNAL}} test -p katana-ui-core-storybook --locked --lib document_code_block -- --test-threads=1
     {{RTK_CMD}}{{CARGO}} test -p katana-document-viewer --locked planner_uses_export_surface_height_for_multiline_fenced_code -- --test-threads=1
     {{RTK_CMD}}{{CARGO}} test -p katana-document-viewer --locked media_control_specs_create_host_action_ids -- --test-threads=1
 
 # Check task checkbox visual contract, KUC hit/action rects, and external state propagation
 storybook-task-checkbox-check:
-    cd "{{KUC_ROOT}}" && {{RTK_CMD}}{{CARGO_EXTERNAL}} test -p katana-ui-core-storybook --locked --lib checkbox -- --test-threads=1
-    cd "{{KUC_ROOT}}" && {{RTK_CMD}}{{CARGO_EXTERNAL}} test -p katana-ui-core-storybook --locked --lib tree_canvas_renders_context_menu_node_and_returns_item_hit -- --test-threads=1
-    {{RTK_CMD}}{{CARGO}} test -p kdv-storybook --locked task -- --test-threads=1
+    {{RTK_CMD}}just storybook-task-checkbox-check-core
 
 storybook-task-checkbox-check-core:
-    cd "{{KUC_ROOT}}" && {{RTK_CMD}}{{CARGO_EXTERNAL}} test -p katana-ui-core-storybook --locked --lib checkbox -- --test-threads=1
+    {{RTK_CMD}}{{CARGO}} test -p kdv-storybook --locked task -- --test-threads=1
 
 # Check accordion parsing, KUC typed host action, hover, click, and open/close frame changes
 storybook-accordion-check:
-    cd "{{KUC_ROOT}}" && {{RTK_CMD}}{{CARGO_EXTERNAL}} test -p katana-ui-core --locked --test host_action_plan_contract accordion_text_action_exposes_requested_open_without_consumer_inversion -- --test-threads=1
-    cd "{{KUC_ROOT}}" && {{RTK_CMD}}{{CARGO_EXTERNAL}} test -p katana-ui-core-storybook --locked --lib accordion -- --test-threads=1
-    {{RTK_CMD}}{{CARGO}} test -p katana-document-viewer --locked accordion -- --test-threads=1
-    {{RTK_CMD}}{{CARGO}} test -p kdv-storybook --locked accordion -- --test-threads=1
+    {{RTK_CMD}}just storybook-accordion-check-core
 
 storybook-accordion-check-core:
-    cd "{{KUC_ROOT}}" && {{RTK_CMD}}{{CARGO_EXTERNAL}} test -p katana-ui-core --locked --test host_action_plan_contract accordion_text_action_exposes_requested_open_without_consumer_inversion -- --test-threads=1
-    cd "{{KUC_ROOT}}" && {{RTK_CMD}}{{CARGO_EXTERNAL}} test -p katana-ui-core-storybook --locked --lib accordion -- --test-threads=1
     {{RTK_CMD}}{{CARGO}} test -p katana-document-viewer --locked accordion -- --test-threads=1
+    {{RTK_CMD}}{{CARGO}} test -p kdv-storybook --locked accordion -- --test-threads=1
 
 # Check link and footnote commands use rendered KUC text span hits and anchor scroll.
 storybook-link-footnote-check-core:

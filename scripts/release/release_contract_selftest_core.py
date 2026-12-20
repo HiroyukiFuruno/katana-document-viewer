@@ -14,17 +14,17 @@ from release_contract_recipes import justfile_errors
 from release_contract_workflows import kuc_guard_consistency_errors
 
 def self_test_foundation() -> None:
-    boundary = '\n'.join(
-        f'{name} katana-ui-core registry+ "$kuc_version"'
-        for name in ("resolve_cargo_package_root", "resolve_cargo_package_tree")
-    )
+    boundary = 'python3 "$script_dir/kuc_consumer_graph.py" "$kuc_version"'
     scanner = f'KUC_REGISTRY_VERSION = "{KUC_VERSION}"'
     assert not kuc_guard_consistency_errors(scanner, boundary)
     assert kuc_guard_consistency_errors('KUC_REGISTRY_VERSION = "0.7.8"', boundary)
     assert kuc_guard_consistency_errors(scanner, boundary.replace('"$kuc_version"', '0.7.8'))
+    assert kuc_guard_consistency_errors(scanner, boundary + '\nroot = package["manifest_path"]')
     repository = Path(__file__).resolve().parents[2]
     justfile = effective_justfile_text(repository / "Justfile")
     assert not justfile_errors(justfile), "normal checks must validate the release source contract first"
+    assert justfile_errors(justfile + '\n    cd "{{KUC_ROOT}}" && cargo test\n')
+    assert justfile_errors(justfile + '\n    cargo test --locked -p katana-ui-core-storybook\n')
     assert justfile_errors(justfile.replace("_check: release-contract-source-check fmt-check", "_check: fmt-check"))
     assert justfile_errors(justfile.replace("{{CARGO}} clean --profile dev", "{{CARGO}} clean"))
     baseline = (repository / "crates/katana-document-viewer/tests/office_wrapped_title_contract.rs").read_text(encoding="utf-8")
