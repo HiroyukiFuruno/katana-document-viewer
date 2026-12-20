@@ -1,12 +1,17 @@
 # KDV の Issue とリリース台帳
 
-## v0.5.16 公開候補
+## v0.5.16 公開結果
+
+[GitHub Release](https://github.com/HiroyukiFuruno/katana-document-viewer/releases/tag/v0.5.16) と [crates.io](https://crates.io/crates/katana-document-viewer/0.5.16) で公開済み。タグと配布物の Git コミットは [PR #118](https://github.com/HiroyukiFuruno/katana-document-viewer/pull/118) のマージコミット `da18d81d38c19fc0718e362b69f6658a8b375e5f` と一致した。配布ファイルの SHA-256 は `39ea0f95e24ed1ebd6c7c0cf97e10f982fe32ae38a1ec390dc0dc3e181307abc` で、レジストリの索引と API の両方に一致した。
+
+- [レビュー](https://github.com/HiroyukiFuruno/katana-document-viewer/pull/118#issuecomment-7881793711) 済みの最終候補 `28d91100` とマージ後のツリーは一致。[最終候補](https://github.com/HiroyukiFuruno/katana-document-viewer/actions/runs/50590314383) と [マージ後](https://github.com/HiroyukiFuruno/katana-document-viewer/actions/runs/50596905330) の Ubuntu・macOS・Windows の検査が成功した。
+- [Linux 公開前検査](https://github.com/HiroyukiFuruno/katana-document-viewer/actions/runs/50590314379/job/156102618930) と [公開ジョブ](https://github.com/HiroyukiFuruno/katana-document-viewer/actions/runs/50596905286/job/156122890051) はともに行 34,107/34,107、関数 4,166/4,166。公開ジョブでは自動受入、crates.io の公開版を指定した新規プロジェクトからの利用、公開後のブランチ監査まで成功した。
 
 - [/] KDV が検査する範囲を、KUC の公開 API の利用と KDV 上での振る舞いまでに限定した。KUC 0.8.5 でのファイル分割により、有効な一覧部品が以前の検査で拒否されたため。依存元と版、必要な機能、KDV 側の独自 UI 禁止、ファイルの選択、開閉や描画位置を検査する。KUC の内部構造と KUC 自身のテストは KUC が管理する。KUC の別 checkout やソースの読み取りに戻らないことを公開契約と AST で検査する。
 
 - [#65](https://github.com/HiroyukiFuruno/katana-document-viewer/issues/65) は macOS で worker の内容確認を効率化。公開 DOCX の通常 API と変換キャッシュ API を同じ表示条件で開き、初回フレーム全体を比較する。実行例は `python3 scripts/feasibility/measure-docx-first-frame.py --output <新規ファイル> --runs 3 --fresh-copies 10 --compare-runs 6 --compare-trace`。通常計測と診断を分け、実行順を交替する。
-- 変更前後の実測は `tmp/v0516-release/{before,after,paired}.json` に保管。ページ保存処理の関数分割と照合中の置換対策の前、macOS arm64、release、同一 worker の新規コピーで10組。永続キャッシュの DOCX 再表示の中央値は175→3 ms、別プロセスの再表示は179→59 ms。空キャッシュ初回は3.184→3.104秒で、10組中6組が短縮。OS キャッシュ・負荷は未制御で、初回約2秒の目安は未達。別の通常 API との6組の比較では初回画像がすべて一致した。製品版での結果は公開後に別途記録する。
-- [#73](https://github.com/HiroyukiFuruno/katana-document-viewer/issues/73) は[旧検査の再実行記録](https://github.com/HiroyukiFuruno/katana-document-viewer/actions/runs/46257009862/artifacts/15308632473)を再調査。`hosted-original-files.trace` の行1372–1373では、大型画像のうち `file-hover` のみが再実行の起動（行40686）より前に記録されている。次の文書の取得と `file-click` の作成が候補。旧検査で実際に失敗したシステムコールは未確定。公開前と公開時の両方で初回の記録を必須化し、Linux 公開前検査で2枚目の出力先欠落と同じパスへの再保存を独立した一時領域で検査する。
+- 変更前後の実測は `tmp/v0516-release/{before,after,paired}.json` に保管。ページ保存処理の関数分割と照合中の置換対策の前、macOS arm64、release、同一 worker の新規コピーで10組。永続キャッシュの DOCX 再表示の中央値は175→3 ms、別プロセスの再表示は179→59 ms。空キャッシュ初回は3.184→3.104秒で、10組中6組が短縮。OS キャッシュ・負荷は未制御で、初回約2秒の目安は未達。別の通常 API との6組の比較では初回画像がすべて一致した。公開版での測定は下記「現行 Issue」に記録した。
+- [#73](https://github.com/HiroyukiFuruno/katana-document-viewer/issues/73) は[旧検査の再実行記録](https://github.com/HiroyukiFuruno/katana-document-viewer/actions/runs/46257009862/artifacts/15308632473)を再調査。`hosted-original-files.trace` の行1372–1373では、大型画像のうち `file-hover` のみが再実行の起動（行40686）より前に記録されている。次の文書の取得と `file-click` の作成が候補。旧検査で実際に失敗したシステムコールは未確定。公開前と公開時の両方で初回の記録を必須化し、Linux 公開前検査で2枚目の出力先欠落と同じパスへの再保存を独立した一時領域で検証した。
 - 依存更新は KUC 0.8.5、libc 0.2.192、zip 9.10、検査ツール KAL 0.6.0。KRR 本体と assets は確認時点の公開版 0.4.26。直接依存と lock の調査記録は `tmp/v0516-release/direct-final.log` と `deps-final.log`。generic-array 0.14.7 は crypto-common 0.1.7、kurbo 0.13.1 は KRR の指定で固定されている。
 
 ## v0.5.15 公開結果
@@ -81,8 +86,11 @@
 #70 は #72 に統合した。初回表示の性能と、開く処理を途中で取り消せるかは別々に判定する。
 
 - [ ] #65 初回ロード遅延: <https://github.com/HiroyukiFuruno/katana-document-viewer/issues/65>
+  - [公開版 v0.5.16 の測定](https://github.com/HiroyukiFuruno/katana-document-viewer/issues/65#issuecomment-7884273013)。macOS arm64 の新規プロジェクトで公開サンプルと配布版の worker を使用した。空の変換キャッシュで実行ファイルを毎回コピーした DOCX 初回は中央値 1.977 秒で10回中4回が2秒を超えた。再表示は同一プロセスで 2 ms、別プロセスで 54 ms。使用済みの実行ファイルでは DOCX 初回 1.246 秒、PDF 初回 22 ms（各3回の中央値）。
+  - 別に、同じ表示領域で2本の新規コピーを使い、通常 API と空キャッシュの API の実行順を交替した。8組の初回中央値は通常 1.923 秒（2秒超3回）、空キャッシュ 2.040 秒（2秒超6回）。16枚すべての RGBA が一致した。
+  - 通常計測から除いた新規コピー1件の診断では、子の起動から Rust 入口まで 770 ms、文書解析・レイアウト 1,115 ms、実行ファイルの内容照合 50 ms、変換結果の保存 7 ms。確認9回のうち全ファイルを読んだのは1回。初回起動と文書変換が引き続き調査対象。OS キャッシュと負荷は未制御。証跡は `tmp/v0516-release/v0516-registry-mac.json` と `tmp/v0516-release/v0516-publication.json`。
   - [公開版 v0.5.15 の測定](https://github.com/HiroyukiFuruno/katana-document-viewer/issues/65#issuecomment-7877959625)。macOS arm64 で実行ファイルを毎回コピーし、公開 DOCX の取得から初回フレームまでを計測した。通常 API は中央値 1.774 秒で15回すべて2秒以内。変換キャッシュ API は空のキャッシュで中央値 1.981 秒、15回中4回が2秒を超えた。描画条件が異なるため、差の全体をキャッシュの処理時間とは見なさない。通常 API の入力が一時領域の回収で失われた試行は、比較の15組から分けて保存した。その組のキャッシュ側は 2.208 秒。入力を同じ場所に戻し、ハッシュ一致を確認してから15組を測定した。
-  - 使用済みの同一実行ファイルでは DOCX 初回 1.256 秒、再表示 0.144 秒、再起動後 0.145 秒、PDF 初回 0.017 秒（各3回の中央値）。診断用の新規ファイルでは、子の起動から Rust 入口まで 733 ms、文書解析・レイアウト 1,061 ms。OS キャッシュと負荷は未制御。次は同じ描画条件でキャッシュ生成と初回起動を切り分ける。証跡 `tmp/v0515-release/v0515-registry-mac.json`、`v0515-registry-mac-seconds.json`。
+  - 使用済みの同一実行ファイルでは DOCX 初回 1.256 秒、再表示 0.144 秒、再起動後 0.145 秒、PDF 初回 0.017 秒（各3回の中央値）。診断用の新規ファイルでは、子の起動から Rust 入口まで 733 ms、文書解析・レイアウト 1,061 ms。OS キャッシュと負荷は未制御。証跡 `tmp/v0515-release/v0515-registry-mac.json`、`v0515-registry-mac-seconds.json`。
   - 旧候補では office2pdf 0.12.0、release 構成、公開 DOCX・空 cache・新規 worker copy の独立5回で初回 frame は 2.177–2.474 秒、中央値 2.293 秒。OS cache・他プロセスの負荷は未制御のため旧版との差を効果として断定せず、暫定約2秒の目安は未達とする。実 worker 契約12/12成功。source 差分・lock・binary・fixture hash、全試行は `tmp/v0515-release/issue65-office012-first-frame/result.json`、worker 契約は `office012-worker-contract.log`。
 - [x] #70 Office open中の文書単位キャンセルは #72 へ統合済み。対応完了としてではなく重複として Close: <https://github.com/HiroyukiFuruno/katana-document-viewer/issues/70>
 - [x] #71 埋込みfont出力名の専用ディレクトリ制限: KDV registry v0.5.14 locked実workerでUnicode DOCX/PPTXの格納・変換、上流同版の専用dir回帰CIを確認済み。Issue CLOSED。<https://github.com/HiroyukiFuruno/katana-document-viewer/issues/71>
@@ -90,6 +98,7 @@
   - 独立 [PR #95](https://github.com/HiroyukiFuruno/katana-document-viewer/pull/95) を master `7d660c753ec1a50618df87826deb74518405a8f1` に統合。レビュー済み head と統合後の tree が一致し、Linux・macOS・Windows と preflight はすべて成功。v0.5.15 の公開後に新規プロジェクトからの利用を確認した。
   - 独立 PR #95 の当初の Linux CI は実行・テスト自体は成功したが、関数2件・行12件が未計測で coverage 基準を満たさなかった。DOCX/XLSX の未取消 open、変換キャッシュ再利用、取消待機成功、OS により先に回収された子のエラーを実プロセスで検証する回帰を追加し、macOS と Linux の最小実行に成功。最終 head は Linux を含む3 OS と preflight が成功してマージ済み。証跡 `tmp/v0515-release/pr95-linux-job-failure.log`、`pr95-successful-open-coverage-test.log`、`pr95-linux-reaped-worker-tests.log`。
 - [ ] #73 Linux sidebar smoke の断続的ENOENT: <https://github.com/HiroyukiFuruno/katana-document-viewer/issues/73>
+  - [v0.5.16 の Linux 検証結果](https://github.com/HiroyukiFuruno/katana-document-viewer/issues/73#issuecomment-7883940288)。共有 Xvfb で2枚目の保存時に意図的に発生させた `openat` の ENOENT と操作名・パスを照合し、復旧後に同じ出力先で5枚の PNG を確認。公開時の通常撮影も初回から記録して成功した。旧検査の再実行では入力の読み込みと画像の保存がともに成功しており、当時の原因の特定には失敗した試行の記録が必要。
   - [初回失敗](https://github.com/HiroyukiFuruno/katana-document-viewer/actions/runs/46257009862) のファイル操作とパスは未特定。5枚それぞれの保存失敗・同じパスへの再保存と、古い画像の検出を試験した。[Linux 公開前検査](https://github.com/HiroyukiFuruno/katana-document-viewer/actions/runs/50540410790/job/155946745408) では共有 Xvfb 上の通常・狭幅・大型が成功。[大型の初回実行からファイル操作を記録した](https://github.com/HiroyukiFuruno/katana-document-viewer/issues/73#issuecomment-7877297376)。
 - [x] [#74](https://github.com/HiroyukiFuruno/katana-document-viewer/issues/74#issuecomment-7877257967) 中断時に孫プロセスが標準出力を保持する条件で回収を検証。Linux・macOS の実プロセス試験、Windows の CI、カバレッジと公開を確認した。
 - [x] #75 target自動削除と並行Cargo実行: <https://github.com/HiroyukiFuruno/katana-document-viewer/issues/75>
@@ -108,7 +117,7 @@
 
 ## 公開済みリリースの現行照合
 
-GitHub Release の現行一覧で v0.5.0–v0.5.15 が公開済みであることを確認した。各版の過去検査ログは OpenSpec change の evidence と `tmp/` に保持し、古い検査結果を v0.5.14 の証拠へ流用しない。v0.5.14 の公開証拠は上記の exact release、crate、consumer、CI、final3 log に限定する。v0.5.14 の release workflow は `release-dod-check` ではなく squash merge 後の remote branch audit で失敗し、Issue #78/#79 の修正対象である。したがって「全既存品質ゲート成功」とは書かず、成功した release-check と required CI を個別に記録する。
+GitHub Release の現行一覧で v0.5.0–v0.5.16 が公開済みであることを確認した。各版の過去検査ログは OpenSpec change の evidence と `tmp/` に保持し、古い検査結果を v0.5.14 の証拠へ流用しない。v0.5.14 の公開証拠は上記の exact release、crate、consumer、CI、final3 log に限定する。v0.5.14 の release workflow は `release-dod-check` ではなく squash merge 後の remote branch audit で失敗し、Issue #78/#79 の修正対象である。したがって「全既存品質ゲート成功」とは書かず、成功した release-check と required CI を個別に記録する。
 
 ### 版別の公開・検証記録
 
@@ -124,6 +133,7 @@ GitHub Release の現行一覧で v0.5.0–v0.5.15 が公開済みであるこ�
 | v0.5.13 | [#68](https://github.com/HiroyukiFuruno/katana-document-viewer/pull/68) | 41 | [Releaseジョブ](https://github.com/HiroyukiFuruno/katana-document-viewer/actions/runs/46282275302) |
 | v0.5.14 | [#77](https://github.com/HiroyukiFuruno/katana-document-viewer/pull/77) | 0 | [Releaseジョブ](https://github.com/HiroyukiFuruno/katana-document-viewer/actions/runs/47393365187) |
 | v0.5.15 | [#114](https://github.com/HiroyukiFuruno/katana-document-viewer/pull/114) | 1 | [Releaseジョブ](https://github.com/HiroyukiFuruno/katana-document-viewer/actions/runs/50549269129/job/155974430502) |
+| v0.5.16 | [#118](https://github.com/HiroyukiFuruno/katana-document-viewer/pull/118) | 0 | [Releaseジョブ](https://github.com/HiroyukiFuruno/katana-document-viewer/actions/runs/50596905286/job/156122890051) |
 
 v0.5.13 の検証値は関数3,848/3,848、行31,603/31,603。各版の詳細は tmp/kdv-v0513-publication-receipt.md と tmp/kdv-v0514-publication-receipt.md に保持する。
 
