@@ -28,25 +28,31 @@ struct Version {
     inode: u64,
     size: u64,
     changed: (i64, i64),
-    generation: NonZeroU32,
+    generation: Option<NonZeroU32>,
 }
 
 impl WorkerDigest {
     pub(super) fn read(&self, path: &Path) -> io::Result<String> {
         // 差し替えやアクセス権の変更を検出するため、毎回パスから開く。
-        let mut file = File::open(path)?;
-        let Some(version) = Version::read(&file)? else {
-            return CacheKey::file_digest(&mut file);
-        };
-        if let Some(entry) = self.slot()?.as_ref()
-            && entry.version == version
-        {
-            return Ok(entry.digest.clone());
-        }
+        let file = File::open(path)?;
+        let version = Version::read(&file)?;
+        self.read_version(path, file, version)
+    }
 
+    fn read_version(&self, path: &Path, mut file: File, version: Version) -> io::Result<String> {
+        let cached = self.cached(&version)?;
         // 別文書の照合を止めないよう、全体の読取中はロックを保持しない。
-        let digest = CacheKey::file_digest(&mut file)?;
-        if Version::read(&file)?.as_ref() == Some(&version) {
+        let digest = match cached {
+            Some(digest) => digest,
+            None => CacheKey::file_digest(&mut file)?,
+        };
+        // 最初の記述子だけでは、照合中にパスが別の inode に替わっても分からない。
+        if version != Version::read(&File::open(path)?)? {
+            return Err(io::Error::other(
+                "office worker changed during digest verification",
+            ));
+        }
+        if version.generation.is_some() {
             *self.slot()? = Some(Entry {
                 _file: file,
                 version,
@@ -54,6 +60,17 @@ impl WorkerDigest {
             });
         }
         Ok(digest)
+    }
+
+    fn cached(&self, version: &Version) -> io::Result<Option<String>> {
+        if version.generation.is_none() {
+            return Ok(None);
+        }
+        Ok(self
+            .slot()?
+            .as_ref()
+            .filter(|entry| &entry.version == version)
+            .map(|entry| entry.digest.clone()))
     }
 
     fn slot(&self) -> io::Result<std::sync::MutexGuard<'_, Option<Entry>>> {
@@ -64,15 +81,15 @@ impl WorkerDigest {
 }
 
 impl Version {
-    fn read(file: &File) -> io::Result<Option<Self>> {
+    fn read(file: &File) -> io::Result<Self> {
         let meta = file.metadata()?;
-        Ok(generation(file).map(|generation| Self {
+        Ok(Self {
             device: meta.dev(),
             inode: meta.ino(),
             size: meta.len(),
             changed: (meta.ctime(), meta.ctime_nsec()),
-            generation,
-        }))
+            generation: generation(file),
+        })
     }
 }
 

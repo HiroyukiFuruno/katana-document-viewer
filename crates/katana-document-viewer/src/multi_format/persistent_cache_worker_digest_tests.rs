@@ -1,4 +1,4 @@
-use super::{CacheKey, WorkerDigest, parse_generation};
+use super::{CacheKey, Version, WorkerDigest, parse_generation};
 use std::fs::{self, File, FileTimes};
 use std::io::{Seek, Write};
 
@@ -50,5 +50,39 @@ fn replacements_and_writes_with_the_same_size_and_mtime_are_rehashed() -> TestRe
     assert_eq!(CacheKey::digest(b"third"), cache.read(&path)?);
     fs::remove_file(&path)?;
     assert!(matches!(cache.read(&path), Err(e) if e.kind() == std::io::ErrorKind::NotFound));
+    Ok(())
+}
+
+#[test]
+fn replacement_after_open_invalidates_both_a_hit_and_a_full_read() -> TestResult {
+    let root = tempfile::tempdir()?;
+    let path = root.path().join("worker");
+    let replacement = root.path().join("next");
+    for prime in [true, false] {
+        let cache = WorkerDigest::default();
+        fs::write(&path, b"first")?;
+        if prime {
+            assert_eq!(cache.read(&path)?, CacheKey::digest(b"first"));
+        }
+        let file = File::open(&path)?;
+        let version = Version::read(&file)?;
+        fs::write(&replacement, b"other")?;
+        fs::rename(&replacement, &path)?;
+        assert!(cache.read_version(&path, file, version).is_err());
+        assert_eq!(cache.read(&path)?, CacheKey::digest(b"other"));
+    }
+    Ok(())
+}
+
+#[test]
+fn unknown_generation_does_not_allow_a_cached_digest() -> TestResult {
+    let root = tempfile::tempdir()?;
+    let path = root.path().join("worker");
+    fs::write(&path, b"first")?;
+    let cache = WorkerDigest::default();
+    assert_eq!(cache.read(&path)?, CacheKey::digest(b"first"));
+    let mut version = Version::read(&File::open(&path)?)?;
+    version.generation = None;
+    assert_eq!(cache.cached(&version)?, None);
     Ok(())
 }
