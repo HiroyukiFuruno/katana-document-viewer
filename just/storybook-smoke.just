@@ -121,6 +121,10 @@ storybook-window-sidebar-large-screenshot-smoke:
     test -s target/kdv-storybook-window-sidebar-large-smoke-file-click.png
     test -s target/kdv-storybook-window-sidebar-large-smoke-settings-hover.png
     test -s target/kdv-storybook-window-sidebar-large-smoke-settings-click.png
+    # 本番の撮影成功後に限り、同じ仮想画面と別の一時出力で失敗経路も検証する。
+    if [[ "${GITHUB_WORKFLOW:-}" == release-preflight && "${RUNNER_ENVIRONMENT:-}" == github-hosted ]]; then
+        python3 scripts/release/sidebar_enoent_regression.py "$binary"
+    fi
 
 storybook-window-diagram-screenshot-smoke:
     {{RTK_CMD}}{{CARGO}} run --release --locked -p kdv-storybook -- --window-diagram-screenshot-smoke --screenshot-output target/kdv-storybook-window-diagram-smoke.png && test -s target/kdv-storybook-window-diagram-smoke.png && test -s target/kdv-storybook-window-diagram-smoke-hover-zoom-in.png && test -s target/kdv-storybook-window-diagram-smoke-zoom-in.png && test -s target/kdv-storybook-window-diagram-smoke-hover-pan-right.png && test -s target/kdv-storybook-window-diagram-smoke-pan-right.png && test -s target/kdv-storybook-window-diagram-smoke-hover-pan-down.png && test -s target/kdv-storybook-window-diagram-smoke-pan-down.png && test -s target/kdv-storybook-window-diagram-smoke-hover-reset-view.png && test -s target/kdv-storybook-window-diagram-smoke-reset-view.png && test -s target/kdv-storybook-window-diagram-smoke-hover-pan-left.png && test -s target/kdv-storybook-window-diagram-smoke-pan-left.png && test -s target/kdv-storybook-window-diagram-smoke-hover-pan-up.png && test -s target/kdv-storybook-window-diagram-smoke-pan-up.png && test -s target/kdv-storybook-window-diagram-smoke-hover-zoom-out.png && test -s target/kdv-storybook-window-diagram-smoke-zoom-out.png && test -s target/kdv-storybook-window-diagram-smoke-hover-trackpad-help.png && test -s target/kdv-storybook-window-diagram-smoke-trackpad-help.png && test -s target/kdv-storybook-window-diagram-smoke-hover-fullscreen.png && test -s target/kdv-storybook-window-diagram-smoke-fullscreen.png

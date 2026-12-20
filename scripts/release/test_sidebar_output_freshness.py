@@ -1,6 +1,10 @@
 import json
 from pathlib import Path
 import tempfile
+import subprocess
+import os
+from unittest.mock import patch
+from scripts.release import sidebar_enoent_regression as regression
 import unittest
 
 from scripts.release.collect_sidebar_diagnostics import append_record, file_record, output_record
@@ -83,3 +87,22 @@ class SidebarOutputFreshness(unittest.TestCase):
             record("preflight")
             record("exit", 23)
             self.assertEqual(json.loads(receipt.read_text())["events"][-1]["exit_status"], 23)
+
+    def test_explicit_error_matches_only_the_failed_creation_at_the_clicked_path(self):
+        path = Path('/tmp/sidebar-file-click.png')
+        stderr = f'operation=create-png output_path={path} source=No such file or directory (os error 2)'
+        trace = f'openat(AT_FDCWD, "{path}", O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC, 0666) = -1 ENOENT (No such file or directory)'
+        failed = subprocess.CompletedProcess([], 1, '', stderr)
+        regression.verify_failure(path, failed, trace)
+        for old, new in (("ENOENT", "EACCES"), ("click", "hover"), ("O_CREAT", "O_RDONLY")):
+            with self.assertRaisesRegex(ValueError, "openat"):
+                regression.verify_failure(path, failed, trace.replace(old, new))
+        with self.assertRaisesRegex(ValueError, "unexpected sidebar"):
+            regression.verify_failure(path, subprocess.CompletedProcess([], 0, '', stderr), trace)
+        with self.assertRaisesRegex(ValueError, "unexpected sidebar"):
+            regression.verify_failure(path, subprocess.CompletedProcess([], 1, '', 'os error 2'), trace)
+
+    def test_no_sidebar_window_on_a_local_desktop(self):
+        with patch.dict(os.environ, {"DISPLAY": ":0"}, clear=True):
+            with self.assertRaisesRegex(RuntimeError, "hosted Linux"):
+                regression.main(Path("no-binary"))
