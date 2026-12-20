@@ -78,6 +78,7 @@ jobs:
       - name: Install diagram test dependencies / Install acceptance artifact dependencies
         run: |
           .github/scripts/install-linux-render-dependencies.sh
+          sudo apt-get install -y strace
           if ! command -v magick >/dev/null 2>&1; then
             printf '%s\n' \
               '#!/usr/bin/env bash' \
@@ -107,7 +108,9 @@ jobs:
 
       - name: Release verify
         run: |
-          xvfb-run -a just storybook-release-acceptance-artifacts
+          KDV_SIDEBAR_FILE_TRACE="$RUNNER_TEMP/storybook-sidebar-files.trace" \
+          KDV_SIDEBAR_DIAGNOSTIC="$RUNNER_TEMP/storybook-sidebar-diagnostics.json" \
+            xvfb-run -a just storybook-release-acceptance-artifacts
           mkdir -p "$RUNNER_TEMP/storybook-preview-crop-diagnostics"
           cp -a target/acceptance/preview-crop-reference/. "$RUNNER_TEMP/storybook-preview-crop-diagnostics/"
           # 受入画像と由来の検証に使う実行ファイルを target/acceptance に残す。
@@ -125,6 +128,8 @@ jobs:
           path: |
             target/acceptance/preview-crop-reference
             ${{ runner.temp }}/storybook-preview-crop-diagnostics
+            ${{ runner.temp }}/storybook-sidebar-files.trace
+            ${{ runner.temp }}/storybook-sidebar-diagnostics.json
           if-no-files-found: warn
 
       - name: Free release verification build outputs

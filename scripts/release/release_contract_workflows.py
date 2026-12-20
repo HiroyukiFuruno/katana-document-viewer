@@ -77,6 +77,21 @@ def release_workflow_errors(preflight: str, release: str) -> list[str]:
             errors.append(
                 f"{label} must upload preview-crop diagnostics after a failed release gate."
             )
+        setup = workflow[:artifact_position]
+        commands = re.sub(r"\\\n[ \t]*", "", setup + artifact_command).splitlines()
+        trace_env = (
+            'KDV_SIDEBAR_FILE_TRACE="$RUNNER_TEMP/storybook-sidebar-files.trace" '
+            'KDV_SIDEBAR_DIAGNOSTIC="$RUNNER_TEMP/storybook-sidebar-diagnostics.json"'
+        )
+        if (
+            "sudo apt-get install -y strace" not in setup
+            or not commands or commands[-1].strip() != f"{trace_env} {artifact_command}"
+            or "${{ runner.temp }}/storybook-sidebar-files.trace" not in diagnostic
+            or "${{ runner.temp }}/storybook-sidebar-diagnostics.json" not in diagnostic
+        ):
+            errors.append(
+                f"{label} must collect the first large-sidebar strace and diagnostic JSON."
+            )
     release_created = release.find("name: Create GitHub Release")
     cleanup = release.find("name: Audit merged remote release branch")
     publish = release.find("name: Publish crates.io")

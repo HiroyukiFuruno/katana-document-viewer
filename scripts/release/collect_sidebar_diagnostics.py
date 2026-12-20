@@ -147,6 +147,15 @@ def append_record(path: Path, record: dict[str, Any]) -> None:
         payload = {"schema_version": SCHEMA_VERSION, "events": []}
         events = payload["events"]
     stale = []
+    trace_stale = False
+    if record["phase"] == "exit" and events:
+        old, trace = events[0].get("strace", {}), record.get("strace", {})
+        if old.get("enabled") or trace.get("enabled"):
+            # -ttt の絶対時刻を含むため、時刻属性の変更だけでは新しい記録と認めない。
+            trace["fresh"] = bool(old.get("enabled") and trace.get("enabled")
+                                  and trace.get("path") == old.get("path") and trace.get("size")
+                                  and trace.get("sha256") and trace["sha256"] != old.get("sha256"))
+            trace_stale = not trace["fresh"]
     if record["phase"] == "exit" and record["exit_status"] == 0:
         if len(events) != 1 or events[0].get("phase") != "preflight":
             raise ValueError("missing sidebar preflight record")
@@ -162,6 +171,8 @@ def append_record(path: Path, record: dict[str, Any]) -> None:
     path.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     if stale:
         raise ValueError(f"sidebar output was not refreshed: {stale}")
+    if trace_stale and record["exit_status"] == 0:
+        raise ValueError("sidebar strace was not refreshed")
 
 
 def main(argv: list[str] | None = None) -> int:

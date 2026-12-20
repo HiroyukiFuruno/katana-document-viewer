@@ -3,10 +3,51 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from scripts.release.collect_sidebar_diagnostics import append_record, output_record
+from scripts.release.collect_sidebar_diagnostics import append_record, file_record, output_record
 
 
 class SidebarOutputFreshness(unittest.TestCase):
+    def test_enabled_trace_must_change_and_failure_keeps_original_status(self):
+        with tempfile.TemporaryDirectory() as root:
+            directory = Path(root)
+            receipt = directory / "diagnostic.json"
+            trace = directory / "sidebar.trace"
+            trace.write_bytes(b"first")
+            base = {"phase": "preflight", "exit_status": 0,
+                    "outputs": [], "strace": {**file_record(trace), "enabled": True}}
+            append_record(receipt, base)
+            stale = {"phase": "exit", "exit_status": 23,
+                     "outputs": [], "strace": {**file_record(trace), "enabled": True}}
+            append_record(receipt, stale)
+            event = json.loads(receipt.read_text())["events"][-1]
+            self.assertFalse(event["strace"]["fresh"])
+            self.assertEqual(event["exit_status"], 23)
+            trace.touch()
+            for changed in ({"enabled": False}, {"path": "different", "sha256": "other"}, {}):
+                append_record(receipt, base)
+                current = {"phase": "exit", "exit_status": 0, "outputs": [],
+                           "strace": {**file_record(trace), "enabled": True, **changed}}
+                with self.assertRaisesRegex(ValueError, "strace was not refreshed"):
+                    append_record(receipt, current)
+            append_record(receipt, base)
+            trace.write_bytes(b"other")
+            append_record(receipt, {"phase": "exit", "exit_status": 0, "outputs": [],
+                                    "strace": {**file_record(trace), "enabled": True}})
+            self.assertTrue(json.loads(receipt.read_text())["events"][-1]["strace"]["fresh"])
+
+    def test_success_with_missing_enabled_trace_is_rejected(self):
+        with tempfile.TemporaryDirectory() as root:
+            directory = Path(root)
+            receipt = directory / "diagnostic.json"
+            trace = directory / "sidebar.trace"
+            base = {"phase": "preflight", "exit_status": 0,
+                    "outputs": [], "strace": {**file_record(trace), "enabled": True}}
+            append_record(receipt, base)
+            current = {"phase": "exit", "exit_status": 0,
+                       "outputs": [], "strace": {**file_record(trace), "enabled": True}}
+            with self.assertRaisesRegex(ValueError, "strace was not refreshed"):
+                append_record(receipt, current)
+
     def test_every_output_must_be_rewritten_even_after_a_successful_exit(self):
         with tempfile.TemporaryDirectory() as root:
             directory = Path(root)
