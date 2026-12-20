@@ -14,6 +14,13 @@ fn fixture_path() -> std::path::PathBuf {
         .join("../../assets/fixtures/multi-format/representative.docx")
 }
 
+fn sha256_hex(bytes: &[u8]) -> String {
+    Sha256::digest(bytes)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
 fn worker_config() -> DocumentSessionConfig {
     let worker = std::env::var_os("KDV_ACCEPTANCE_WORKER")
         .map(Into::into)
@@ -57,10 +64,7 @@ fn issue65_docx_first_frame_timing() -> TestResult {
     let read_started = Instant::now();
     let bytes = std::fs::read(fixture_path())?;
     let read_elapsed_ms = read_started.elapsed().as_millis();
-    let digest: String = Sha256::digest(&bytes)
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect();
+    let digest = sha256_hex(&bytes);
     let source_revision = format!("sha256:{digest}");
     println!(
         "issue65 stage=read status=ok source_uri={SOURCE_URI} source_revision={source_revision} elapsed_ms={} bytes={}",
@@ -109,3 +113,6 @@ fn issue65_docx_first_frame_timing() -> TestResult {
     );
     Ok(())
 }
+
+#[path = "support/issue65_docx_first_frame_compare.rs"]
+mod compare;

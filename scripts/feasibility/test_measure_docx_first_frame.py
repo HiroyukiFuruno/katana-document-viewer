@@ -56,6 +56,46 @@ class MeasureTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "counts"):
             measure.measure(self.root / "result", 0, "cargo", 0)
 
+    def test_exact_libtest_run_drops_inherited_single_thread_setting(self):
+        completed = measure.subprocess.CompletedProcess(
+            args=[], returncode=0, stdout="1 passed; 0 failed", stderr=""
+        )
+        with patch.dict(measure.os.environ, {"RUST_TEST_THREADS": "1"}, clear=False), \
+                patch.object(measure.subprocess, "run", return_value=completed) as run, \
+                patch.object(measure, "direct_times", return_value={"read": 1}):
+            measure.execute(
+                {measure.DIRECT: self.worker}, measure.DIRECT, self.worker,
+                "docx", None, False, False
+            )
+        self.assertNotIn("RUST_TEST_THREADS", run.call_args.kwargs["env"])
+        self.assertEqual(
+            run.call_args.args[0][1:4],
+            ["--ignored", "--exact", measure.CASES[measure.DIRECT]],
+        )
+
+    def test_compare_frames_requires_equal_rgba_hash_and_dimensions(self):
+        sha = "a" * 64
+        output = "\n".join(
+            f"issue65 compare={label} stage=frame read_us=1 init_us=2 open_us=10 frame_us=4 total_us=17 source_revision=v1 rgba_sha256={sha} width=10 height=20 rgba_bytes=800"
+            for label in ("direct", "cache")
+        )
+        self.assertEqual(evidence.compare_frames(output)["direct"]["width"], 10)
+        with self.assertRaises(ValueError):
+            evidence.compare_frames(output.replace(f"rgba_sha256={sha}", f"rgba_sha256={'b' * 64}", 1))
+
+        for old, new in [("total_us=17", "total_us=16"), ("read_us=1", "read_us=-1"), ("rgba_bytes=800", "rgba_bytes=8")]:
+            with self.assertRaises(ValueError):
+                evidence.compare_frames(output.replace(old, new))
+
+    def test_compare_trial_uses_distinct_workers_and_alternates_order(self):
+        paths = {measure.WORKER: self.worker, measure.DIRECT: self.worker}
+        with patch.object(measure, "compare_execute", return_value={"frames": {}}) as execute:
+            with tempfile.TemporaryDirectory() as directory:
+                measure.compare_trial(paths, Path(directory), 0, False)
+                measure.compare_trial(paths, Path(directory), 1, False)
+        self.assertEqual([call.args[4] for call in execute.call_args_list], ["direct-first", "cache-first"])
+        self.assertNotEqual(execute.call_args_list[0].args[1], execute.call_args_list[0].args[2])
+
     def test_replaced_worker_with_identical_bytes_is_rejected(self):
         before = evidence.identity(self.worker)
         other = self.root / "replacement"

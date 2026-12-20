@@ -86,6 +86,39 @@ def direct_times(output: str, worker: Path, revision: str) -> dict[str, int]:
     return times
 
 
+def compare_frames(output: str) -> dict[str, dict[str, object]]:
+    rows = {}
+    stages = {"direct", "cache"}
+    for line in output.splitlines():
+        if not line.startswith("issue65 compare="):
+            continue
+        row = fields(line)
+        if row.get("stage") != "frame" or row.get("compare") not in stages:
+            continue
+        label = row["compare"]
+        sha = row.get("rgba_sha256", "")
+        if label in rows or len(sha) != 64 or any(char not in "0123456789abcdef" for char in sha):
+            raise ValueError("invalid or duplicate comparison frame")
+        width, height, size = (row.get(key, "") for key in ("width", "height", "rgba_bytes"))
+        if not all(value.isdigit() and int(value) > 0 for value in (width, height, size)):
+            raise ValueError("invalid comparison frame dimensions")
+        if int(width) * int(height) * 4 != int(size):
+            raise ValueError("invalid RGBA byte length")
+        times = {key: row.get(key, "") for key in ("read_us", "init_us", "open_us", "frame_us", "total_us")}
+        if not all(v.isdecimal() for v in times.values()):
+            raise ValueError("invalid comparison timing")
+        durations = {k: int(v) for k, v in times.items()}
+        if not 0 <= 2 * durations["total_us"] - sum(durations.values()) <= 3:
+            raise ValueError("inconsistent comparison timing")
+        rows[label] = {"rgba_sha256": sha, "width": int(width), "height": int(height), "rgba_bytes": int(size),
+                       "source_revision": row["source_revision"], "timing": durations}
+    if set(rows) != stages:
+        raise ValueError("missing direct or cache comparison frame")
+    if any(rows["direct"][key] != rows["cache"][key] for key in rows["direct"] if key != "timing"):
+        raise ValueError("direct and cache frame evidence differs")
+    return rows
+
+
 def cache_times(output: str, fmt: str, hit: bool) -> list[dict]:
     rows = [fields(line) for line in output.splitlines() if line.startswith("KDV_CACHE_MEASURE ")]
     if len(rows) != 2:
