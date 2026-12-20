@@ -1,6 +1,7 @@
 """Justfile, staged publish, and registry consumer checks."""
 from __future__ import annotations
 from pathlib import Path
+import re
 from release_contract_config import *
 def justfile_errors(justfile: str) -> list[str]:
     required = (
@@ -25,6 +26,8 @@ def justfile_errors(justfile: str) -> list[str]:
         "coverage-admission:\n    {{VERIFICATION_STATE}} admit --coverage-start",
         "document-surface-boundary-check:",
         "scripts/document-surface-boundary-check.sh",
+        "test_kuc_consumer_graph.py",
+        "no_reintroduced_manual_storybook_action_contracts",
         "v8-runtime-check:",
         "verify-v8-runtime-singleton.py",
         "office-profiling-stage-check:",
@@ -40,9 +43,16 @@ def justfile_errors(justfile: str) -> list[str]:
         "post-release-cleanup.py --self-test",
     )
     missing = [token for token in required if token not in justfile]
-    if not missing:
-        return []
-    return ["release contract recipes are incomplete: " + ", ".join(missing) + "."]
+    errors = ["release contract recipes are incomplete: " + ", ".join(missing) + "."] if missing else []
+    for line in justfile.splitlines():
+        if line.lstrip().startswith("#"):
+            continue
+        if "KUC_ROOT" in line or re.search(
+            r"(?:-p|--package)[=\s]+katana-ui-core\b|(?:^|[ /])katana-ui-core/(?:src|tests|Cargo.toml)", line
+        ):
+            errors.append("KDV recipes must exercise KDV consumers without a KUC checkout")
+            break
+    return errors
 
 
 def staged_publish_errors(script: str) -> list[str]:

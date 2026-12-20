@@ -131,7 +131,7 @@ KUC_INTERACTION_TARGET_STALE_CARGO_LOCK_SOURCE = (
     f"?tag={KUC_INTERACTION_TARGET_STALE_CARGO_TAG}"
     f"#{KUC_INTERACTION_TARGET_STALE_CARGO_REV}"
 )
-KUC_REGISTRY_VERSION = "0.8.4"
+KUC_REGISTRY_VERSION = "0.8.5"
 KUC_REGISTRY_SOURCE = "registry+https://github.com/rust-lang/crates.io-index"
 KUC_CARGO_DEPENDENCY_NAMES = ("katana-ui-core",)
 KUC_CARGO_FORBIDDEN_SIBLING_MARKERS = (
@@ -165,10 +165,6 @@ KUC_INTERACTION_TARGET_COMPLETION_REQUIRED_TOKENS = (
     "interaction_for_hit",
     "UiTreeInteractionTarget",
     "UiTreeSurfaceHost::interaction_target_for_hits_at",
-    "cargo test -p katana-ui-core-storybook --locked ui_tree_interaction_surface",
-    "cargo test -p katana-ui-core-storybook --locked ui_tree_storybook_host",
-    "cargo test -p katana-ui-core --locked settings",
-    "cargo test -p katana-ui-core --locked file_tree",
     "cargo test -p kdv-storybook --locked no_reintroduced_manual_storybook_action_contracts",
 )
 KUC_INTERACTION_TARGET_KDV_REQUIRED_TOKENS = (

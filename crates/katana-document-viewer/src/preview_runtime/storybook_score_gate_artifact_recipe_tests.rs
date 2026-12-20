@@ -147,27 +147,25 @@ pub(super) fn assert_registry_kuc_artifact_contract(script: &str) {
         "document-surface-boundary-check.sh",
         script,
         &[
-            "resolve_cargo_package_root",
             "metadata --locked --format-version 1",
-            "kuc_core_source_root",
-            "registry+",
-            "resolve_cargo_package_root katana-ui-core registry+ \"$kuc_version\"",
+            "kuc_consumer_graph.py\" \"$kuc_version\"",
             "KUC_ROOT overrides are forbidden",
+            "git|path",
         ],
     );
-    assert!(
-        !script.contains("KUC_ROOT is missing"),
-        "KUC boundary check must use cargo dependency source when the sibling KUC repo is absent"
-    );
-    assert!(
-        !script.contains("kuc_storybook_source_root")
-            && !script.contains("katana-ui-core-storybook --locked"),
-        "KUC boundary check must not depend on the obsolete Git Storybook package"
-    );
-    assert!(
-        script.contains("git|path") && script.contains("KUC_ROOT overrides are forbidden"),
-        "KUC boundary check must fail closed for Git/path and local-root overrides"
-    );
+    for forbidden in [
+        "resolve_cargo_package_root",
+        "manifest_path",
+        "kuc_core_source_root",
+        "check_file_tree_facade_contract",
+        "katana-ui-core-storybook --locked",
+        "pub mod raster_host;",
+    ] {
+        assert!(
+            !script.contains(forbidden),
+            "unexpected KUC source inspection: {forbidden}"
+        );
+    }
 }
 pub(super) fn assert_kuc_optional_backend_contract(
     script: &str,
@@ -176,24 +174,16 @@ pub(super) fn assert_kuc_optional_backend_contract(
         "document-surface-boundary-check.sh",
         script,
         &[
-            "resolve_cargo_package_tree katana-ui-core registry+ \"$kuc_version\"",
             "kuc_tree=",
-            "check_kuc_core_semantic_boundary \"katana-ui-core\"",
-            "check_embedded_kuc_source_boundary",
+            "\"$kuc_tree\" | grep -E \"$vendor_pattern\"",
             "raster-host",
-            "pub mod raster_host;",
+            "FileTree::render",
+            "SettingsList::new",
         ],
     );
-    let semantic_boundary_start = script
-        .find("check_kuc_core_semantic_boundary() {")
-        .ok_or_else(|| std::io::Error::other("KUC semantic boundary function must exist"))?;
-    let embedded_boundary_start = script
-        .find("check_embedded_kuc_source_boundary() {")
-        .ok_or_else(|| std::io::Error::other("embedded KUC source boundary function must exist"))?;
-    let semantic_boundary = &script[semantic_boundary_start..embedded_boundary_start];
-    assert!(
-        !semantic_boundary.contains("$source_pattern"),
-        "registry KUC optional backends must be checked from the resolved dependency graph, not dormant source modules"
-    );
+    let root = workspace_root()?;
+    let justfile = effective_justfile(&root)?;
+    assert!(!justfile.contains("KUC_ROOT"));
+    assert!(!justfile.contains("test -p katana-ui-core"));
     Ok(())
 }

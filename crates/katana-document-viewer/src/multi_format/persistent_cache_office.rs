@@ -83,6 +83,7 @@ impl PersistentOfficeViewerSession {
         let session =
             OfficeStaticViewerSession::from_output(source, config, output, conversion_key, trace)?;
         if let Some(bytes) = pending {
+            let _save = crate::multi_format::debug_trace::DebugTrace::start("office.cache_save");
             cache.save(&key, &bytes)?;
         }
         Ok(Self {

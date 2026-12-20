@@ -72,8 +72,6 @@ def kuc_ledger_selftest_failures(pending: str, accepted_complete: str) -> tuple[
     document_viewer_handoff = (
         "KDV:\n"
         f"{KDV_DOCUMENT_VIEWER_REQUIRED_COMMAND} -- --test-threads=1\n"
-        "KUC:\n"
-        "cargo test -p katana-ui-core --locked settings -- --test-threads=1\n"
     )
     if kuc_blocker_ledger_errors(
         kuc_blocker_feedback,
@@ -136,12 +134,6 @@ def kuc_ledger_selftest_failures(pending: str, accepted_complete: str) -> tuple[
         + "- bridge: host_action_hits and interaction_for_hit\n"
         + "- API: UiTreeInteractionTarget and "
         "UiTreeSurfaceHost::interaction_target_for_hits_at\n"
-        + "- KUC: cargo test -p katana-ui-core-storybook --locked "
-        "ui_tree_interaction_surface\n"
-        + "- KUC: cargo test -p katana-ui-core-storybook --locked "
-        "ui_tree_storybook_host\n"
-        + "- KUC: cargo test -p katana-ui-core --locked settings\n"
-        + "- KUC: cargo test -p katana-ui-core --locked file_tree\n"
         + "- KDV: cargo test -p kdv-storybook --locked "
         "no_reintroduced_manual_storybook_action_contracts\n"
     )

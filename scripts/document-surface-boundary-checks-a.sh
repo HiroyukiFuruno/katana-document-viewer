@@ -59,35 +59,12 @@ if grep -R -n -E 'struct[[:space:]]+Grid(Cell|Layout|Viewport|Selection|HitTest)
   exit 1
 fi
 
-kuc_core_source_root="$(resolve_cargo_package_root katana-ui-core registry+ "$kuc_version")"
-
-if [[ ! -f "$kuc_core_source_root/Cargo.toml" ]]; then
-  echo "document-surface-boundary-check: registry katana-ui-core v$kuc_version source is unavailable" >&2
-  exit 1
-fi
-
-kuc_manifest="$kuc_core_source_root/Cargo.toml"
-if ! grep -q '^raster-host[[:space:]]*=' "$kuc_manifest" || \
-   ! grep -q '^pub mod raster_host;' "$kuc_core_source_root/src/lib.rs"; then
-  echo "document-surface-boundary-check: KUC v$kuc_version must expose the public raster-host API" >&2
-  exit 1
-fi
-
-kuc_tree="$(resolve_cargo_package_tree katana-ui-core registry+ "$kuc_version")"
-# KUC の任意 backend は未有効化でもソースに存在するため、解決済み依存グラフで判定する。
+# KDV が利用する公開機能と、実際に解決された依存だけを検査する。
+kuc_tree="$("$cargo_bin" metadata --locked --format-version 1 --all-features |
+  python3 "$script_dir/kuc_consumer_graph.py" "$kuc_version")"
 if printf '%s\n' "$kuc_tree" | grep -E "$vendor_pattern"; then
   echo "document-surface-boundary-check: vendor runtime dependency leaked into katana-ui-core" >&2
   exit 1
-fi
-
-check_kuc_core_semantic_boundary "katana-ui-core" "$kuc_core_source_root"
-check_file_tree_facade_contract_for_root "katana-ui-core" "$kuc_core_source_root"
-
-if [[ -f "$embedded_kuc_root/Cargo.toml" ]]; then
-  check_embedded_kuc_source_boundary "embedded KDV crates/katana-ui-core" "$embedded_kuc_root"
-  if grep -R -q 'pub struct FileTree' "$embedded_kuc_root/src" 2>/dev/null; then
-    check_file_tree_facade_contract_for_root "embedded KDV crates/katana-ui-core" "$embedded_kuc_root"
-  fi
 fi
 
 for package_root in "${neutral_package_roots[@]}"; do
@@ -111,6 +88,6 @@ matches="$(
 
 if [[ -n "$matches" ]]; then
   printf '%s\n' "$matches"
-  echo "document-surface-boundary-check: vendor runtime source reference leaked into KDV/KUC neutral implementation" >&2
+  echo "document-surface-boundary-check: vendor runtime source reference leaked into KDV neutral implementation" >&2
   exit 1
 fi

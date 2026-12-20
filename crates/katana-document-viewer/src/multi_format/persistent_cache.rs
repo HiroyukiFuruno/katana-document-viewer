@@ -43,6 +43,8 @@ pub struct PersistentDocumentCache {
     max_bytes: u64,
     environment_revision: String,
     engine_revision: String,
+    #[cfg(target_os = "macos")]
+    worker_digest: key::WorkerDigest,
 }
 
 #[cfg(test)]
@@ -97,6 +99,8 @@ impl PersistentDocumentCache {
             max_bytes,
             environment_revision,
             engine_revision: key::CacheKey::engine_revision()?,
+            #[cfg(target_os = "macos")]
+            worker_digest: key::WorkerDigest::default(),
         })
     }
 

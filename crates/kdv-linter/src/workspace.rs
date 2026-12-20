@@ -75,7 +75,6 @@ pub struct WorkspaceModel {
     root: PathBuf,
     rust_files: Vec<SourceFile>,
     storybook_files: Vec<SourceFile>,
-    kuc_core_files: Vec<SourceFile>,
 }
 
 impl WorkspaceModel {
@@ -85,12 +84,10 @@ impl WorkspaceModel {
             rust_files.extend(Self::collect_rs_files(&target)?);
         }
         let storybook_files = Self::collect_rs_files(&root.join("tools/kdv-storybook/src"))?;
-        let kuc_core_files = Self::collect_kuc_core_files(root)?;
         Ok(Self {
             root: root.to_path_buf(),
             rust_files,
             storybook_files,
-            kuc_core_files,
         })
     }
 
@@ -106,27 +103,12 @@ impl WorkspaceModel {
         &self.storybook_files
     }
 
-    pub fn kuc_core_files(&self) -> &[SourceFile] {
-        &self.kuc_core_files
-    }
-
     fn target_roots(root: &Path) -> Vec<PathBuf> {
         vec![
             root.join("crates/kdv-linter/src"),
             root.join("crates/kdv-linter/tests"),
             root.join("crates/katana-document-viewer/src"),
         ]
-    }
-
-    fn collect_kuc_core_files(root: &Path) -> Result<Vec<SourceFile>, KdvLintError> {
-        let mut files = Vec::new();
-        for target in [
-            root.join("crates/katana-ui-core/src"),
-            root.join("crates/katana-ui-core/tests"),
-        ] {
-            files.extend(Self::collect_rs_files(&target)?);
-        }
-        Ok(files)
     }
 
     fn collect_rs_files(root: &Path) -> Result<Vec<SourceFile>, KdvLintError> {

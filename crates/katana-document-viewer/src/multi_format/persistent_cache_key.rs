@@ -17,6 +17,12 @@ mod tests;
 #[path = "persistent_cache_engine_image.rs"]
 mod engine_image;
 
+#[cfg(target_os = "macos")]
+#[path = "persistent_cache_worker_digest.rs"]
+mod worker_digest;
+#[cfg(target_os = "macos")]
+pub(super) use worker_digest::WorkerDigest;
+
 impl CacheKey {
     pub(super) fn digest(bytes: &[u8]) -> String {
         Self::hex(&Sha256::digest(bytes))
@@ -49,7 +55,7 @@ impl CacheKey {
         let settings = format!(
             "{:?}:{config:?}:{}",
             (&source.identity, source.format, &source.mime),
-            Self::executable_digest(&Self::resolve_executable(&config.executable)?)?
+            Self::worker_digest(cache, &Self::resolve_executable(&config.executable)?)?
         );
         Ok(Self::document(cache, &source.bytes, &settings))
     }
@@ -64,8 +70,29 @@ impl CacheKey {
         which::which(path).map_err(|error| std::io::Error::new(std::io::ErrorKind::NotFound, error))
     }
 
+    pub(super) fn worker_digest(
+        cache: &PersistentDocumentCache,
+        path: &Path,
+    ) -> std::io::Result<String> {
+        let _trace = crate::multi_format::debug_trace::DebugTrace::start("cache.worker_check");
+        #[cfg(target_os = "macos")]
+        {
+            cache.worker_digest.read(path)
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            let _ = cache;
+            Self::executable_digest(path)
+        }
+    }
+
+    #[cfg(any(test, not(target_os = "macos")))]
     pub(super) fn executable_digest(path: &Path) -> Result<String, std::io::Error> {
-        let mut file = std::fs::File::open(path)?;
+        Self::file_digest(&mut std::fs::File::open(path)?)
+    }
+
+    fn file_digest(file: &mut std::fs::File) -> Result<String, std::io::Error> {
+        let _trace = crate::multi_format::debug_trace::DebugTrace::start("cache.executable_digest");
         let mut digest = Sha256::new();
         let mut buffer = [0_u8; 65536];
         loop {

@@ -151,5 +151,6 @@ check-subagent-harness:
 
 # Ensure KDV/KUC preview entrypoints stay vendor-runtime independent
 document-surface-boundary-check:
+    python3 -m unittest discover -s scripts -p test_kuc_consumer_graph.py
     CARGO="{{CARGO}}" {{RTK_CMD}}bash scripts/document-surface-boundary-check.sh
     {{RTK_CMD}}{{CARGO}} test -p kdv-storybook --locked no_reintroduced_manual_storybook_action_contracts -- --test-threads=1

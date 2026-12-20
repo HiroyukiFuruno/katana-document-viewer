@@ -2758,7 +2758,7 @@ dependencies = [
 
 [[package]]
 name = "katana-document-viewer"
-version = "0.5.15"
+version = "0.5.16"
 dependencies = [
  "cap-std",
  "cosmic-text",
@@ -2897,9 +2897,9 @@ checksum = "cc7e5d560e16d2b9dcc26c30eebb1f6fe7f5e43ebdfaded7d84019ee43babc44"
 
 [[package]]
 name = "katana-ui-core"
-version = "0.8.4"
+version = "0.8.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8559c1713e2f6f5aaa6060976cf2117c4cf53e8eacb80c11570570e842ff3e93"
+checksum = "dc1b32f9e2a938ac2672b912f1cd9a5c90aae1018648045c41fa3e86a8a92b3a"
 dependencies = [
  "cosmic-text",
  "image",
@@ -2915,7 +2915,7 @@ dependencies = [
 
 [[package]]
 name = "kdv-linter"
-version = "0.5.15"
+version = "0.5.16"
 dependencies = [
  "ignore",
  "proc-macro2",
@@ -2926,7 +2926,7 @@ dependencies = [
 
 [[package]]
 name = "kdv-storybook"
-version = "0.5.15"
+version = "0.5.16"
 dependencies = [
  "image",
  "katana-document-viewer",
@@ -3023,9 +3023,9 @@ checksum = "7a79a3332a6609480d7d0c9eab957bca6b455b91bb84e66d19f5ff66294b85b8"
 
 [[package]]
 name = "libc"
-version = "0.2.191"
+version = "0.2.192"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a"
+checksum = "8cccbe505377e09edd634cc071be482879f2a2c6e8503a71693da34dba924308"
 
 [[package]]
 name = "libfuzzer-sys"

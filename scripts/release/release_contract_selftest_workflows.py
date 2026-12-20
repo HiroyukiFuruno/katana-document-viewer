@@ -10,9 +10,15 @@ from release_contract_recipes import registry_consumer_contract_errors, staged_p
 from release_contract_workflows import release_workflow_errors, v8_cache_refresh_errors
 
 def self_test_workflows() -> None:
+    sidebar_setup = (
+        "sudo apt-get install -y strace",
+        'KDV_SIDEBAR_FILE_TRACE="$RUNNER_TEMP/storybook-sidebar-files.trace" \\',
+        'KDV_SIDEBAR_DIAGNOSTIC="$RUNNER_TEMP/storybook-sidebar-diagnostics.json" \\',
+        "xvfb-run -a just storybook-release-acceptance-artifacts",
+    )
     release_preflight = "\n".join(
         (
-            "xvfb-run -a just storybook-release-acceptance-artifacts",
+            *sidebar_setup,
             'cp -a target/acceptance/preview-crop-reference/. "$RUNNER_TEMP/storybook-preview-crop-diagnostics/"',
             "cargo clean --profile dev",
             "cargo clean --profile release",
@@ -23,12 +29,14 @@ def self_test_workflows() -> None:
             "uses: actions/upload-artifact@v4",
             "path: target/acceptance/preview-crop-reference",
             "${{ runner.temp }}/storybook-preview-crop-diagnostics",
+            "${{ runner.temp }}/storybook-sidebar-files.trace",
+            "${{ runner.temp }}/storybook-sidebar-diagnostics.json",
             "if-no-files-found: warn",
         )
     )
     release_workflow = "\n".join(
         (
-            "xvfb-run -a just storybook-release-acceptance-artifacts",
+            *sidebar_setup,
             'cp -a target/acceptance/preview-crop-reference/. "$RUNNER_TEMP/storybook-preview-crop-diagnostics/"',
             "cargo clean --profile dev",
             "cargo clean --profile release",
@@ -41,6 +49,8 @@ def self_test_workflows() -> None:
             "uses: actions/upload-artifact@v4",
             "path: target/acceptance/preview-crop-reference",
             "${{ runner.temp }}/storybook-preview-crop-diagnostics",
+            "${{ runner.temp }}/storybook-sidebar-files.trace",
+            "${{ runner.temp }}/storybook-sidebar-diagnostics.json",
             "if-no-files-found: warn",
             "name: Create GitHub Release",
             "name: Publish crates.io",
@@ -91,6 +101,14 @@ def self_test_workflows() -> None:
             "${{ runner.temp }}/storybook-preview-crop-diagnostics\n", ""
         ),
     )
+    for marker in (
+        *sidebar_setup[:-1],
+        "\\",
+        "${{ runner.temp }}/storybook-sidebar-files.trace",
+        "${{ runner.temp }}/storybook-sidebar-diagnostics.json",
+    ):
+        assert release_workflow_errors(release_preflight, release_workflow.replace(marker, "", 1))
+        assert release_workflow_errors(release_preflight.replace(marker, "", 1), release_workflow)
     v8_cache_workflow = "\n".join(
         (
             "uses: Swatinem/rust-cache@v2",

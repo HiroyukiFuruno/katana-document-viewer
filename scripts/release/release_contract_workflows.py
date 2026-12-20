@@ -77,6 +77,21 @@ def release_workflow_errors(preflight: str, release: str) -> list[str]:
             errors.append(
                 f"{label} must upload preview-crop diagnostics after a failed release gate."
             )
+        setup = workflow[:artifact_position]
+        commands = re.sub(r"\\\n[ \t]*", "", setup + artifact_command).splitlines()
+        trace_env = (
+            'KDV_SIDEBAR_FILE_TRACE="$RUNNER_TEMP/storybook-sidebar-files.trace" '
+            'KDV_SIDEBAR_DIAGNOSTIC="$RUNNER_TEMP/storybook-sidebar-diagnostics.json"'
+        )
+        if (
+            "sudo apt-get install -y strace" not in setup
+            or not commands or commands[-1].strip() != f"{trace_env} {artifact_command}"
+            or "${{ runner.temp }}/storybook-sidebar-files.trace" not in diagnostic
+            or "${{ runner.temp }}/storybook-sidebar-diagnostics.json" not in diagnostic
+        ):
+            errors.append(
+                f"{label} must collect the first large-sidebar strace and diagnostic JSON."
+            )
     release_created = release.find("name: Create GitHub Release")
     cleanup = release.find("name: Audit merged remote release branch")
     publish = release.find("name: Publish crates.io")
@@ -126,7 +141,11 @@ def kuc_guard_consistency_errors(recovery_scanner: str, boundary_check: str) -> 
     match = re.search(r'^KUC_REGISTRY_VERSION = "([0-9]+\.[0-9]+\.[0-9]+)"$', recovery_scanner, re.MULTILINE)
     if match is None or match.group(1) != KUC_VERSION:
         errors.append("recovery DoD KUC version must match the release contract")
-    for resolver in ("resolve_cargo_package_root", "resolve_cargo_package_tree"):
-        if f'{resolver} katana-ui-core registry+ "$kuc_version"' not in boundary_check:
-            errors.append(f"document boundary {resolver} must use the declared KUC version")
+    if 'python3 "$script_dir/kuc_consumer_graph.py" "$kuc_version"' not in boundary_check:
+        errors.append("document boundary must check the registry graph at the declared KUC version")
+    if any(token in boundary_check for token in (
+        "manifest_path", "resolve_cargo_package_root", "kuc_core_source_root",
+        "check_file_tree_facade_contract", "katana-ui-core/src", "pub mod raster_host",
+    )):
+        errors.append("document boundary must not depend on KUC implementation sources")
     return errors
