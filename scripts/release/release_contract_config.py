@@ -42,11 +42,11 @@ FIXED_SELECTED_ENGINES = {
 }
 FIXED_ENGINE_TRANSITIVES = {"ironcalc_base": "0.9.1"}
 LINUX_SANDBOX_DEPENDENCIES = {
-    "libc": "0.2.191",
+    "libc": "0.2.192",
     "seccompiler": "0.5.0",
     "skarn-sandbox": "1.0.1",
 }
-KUC_VERSION = "0.8.4"
+KUC_VERSION = "0.8.5"
 KUC_DECLARED_VERSION = f"={KUC_VERSION}"
 MULTI_FORMAT_SOURCES = (
     "crates/katana-document-viewer/src/multi_format/artifact.rs",

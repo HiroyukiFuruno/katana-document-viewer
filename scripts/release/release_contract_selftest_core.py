@@ -79,7 +79,7 @@ def self_test_multi_format() -> str:
                 'hayro = "=0.10.0"',
                 'office2pdf = { package = "office2pdf", version = "=0.7.0" }',
                 'ironcalc = "=0.9.1"',
-                'libc = "=0.2.191"',
+                'libc = "=0.2.192"',
                 'seccompiler = "=0.5.0"',
                 'skarn-sandbox = "=1.0.1"',
                 f'katana-ui-core = {{ version = "{KUC_DECLARED_VERSION}", features = ["raster-host"] }}',
