@@ -18,9 +18,23 @@ def evidence_upload_errors(workflow: str) -> list[str]:
     if names.count(name) != 1:
         return ["acceptance evidence upload must exist exactly once"]
     index = names.index(name)
+    verify_name = "Verify Storybook acceptance evidence before upload"
+    if names.count(verify_name) != 1:
+        return ["acceptance evidence must be verified exactly once before upload"]
+    verify_index = names.index(verify_name)
     before_cleanup = names.index("Free release verification build outputs")
-    if not names.index("Release verify") < index < before_cleanup:
+    if not names.index("Release verify") < verify_index < index < before_cleanup:
         errors.append("acceptance evidence must be uploaded after verification and before cleanup")
+    if verify_index + 1 != index:
+        errors.append("acceptance evidence verification must immediately precede upload")
+    if re.search(r"(?m)^        if:\s*(?!success\(\))", steps[verify_index]):
+        errors.append("acceptance evidence verification must run on success")
+    verify_command = (
+        "acceptance_provenance_contract.py verify --receipt "
+        "target/acceptance/source-provenance.json"
+    )
+    if verify_command not in steps[verify_index]:
+        errors.append("acceptance provenance must be verified immediately before upload")
     step = steps[index]
     if re.search(r"(?m)^        if:\s*(?!success\(\))", step):
         errors.append("acceptance evidence upload must run on success")
@@ -61,6 +75,15 @@ class ReleaseAcceptanceEvidenceTest(unittest.TestCase):
         )
         self.assertTrue(evidence_upload_errors(without_acceptance))
         self.assertTrue(evidence_upload_errors(failure_only))
+        without_verify = self.workflow.replace(
+            "Verify Storybook acceptance evidence before upload", "Unverified acceptance evidence"
+        )
+        self.assertTrue(evidence_upload_errors(without_verify))
+        failure_only_verify = self.workflow.replace(
+            "- name: Verify Storybook acceptance evidence before upload\n",
+            "- name: Verify Storybook acceptance evidence before upload\n        if: failure()\n",
+        )
+        self.assertTrue(evidence_upload_errors(failure_only_verify))
 
 
 if __name__ == "__main__":

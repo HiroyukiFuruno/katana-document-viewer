@@ -132,6 +132,9 @@ jobs:
             ${{ runner.temp }}/storybook-sidebar-diagnostics.json
           if-no-files-found: warn
 
+      - name: Verify Storybook acceptance evidence before upload
+        run: python3 scripts/release/acceptance_provenance_contract.py verify --receipt target/acceptance/source-provenance.json
+
       - name: Upload Storybook acceptance evidence
         uses: actions/upload-artifact@v4
         with:
