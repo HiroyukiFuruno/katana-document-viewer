@@ -6,7 +6,7 @@
 
 <p align="center">
   Vendor-neutral Markdown viewer and export library for
-  <a href="https://github.com/HiroyukiFuruno/KatanA">KatanA</a>.
+  <a href="https://github.com/yukiyukiyukihiro/KatanA">KatanA</a>.
 </p>
 
 <p align="center">
@@ -15,7 +15,7 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
-  <a href="https://github.com/HiroyukiFuruno/katana-document-viewer/actions/workflows/test-and-build.yml"><img src="https://github.com/HiroyukiFuruno/katana-document-viewer/actions/workflows/test-and-build.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/yukiyukiyukihiro/katana-document-viewer/actions/workflows/test-and-build.yml"><img src="https://github.com/yukiyukiyukihiro/katana-document-viewer/actions/workflows/test-and-build.yml/badge.svg" alt="CI"></a>
   <img src="https://img.shields.io/badge/status-scaffolding-orange" alt="Status: scaffolding">
 </p>
 
@@ -68,7 +68,7 @@ before allowing the push. Invalid references fail before expensive quality
 checks; delegate failures still reject the push.
 
 After a published GitHub Release, run
-`python3 scripts/release/post-release-cleanup.py --repo HiroyukiFuruno/katana-document-viewer --version vX.Y.Z --scope local --apply`
+`python3 scripts/release/post-release-cleanup.py --repo yukiyukiyukihiro/katana-document-viewer --version vX.Y.Z --scope local --apply`
 from a clean checkout. The default mode is audit-only; `--apply` removes only
 independently clean, merged, unused local worktrees and branches. The release
 workflow performs the corresponding safe remote release-branch cleanup.

@@ -49,8 +49,8 @@ from `../katana-ui-core` with `#[path = ...]`.
 The KUC dependency proof is:
 
 ```text
-katana-ui-core = { git = "https://github.com/HiroyukiFuruno/katana-ui-core.git", tag = "v0.1.1" }
-katana-ui-core-storybook = { git = "https://github.com/HiroyukiFuruno/katana-ui-core.git", tag = "v0.1.1" }
+katana-ui-core = { git = "https://github.com/yukiyukiyukihiro/katana-ui-core.git", tag = "v0.1.1" }
+katana-ui-core-storybook = { git = "https://github.com/yukiyukiyukihiro/katana-ui-core.git", tag = "v0.1.1" }
 ```
 
 `Cargo.lock` must pin both packages to

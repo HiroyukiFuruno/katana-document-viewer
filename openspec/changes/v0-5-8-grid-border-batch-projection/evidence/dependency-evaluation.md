@@ -6,7 +6,7 @@ override was introduced.
 ## KatanA sibling dependencies
 
 - `katana-ui-core` `0.4.0` was verified through `cargo info katana-ui-core@0.4.0` and the
-  public [v0.4.0 release](https://github.com/HiroyukiFuruno/katana-ui-core/releases/tag/v0.4.0).
+  public [v0.4.0 release](https://github.com/yukiyukiyukihiro/katana-ui-core/releases/tag/v0.4.0).
   Its release adds a V2 consumer artifact-plan API while retaining the V1 consumer contract.
   KDV does not consume the new V2 API. The exact KDV pin is updated from `=0.3.17` to `=0.4.0`.
 - `katana-render-runtime` was refreshed from `0.4.20` to the compatible published `0.4.21` by

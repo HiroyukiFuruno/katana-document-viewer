@@ -16,7 +16,7 @@ mainの `rtk proxy cargo update --dry-run` は「latest compatibleへの更新0�
 
 mainが `rtk proxy env CARGO_BUILD_JOBS=1 JOBS=1 cargo outdated --workspace --root-deps-only --format json` を実行してexit0を確認。kdv-linter/katana-document-viewer/kdv-storybookの3crateともdependencies=[]であり、この直接依存監査では追加candidateは0件。lock SHA3b28f987は不変、manifestのversion差分も既存候補のまま。raw: `dependency-major-final-audit.json` / `.log`。推移依存generic-arrayの既知exact境界は解消したと扱わず、path/git overrideも加えていない。
 
-公開参照: https://github.com/HiroyukiFuruno/katana-ui-core/releases/tag/v0.4.1 、https://crates.io/crates/katana-ui-core/0.4.1 。
+公開参照: https://github.com/yukiyukiyukihiro/katana-ui-core/releases/tag/v0.4.1 、https://crates.io/crates/katana-ui-core/0.4.1 。
 
 ## 対象と判定
 

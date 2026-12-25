@@ -1,6 +1,6 @@
 # PR62 計測二重加算の回帰
 
-指摘: https://github.com/HiroyukiFuruno/katana-document-viewer/pull/62#discussion_r4172140862
+指摘: https://github.com/yukiyukiyukihiro/katana-document-viewer/pull/62#discussion_r4172140862
 
 ## 原因と範囲
 

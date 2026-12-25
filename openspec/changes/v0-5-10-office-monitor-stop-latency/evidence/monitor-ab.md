@@ -1,6 +1,6 @@
 # Issue #59 Office監視待機の局所A/B
 
-対象Issue: https://github.com/HiroyukiFuruno/katana-document-viewer/issues/59
+対象Issue: https://github.com/yukiyukiyukihiro/katana-document-viewer/issues/59
 
 ## 条件
 

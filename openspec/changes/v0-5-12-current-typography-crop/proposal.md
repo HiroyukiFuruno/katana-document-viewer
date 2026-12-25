@@ -24,4 +24,4 @@ Issue #58 の current KatanA Typography 候補に対し、Python provenance 検�
 
 ## Impact
 
-Storybook の test-only helper、Justfile、評価導線の文書、workspace 版番号と release 契約、公開KRR依存、作業証跡ハーネスの機械入力と回帰。KDV自身の製品runtimeソース/public API/reference/画像geometry/採点閾値は変更しない。Issue: https://github.com/HiroyukiFuruno/katana-document-viewer/issues/58
+Storybook の test-only helper、Justfile、評価導線の文書、workspace 版番号と release 契約、公開KRR依存、作業証跡ハーネスの機械入力と回帰。KDV自身の製品runtimeソース/public API/reference/画像geometry/採点閾値は変更しない。Issue: https://github.com/yukiyukiyukihiro/katana-document-viewer/issues/58

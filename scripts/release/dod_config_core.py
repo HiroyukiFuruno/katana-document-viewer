@@ -115,8 +115,8 @@ HUMAN_ACCEPTANCE_NOTE_FORBIDDEN_MARKERS = (
     "screenshot / score gate",
 )
 PENDING_ACCEPTANCE_REQUIRED_OPEN_FEEDBACK_IDS = ("UF-040", "UF-042")
-KUC_ISSUE_7_URL = "https://github.com/HiroyukiFuruno/katana-ui-core/issues/7"
-KUC_ISSUE_8_URL = "https://github.com/HiroyukiFuruno/katana-ui-core/issues/8"
+KUC_ISSUE_7_URL = "https://github.com/yukiyukiyukihiro/katana-ui-core/issues/7"
+KUC_ISSUE_8_URL = "https://github.com/yukiyukiyukihiro/katana-ui-core/issues/8"
 KUC_CARGO_GIT_URL = "https://github.com/HiroyukiFuruno/katana-ui-core.git"
 KUC_CARGO_TAG = "v0.1.4"
 KUC_CARGO_VERSION = "0.1.4"

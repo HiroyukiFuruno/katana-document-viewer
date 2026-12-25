@@ -23,6 +23,6 @@
 - `/opt/homebrew/bin/just check`: 成功。
 - `/opt/homebrew/bin/just release-governance-check`: 成功。最終helper変更後に直接self-test、`cargo fmt --all -- --check`、`git diff --check`も成功。
 - v0.5.14 remote release branchは存在を確認し、この作業中に削除していない。
-- [PR #79](https://github.com/HiroyukiFuruno/katana-document-viewer/pull/79) のマージコミットは `b2a5d7a8e27f528444efbad1ff9dacec866d4b25`。
-- [Codexレビュー指摘への返信](https://github.com/HiroyukiFuruno/katana-document-viewer/pull/79#discussion_r4807332796)。レビューthreadは1件中1件解決済み。
-- [Issue #78](https://github.com/HiroyukiFuruno/katana-document-viewer/issues/78) はClose済み。リモートの `release/v0.5.14` は保持。
+- [PR #79](https://github.com/yukiyukiyukihiro/katana-document-viewer/pull/79) のマージコミットは `b2a5d7a8e27f528444efbad1ff9dacec866d4b25`。
+- [Codexレビュー指摘への返信](https://github.com/yukiyukiyukihiro/katana-document-viewer/pull/79#discussion_r4807332796)。レビューthreadは1件中1件解決済み。
+- [Issue #78](https://github.com/yukiyukiyukihiro/katana-document-viewer/issues/78) はClose済み。リモートの `release/v0.5.14` は保持。
