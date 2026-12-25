@@ -1,4 +1,6 @@
-use super::{PersistentCacheError, PersistentDocumentCache, key::CacheKey};
+use super::{
+    PersistentCacheError, PersistentCacheOperation, PersistentDocumentCache, key::CacheKey,
+};
 use cap_std::fs::{Dir, OpenOptions};
 use std::fs::File;
 use std::io::Read;
@@ -27,6 +29,10 @@ impl PersistentDocumentCache {
     }
 
     pub(super) fn lock(&self) -> Result<File, PersistentCacheError> {
+        PersistentCacheOperation::DirectoryCheck.context(self.lock_directory())
+    }
+
+    fn lock_directory(&self) -> Result<File, PersistentCacheError> {
         self.root_identity.validate(&self.root)?;
         let directory = self.root_identity.directory();
         if directory
@@ -52,7 +58,7 @@ impl PersistentDocumentCache {
 
     pub(super) fn load(&self, key: &str) -> Result<Option<Vec<u8>>, PersistentCacheError> {
         let _lock = self.lock()?;
-        self.load_locked(key)
+        PersistentCacheOperation::Read.context(self.load_locked(key))
     }
 
     pub(super) fn load_locked(&self, key: &str) -> Result<Option<Vec<u8>>, PersistentCacheError> {
@@ -111,7 +117,7 @@ impl PersistentDocumentCache {
 
     pub(super) fn save(&self, key: &str, bytes: &[u8]) -> Result<(), PersistentCacheError> {
         let _lock = self.lock()?;
-        self.save_locked(key, bytes)
+        PersistentCacheOperation::Write.context(self.save_locked(key, bytes))
     }
 
     pub(super) fn save_locked(&self, key: &str, bytes: &[u8]) -> Result<(), PersistentCacheError> {

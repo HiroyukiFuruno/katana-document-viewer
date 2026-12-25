@@ -1,9 +1,9 @@
-use super::{PersistentCacheError, PersistentDocumentCache};
+use super::{PersistentCacheError, PersistentCacheOperation, PersistentDocumentCache};
 
 impl PersistentDocumentCache {
     pub fn used_bytes(&self) -> Result<u64, PersistentCacheError> {
         let _lock = self.lock()?;
-        self.used_bytes_locked()
+        PersistentCacheOperation::Read.context(self.used_bytes_locked())
     }
 
     pub(super) fn used_bytes_locked(&self) -> Result<u64, PersistentCacheError> {
@@ -24,7 +24,7 @@ impl PersistentDocumentCache {
 
     pub fn clear(&self) -> Result<(), PersistentCacheError> {
         let _lock = self.lock()?;
-        self.clear_locked()
+        PersistentCacheOperation::Clear.context(self.clear_locked())
     }
 
     pub(super) fn clear_locked(&self) -> Result<(), PersistentCacheError> {

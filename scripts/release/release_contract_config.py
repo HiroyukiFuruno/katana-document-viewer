@@ -7,13 +7,11 @@ from toml_compat import loads as toml_loads
 VERSION_RE = re.compile(r"^v(?P<major>0|[1-9][0-9]*)\.(?P<minor>0|[1-9][0-9]*)\.(?P<patch>0|[1-9][0-9]*)$")
 REGISTRY_SOURCE = "registry+https://github.com/rust-lang/crates.io-index"
 RELEASE_CONTRACT = "multi-format-viewer"
-KRR_MIN_VERSION = (0, 4, 26)
+KRR_MIN_VERSION = (0, 4, 28)
 # Cargoの裸のバージョン指定はcaret互換のため、KRRを完全固定しない。
 KRR_DECLARED_VERSION = ".".join(map(str, KRR_MIN_VERSION))
 KRR_VERSION_REQUIREMENT = f"^{KRR_DECLARED_VERSION}"
 KRR_LOCK_VERSION_RE = re.compile(r"^(?P<major>[0-9]+)\.(?P<minor>[0-9]+)\.(?P<patch>[0-9]+)$")
-V8_VERSION = "152.2.0"
-V8_DECLARED_VERSION = f"={V8_VERSION}"
 ADAPTER_SOURCES = (
     "crates/katana-document-viewer/src/browser_session.rs",
     "crates/katana-document-viewer/src/browser_session_command_coalescing.rs",
@@ -46,7 +44,7 @@ LINUX_SANDBOX_DEPENDENCIES = {
     "seccompiler": "0.5.0",
     "skarn-sandbox": "1.0.1",
 }
-KUC_VERSION = "0.8.5"
+KUC_VERSION = "0.9.0"
 KUC_DECLARED_VERSION = f"={KUC_VERSION}"
 MULTI_FORMAT_SOURCES = (
     "crates/katana-document-viewer/src/multi_format/artifact.rs",
@@ -76,6 +74,10 @@ MULTI_FORMAT_TESTS = (
     "crates/katana-document-viewer/tests/multi_format_pdf_contract.rs",
     "crates/katana-document-viewer/tests/multi_format_source_contract.rs",
     "crates/katana-document-viewer/tests/multi_format_xlsx_contract.rs",
+    "crates/katana-document-viewer/tests/xlsx_contract/fixtures.rs",
+    "crates/katana-document-viewer/tests/xlsx_contract/invalid_packages.rs",
+    "crates/katana-document-viewer/tests/xlsx_contract/materialization.rs",
+    "crates/katana-document-viewer/tests/persistent_cache_io_contract.rs",
 )
 FORBIDDEN_ENGINE_PACKAGES = {
     "chromiumoxide",

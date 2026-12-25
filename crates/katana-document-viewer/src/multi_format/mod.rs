@@ -130,8 +130,8 @@ mod cancellation;
 pub use pdf_adapter::PdfViewerSession;
 pub use pdf_error::PdfViewerError;
 pub use persistent_cache::{
-    PersistentCacheError, PersistentDocumentCache, PersistentOfficeViewerSession,
-    PersistentPdfViewerSession,
+    PersistentCacheError, PersistentCacheOperation, PersistentDocumentCache,
+    PersistentOfficeViewerSession, PersistentPdfViewerSession,
 };
 pub use resource_metrics::DocumentResourceSnapshot;
 pub use source::{

@@ -3,6 +3,8 @@ use thiserror::Error;
 
 #[path = "persistent_cache_directory.rs"]
 mod directory;
+#[path = "persistent_cache_io.rs"]
+mod io_context;
 #[path = "persistent_cache_key.rs"]
 mod key;
 #[path = "persistent_cache_payload_codec.rs"]
@@ -15,6 +17,7 @@ mod sessions;
 mod store;
 #[path = "persistent_cache_temporary.rs"]
 mod temporary;
+pub use io_context::PersistentCacheOperation;
 pub use sessions::{PersistentOfficeViewerSession, PersistentPdfViewerSession};
 
 #[derive(Debug, Error)]
@@ -89,16 +92,17 @@ impl PersistentDocumentCache {
         if environment_revision.is_empty() {
             return Err(PersistentCacheError::InvalidEnvironmentRevision);
         }
-        let root = std::path::absolute(root)?;
-        Self::prepare(&root)?;
-        let root = std::fs::canonicalize(root)?;
-        let root_identity = root_identity::DirectoryIdentity::new(&root)?;
+        use PersistentCacheOperation::{DirectoryCheck, EngineCheck};
+        let root = DirectoryCheck.context(std::path::absolute(root))?;
+        DirectoryCheck.context(Self::prepare(&root))?;
+        let root = DirectoryCheck.context(std::fs::canonicalize(root))?;
+        let root_identity = DirectoryCheck.context(root_identity::DirectoryIdentity::new(&root))?;
         Ok(Self {
             root,
             root_identity,
             max_bytes,
             environment_revision,
-            engine_revision: key::CacheKey::engine_revision()?,
+            engine_revision: EngineCheck.context(key::CacheKey::engine_revision())?,
             #[cfg(target_os = "macos")]
             worker_digest: key::WorkerDigest::default(),
         })

@@ -7,7 +7,7 @@ use std::time::Instant;
 use anyhow::{Context, Result, bail};
 use hayro::hayro_interpret::InterpreterSettings;
 use hayro::hayro_syntax::Pdf;
-use hayro::{RenderCache, RenderSettings, render};
+use hayro::{PixmapSettings, RenderCache, RenderSettings, render};
 use image::ImageFormat;
 use office_oxide::Document;
 use serde_json::json;
@@ -18,7 +18,10 @@ fn main() -> Result<()> {
         .next()
         .and_then(|value| value.into_string().ok())
         .context("mode must be `office` or `pdf`")?;
-    let input = args.next().map(PathBuf::from).context("input path is required")?;
+    let input = args
+        .next()
+        .map(PathBuf::from)
+        .context("input path is required")?;
     let output = args
         .next()
         .map(PathBuf::from)
@@ -58,14 +61,12 @@ fn evaluate_office(input: &Path, output: &Path) -> Result<()> {
     let ir_json = serde_json::to_vec_pretty(&ir).context("failed to serialize document IR")?;
 
     fs::write(output.join("document.html"), &html).context("failed to write HTML output")?;
-    fs::write(output.join("document.txt"), &plain_text)
-        .context("failed to write text output")?;
-    fs::write(output.join("document-ir.json"), &ir_json)
-        .context("failed to write IR output")?;
+    fs::write(output.join("document.txt"), &plain_text).context("failed to write text output")?;
+    fs::write(output.join("document-ir.json"), &ir_json).context("failed to write IR output")?;
 
     let metrics = json!({
         "engine": "office_oxide",
-        "engine_version": "0.1.8",
+        "engine_version": "0.1.17",
         "format": format!("{:?}", document.format()).to_lowercase(),
         "input_bytes": input_size,
         "sections": ir.sections.len(),
@@ -87,8 +88,8 @@ fn evaluate_pdf(input: &Path, output: &Path) -> Result<()> {
     let input_size = input_bytes.len();
 
     let parse_started = Instant::now();
-    let pdf = Pdf::new(input_bytes)
-        .map_err(|error| anyhow::anyhow!("failed to parse PDF: {error:?}"))?;
+    let pdf =
+        Pdf::new(input_bytes).map_err(|error| anyhow::anyhow!("failed to parse PDF: {error:?}"))?;
     let parse_elapsed = parse_started.elapsed();
 
     let interpreter_settings = InterpreterSettings::default();
@@ -99,9 +100,15 @@ fn evaluate_pdf(input: &Path, output: &Path) -> Result<()> {
     let mut page_render_microseconds = Vec::with_capacity(pdf.pages().len());
     for (index, page) in pdf.pages().iter().enumerate() {
         let page_started = Instant::now();
-        let transparent_png = render(page, &cache, &interpreter_settings, &render_settings)
-            .into_png()
-            .context("failed to encode rendered page")?;
+        let transparent_png = render(
+            page,
+            &cache,
+            &interpreter_settings,
+            &render_settings,
+            &PixmapSettings::default(),
+        )
+        .into_png()
+        .context("failed to encode rendered page")?;
         let png = flatten_png_on_white(&transparent_png)?;
         page_render_microseconds.push(page_started.elapsed().as_micros());
         rendered_bytes += png.len();
@@ -112,7 +119,7 @@ fn evaluate_pdf(input: &Path, output: &Path) -> Result<()> {
 
     let metrics = json!({
         "engine": "hayro",
-        "engine_version": "0.7.1",
+        "engine_version": "0.10.0",
         "format": "pdf",
         "input_bytes": input_size,
         "pages": pdf.pages().len(),

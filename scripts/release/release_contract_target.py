@@ -101,6 +101,9 @@ def lockfile_errors(lockfile: str) -> list[str]:
     checksum = package.get("checksum")
     if not isinstance(checksum, str) or not re.fullmatch(r"[0-9a-f]{64}", checksum):
         errors.append("katana-render-runtime crates.io lock entry must include a SHA-256 checksum.")
-    if any(package.get("name") == "v8" for package in lock.get("package", [])):
-        errors.append("Cargo.lock must not contain a separate V8 crate.")
+    viewers = [entry for entry in lock.get("package", [])
+               if entry.get("name") == "katana-document-viewer"]
+    if any(str(dep).split()[:1] == ["v8"] for viewer in viewers
+           for dep in viewer.get("dependencies", [])):
+        errors.append("KDV must not depend directly on V8.")
     return errors

@@ -97,7 +97,7 @@ def registry_consumer_contract_errors(root: Path) -> list[str]:
         errors.append("V8 registry consumer verifier is missing.")
     else:
         verifier = verifier_path.read_text(encoding="utf-8")
-        for token in ('"metadata"', '"build"', '"tree"', "verify_registry_consumer_link_checks"):
+        for token in ('"metadata"', '"build"', "verify_registry_consumer_link_checks"):
             if token not in verifier:
                 errors.append(f"V8 registry consumer verifier is missing {token}.")
     if not checks_path.is_file():
