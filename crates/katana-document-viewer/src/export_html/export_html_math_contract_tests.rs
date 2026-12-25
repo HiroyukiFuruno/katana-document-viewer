@@ -142,26 +142,29 @@ fn app_supplied_complete_theme_reaches_krr_math_svg() -> Result<(), Box<dyn std:
 
 #[test]
 fn inline_math_svg_must_render_full_expression() -> Result<(), Box<dyn std::error::Error>> {
-    let html = HtmlContractTestSupport::export_html("質量とエネルギーの等価原理: $E = mc^2$\n")?;
-    let inline_svg = extract_math_svg(&html, "span", "inline")
-        .ok_or("inline math should contain an svg element")?;
-
-    assert!(
-        inline_svg.contains(r#"data-latex="E = mc^2""#),
-        "inline math root metadata must keep the full expression: {inline_svg}"
-    );
-    assert_eq!(
-        extract_data_latex(&inline_svg).as_deref(),
-        Some("E = mc^2"),
-        "inline math svg should carry the full raw expression as data-latex: {inline_svg}"
-    );
-    assert!(
-        inline_svg.contains(r#"data-latex="=""#)
-            && inline_svg.contains(r#"data-latex="m""#)
-            && inline_svg.contains(r#"data-latex="c""#),
-        "inline math must render the full expression, not only the first token: {inline_svg}"
-    );
+    let full = inline_math_image("E = mc^2")?;
+    // 式の各部分を変えたとき、HTML に埋め込んだ SVG の描画に反映されることを確かめる。
+    for variant in ["E", "E + mc^2", "E = xc^2", "E = mx^2", "E = mc^3"] {
+        assert!(
+            full != inline_math_image(variant)?,
+            "unchanged output for {variant}"
+        );
+    }
     Ok(())
+}
+
+fn inline_math_image(source: &str) -> Result<image::RgbaImage, Box<dyn std::error::Error>> {
+    let markdown = format!("質量とエネルギーの等価原理: ${source}$\n");
+    let html = HtmlContractTestSupport::export_html(&markdown)?;
+    let svg = extract_math_svg(&html, "span", "inline").ok_or("missing inline SVG")?;
+    assert!(
+        svg.contains(&format!(r#"data-latex="{source}""#)),
+        "missing source: {source}"
+    );
+    let rendered = crate::export_surface_svg::SurfaceSvgRasterizer::rasterize(&svg, 1024)
+        .ok_or("invalid inline SVG")?;
+    assert!(rendered.image.pixels().any(|p| p[3] != 0));
+    Ok(rendered.image)
 }
 
 fn extract_math_svg(html: &str, tag: &str, role: &str) -> Option<String> {
@@ -171,14 +174,6 @@ fn extract_math_svg(html: &str, tag: &str, role: &str) -> Option<String> {
     let svg_start = remainder.find("<svg")?;
     let svg_end = remainder[svg_start..].find("</svg>")?;
     Some(remainder[svg_start..svg_start + svg_end + "</svg>".len()].to_string())
-}
-
-fn extract_data_latex(svg: &str) -> Option<String> {
-    let marker = "data-latex=\"";
-    let start = svg.find(marker)?;
-    let value_start = start + marker.len();
-    let value_end = svg[value_start..].find('\"')? + value_start;
-    Some(svg[value_start..value_end].to_string())
 }
 
 fn assert_math_svg_uses_color(svg: &str, expected: &str) {

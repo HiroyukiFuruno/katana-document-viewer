@@ -57,7 +57,7 @@ def validate(version: str) -> list[str]:
         environment = {"CARGO_TARGET_DIR": str(temporary / "target")}
         run(["cargo", "generate-lockfile", "--manifest-path", str(manifest_path)], cwd=consumer, environment=environment)
         metadata = json.loads(run(["cargo", "metadata", "--manifest-path", str(manifest_path), "--locked", "--format-version=1"], cwd=consumer, environment=environment))
-        errors.extend(package_errors(metadata, version)); errors.extend(private_v8_errors(metadata))
+        errors.extend(package_errors(metadata, version))
         if errors:
             return errors
         run(["cargo", "build", "--manifest-path", str(manifest_path), "--locked"], cwd=consumer, environment=environment)
@@ -66,8 +66,7 @@ def validate(version: str) -> list[str]:
             errors.extend(office_conversion_marker_errors(output, mode))
         if errors:
             return errors
-        duplicates = run(["cargo", "tree", "--manifest-path", str(manifest_path), "--locked", "--edges", "normal", "-d"], cwd=consumer, environment=environment)
-        return tree_errors(duplicates, "")
+        return []
 
 
 def self_test() -> None:

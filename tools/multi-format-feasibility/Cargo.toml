@@ -8,7 +8,7 @@ publish = false
 
 [dependencies]
 anyhow = "1"
-hayro = "=0.7.1"
+hayro = "=0.10.0"
 image = { version = "=0.25.10", default-features = false, features = ["png"] }
-office_oxide = { version = "=0.1.8", default-features = false }
+office_oxide = { version = "=0.1.17", default-features = false }
 serde_json = "1"

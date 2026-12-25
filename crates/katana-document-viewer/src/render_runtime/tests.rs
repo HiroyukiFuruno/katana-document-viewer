@@ -3,6 +3,11 @@ use super::{
 };
 use crate::render_runtime::test_env::RenderRuntimeTestEnv;
 
+fn visible_pixels(svg: &str) -> Option<usize> {
+    crate::export_surface_svg::SurfaceSvgRasterizer::rasterize(svg, 1024)
+        .map(|surface| surface.image.pixels().filter(|pixel| pixel[3] != 0).count())
+}
+
 #[test]
 fn krr_runtime_renders_tex_to_svg_without_parsing_markdown_ast()
 -> Result<(), Box<dyn std::error::Error>> {
@@ -17,10 +22,14 @@ fn krr_runtime_renders_tex_to_svg_without_parsing_markdown_ast()
                     svg.contains(r#"data-latex="E = mc^2""#),
                     "root svg metadata must keep the full input: {svg}"
                 );
-                assert!(
-                    svg.contains(r#"data-latex="=""#) && svg.contains(r#"data-latex="m""#),
-                    "KRR must render the full inline expression instead of the first token only: {svg}"
-                );
+                let first = KrrRenderRuntimeAdapter
+                    .render(KrrRenderRequest::math_tex("E", KrrMathMode::Inline));
+                let first_ink = first
+                    .svg_payload()
+                    .and_then(visible_pixels)
+                    .ok_or("missing E")?;
+                assert!(first_ink > 0);
+                assert!(visible_pixels(&svg).ok_or("invalid inline SVG")? > first_ink);
             }
             KrrRenderPayload::Raw(raw) => {
                 return Err(std::io::Error::other(format!("expected svg, got raw: {raw}")).into());

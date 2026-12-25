@@ -86,3 +86,26 @@ fn unknown_generation_does_not_allow_a_cached_digest() -> TestResult {
     assert_eq!(cache.cached(&version)?, None);
     Ok(())
 }
+
+#[test]
+fn a_failed_writer_prevents_reusing_a_digest() {
+    let cache = WorkerDigest::default();
+    let writer = cache.clone();
+    let failed = std::thread::spawn(move || {
+        let _guard = writer.0.lock();
+        std::panic::resume_unwind(Box::new(()));
+    });
+    assert!(failed.join().is_err());
+    assert!(matches!(cache.slot(), Err(e) if e.kind() == std::io::ErrorKind::Other));
+}
+
+#[test]
+fn reading_without_a_file_generation_never_populates_the_cache() -> TestResult {
+    // devfs はファイルの書き込み世代を提供しない。
+    let path = std::path::Path::new("/dev/null");
+    let cache = WorkerDigest::default();
+    assert_eq!(Version::read(&File::open(path)?)?.generation, None);
+    assert_eq!(cache.read(path)?, CacheKey::digest(b""));
+    assert!(cache.slot()?.is_none());
+    Ok(())
+}

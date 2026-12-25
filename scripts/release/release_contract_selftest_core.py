@@ -136,7 +136,10 @@ checksum = "0000000000000000000000000000000000000000000000000000000000000000"
     duplicate_package = registry_lock.split("[[package]]", maxsplit=1)[1]
     assert lockfile_errors(registry_lock + "\n[[package]]" + duplicate_package)
     assert lockfile_errors(registry_lock.replace(REGISTRY_SOURCE, "path+file:///tmp/krr"))
-    assert lockfile_errors(registry_lock + '\n[[package]]\nname = "v8"\nversion = "152.2.0"\n')
+    v8 = '\n[[package]]\nname = "v8"\nversion = "152.2.0"\n'
+    assert not lockfile_errors(registry_lock + v8)
+    viewer = '\n[[package]]\nname = "katana-document-viewer"\nversion = "0.5.17"\n'
+    assert lockfile_errors(registry_lock + viewer + 'dependencies = ["v8 152.2.0"]\n' + v8)
     assert lockfile_errors(
         registry_lock.replace(
             "0000000000000000000000000000000000000000000000000000000000000000",

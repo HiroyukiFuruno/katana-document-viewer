@@ -62,7 +62,7 @@ coverage-focus source test_filter:
 check:
     {{VERIFICATION_STATE}} run --stage check
 
-_check: release-contract-source-check fmt-check build-cache-script-test lint ast-lint storybook-entrypoint-check document-surface-boundary-check test release-target-script-test multi-format-scorecard-script-test multi-format-scorecard-check data-descriptor-fixture-check office-profiling-stage-check office-performance-harness-check office-fidelity-harness-check office2pdf-upstream-monitor-check v8-runtime-check check-subagent-harness current-preview-crop-verifier-test
+_check: release-contract-source-check fmt-check ast-lint build-cache-script-test lint storybook-entrypoint-check document-surface-boundary-check test release-target-script-test multi-format-scorecard-script-test multi-format-scorecard-check data-descriptor-fixture-check office-profiling-stage-check office-performance-harness-check office-fidelity-harness-check office2pdf-upstream-monitor-check v8-runtime-check check-subagent-harness current-preview-crop-verifier-test
     @echo "checks passed"
 
 build-cache-script-test:

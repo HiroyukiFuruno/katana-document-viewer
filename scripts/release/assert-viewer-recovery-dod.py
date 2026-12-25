@@ -148,7 +148,7 @@ except ModuleNotFoundError:
 
 # この公開入口にある宣言値を、source-bound release contract が参照する。
 # 設定自体は責務別モジュールへ移しても、この値は入口に残す。
-KUC_REGISTRY_VERSION = "0.8.5"
+KUC_REGISTRY_VERSION = "0.9.0"
 
 def main() -> int:
     try:

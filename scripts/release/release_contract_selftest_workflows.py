@@ -153,7 +153,7 @@ def self_test_publish_and_lock(workspace_manifest: str) -> None:
             "KrrMathRenderEngine::render_display_svg", encoding="utf-8"
         )
         (root / "scripts/release/verify-registry-consumer-link.py").write_text(
-            '"metadata"\n"build"\n"tree"\nimport verify_registry_consumer_link_checks\n',
+            '"metadata"\n"build"\nimport verify_registry_consumer_link_checks\n',
             encoding="utf-8",
         )
         checks = root / "scripts/release/verify_registry_consumer_link_checks.py"

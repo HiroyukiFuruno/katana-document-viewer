@@ -1,12 +1,14 @@
 use super::{CachedPage, PersistentOfficeViewerSession};
 use crate::multi_format::office_worker_parent::trace::start_trace_session;
 use crate::multi_format::office_worker_parent::{OfficeWorkerOutput, OfficeWorkerRunner};
+use crate::multi_format::persistent_cache::PersistentCacheOperation::WorkerCheck;
 use crate::multi_format::persistent_cache::{
     PersistentCacheError, PersistentDocumentCache, key::CacheKey, payload_codec::PayloadCodec,
 };
 use crate::multi_format::{
-    OfficeDocumentSource, OfficeStaticDocumentArtifact, OfficeStaticViewerSession,
-    OfficeWorkerConfig, PdfPageRenderRequest, PdfRenderedPage,
+    OfficeDocumentFormat, OfficeDocumentSource, OfficeStaticDocumentArtifact,
+    OfficeStaticViewerSession, OfficeWorkerConfig, OfficeWorkerError, PdfPageRenderRequest,
+    PdfRenderedPage,
 };
 use serde::{Deserialize, Serialize};
 
@@ -35,22 +37,18 @@ impl PersistentOfficeViewerSession {
 
     pub(in crate::multi_format) fn open_cancellable(
         source: OfficeDocumentSource,
-        mut config: OfficeWorkerConfig,
+        config: OfficeWorkerConfig,
         cache: PersistentDocumentCache,
         token: Option<&crate::OfficeWorkerCancellation>,
     ) -> Result<Self, PersistentCacheError> {
         if let Some(token) = token {
             token.check()?;
         }
-        use crate::multi_format::{OfficeDocumentFormat, OfficeWorkerError};
-        if source.format == OfficeDocumentFormat::Xlsx {
-            return Err(OfficeWorkerError::UnsupportedFormat(source.format).into());
-        }
-        config.executable = CacheKey::resolve_executable(&config.executable)?;
+        let config = Self::validated_worker(source.format, config)?;
         let trace = start_trace_session(&source.identity);
         let _scope = trace.map(crate::multi_format::debug_trace::DebugTrace::session);
         let _open = crate::multi_format::debug_trace::DebugTrace::start("office.session_open");
-        let key = CacheKey::office(&cache, &source, &config)?;
+        let key = WorkerCheck.context(CacheKey::office(&cache, &source, &config))?;
         let (output, conversion_cache_hit) =
             ConversionArtifact::output(&cache, &key, &source, &config, token)?;
         Self::validated_session(
@@ -62,6 +60,18 @@ impl PersistentOfficeViewerSession {
             conversion_cache_hit,
             trace,
         )
+    }
+
+    fn validated_worker(
+        format: OfficeDocumentFormat,
+        mut config: OfficeWorkerConfig,
+    ) -> Result<OfficeWorkerConfig, PersistentCacheError> {
+        if format == OfficeDocumentFormat::Xlsx {
+            return Err(OfficeWorkerError::UnsupportedFormat(format).into());
+        }
+        config.executable =
+            WorkerCheck.context(CacheKey::resolve_executable(&config.executable))?;
+        Ok(config)
     }
 
     fn validated_session(
@@ -129,8 +139,8 @@ impl ConversionArtifact {
         } else {
             (OfficeWorkerRunner::convert(source, config, token)?, false)
         };
-        if key != CacheKey::office(cache, source, config)? {
-            return Err(std::io::Error::other("office worker changed during conversion").into());
+        if key != WorkerCheck.context(CacheKey::office(cache, source, config))? {
+            return Err(WorkerCheck.with_message("office worker changed during conversion"));
         }
         Ok(output)
     }

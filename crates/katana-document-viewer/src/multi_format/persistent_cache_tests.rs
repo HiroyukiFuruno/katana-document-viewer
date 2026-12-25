@@ -165,15 +165,18 @@ mod platform;
 
 #[test]
 fn metadata_io_failure_is_reported() -> TestResult {
+    use super::PersistentCacheOperation::{Read, Write};
     let (_root, cache) = cache(1024)?;
     let invalid_file_name = "a".repeat(1024);
-    assert!(matches!(
-        cache.load(&invalid_file_name),
-        Err(PersistentCacheError::Io(_))
-    ));
-    assert!(matches!(
-        cache.save(&invalid_file_name, b"payload"),
-        Err(PersistentCacheError::Io(_))
-    ));
+    let read = cache
+        .load(&invalid_file_name)
+        .err()
+        .ok_or("read succeeded")?;
+    let write = cache
+        .save(&invalid_file_name, b"payload")
+        .err()
+        .ok_or("write succeeded")?;
+    assert_eq!(read.io_operation(), Some(Read));
+    assert_eq!(write.io_operation(), Some(Write));
     Ok(())
 }

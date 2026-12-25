@@ -1,6 +1,6 @@
 use super::{
     CacheKey, CachedPage, PdfPageRenderRequest, PdfRenderedPage, PersistentCacheError,
-    PersistentOfficeViewerSession,
+    PersistentOfficeViewerSession, WorkerCheck,
 };
 
 impl PersistentOfficeViewerSession {
@@ -37,18 +37,22 @@ impl PersistentOfficeViewerSession {
         page: &PdfRenderedPage,
         revision: &str,
     ) -> Result<(), PersistentCacheError> {
-        if revision
-            != CacheKey::worker_digest(&self.cache, self.session.raster_worker_executable())?
-        {
-            return Err(std::io::Error::other("raster worker changed during rendering").into());
+        if revision != self.raster_digest()? {
+            return Err(WorkerCheck.with_message("raster worker changed during rendering"));
         }
         let _save = crate::multi_format::debug_trace::DebugTrace::start("office.page_save");
         CachedPage::save(&self.cache, key, page)
     }
 
+    fn raster_digest(&self) -> Result<String, PersistentCacheError> {
+        WorkerCheck.context(CacheKey::worker_digest(
+            &self.cache,
+            self.session.raster_worker_executable(),
+        ))
+    }
+
     fn raster_revision(&mut self) -> Result<String, PersistentCacheError> {
-        let revision =
-            CacheKey::worker_digest(&self.cache, self.session.raster_worker_executable())?;
+        let revision = self.raster_digest()?;
         if self.raster_worker_revision.as_deref() != Some(revision.as_str()) {
             self.session.clear_rendered_items();
             self.raster_worker_revision = Some(revision.clone());

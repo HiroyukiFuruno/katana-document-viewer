@@ -7,7 +7,11 @@ use katana_document_viewer::{
 mod office;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let _ = KrrMathRenderEngine::render_display_svg("", &KdvThemeSnapshot::katana_light());
+    let svg =
+        KrrMathRenderEngine::render_display_svg("E = mc^2", &KdvThemeSnapshot::katana_light())?;
+    if !svg.trim_start().starts_with("<svg") || !svg.contains("</svg>") {
+        return Err("registry consumer math rendering failed".into());
+    }
     let _: Option<PersistentOfficeViewerSession> = None;
     let expected_hit = std::env::args().nth(1).as_deref() == Some("restart");
     let source = BinaryDocumentSource::new(

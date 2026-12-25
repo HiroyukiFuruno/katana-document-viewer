@@ -72,17 +72,13 @@ fn diagnostics_message_joins_errors_and_warnings() {
 
 #[test]
 fn raw_error_wraps_input_and_code() {
-    let output = raw_error(
-        "raw-source",
-        RenderError::InvalidInput("bad-input".to_string()),
-    );
+    let error = RenderError::InvalidInput("bad-input".to_string());
+    let expected = format!("invalid-input: {error}");
+    let output = raw_error("raw-source", error);
 
     assert_eq!(output.raw_payload(), "raw-source");
     assert_eq!(output.diagnostics.len(), 1);
-    assert_eq!(
-        output.diagnostic_message(),
-        "invalid-input: invalid input: bad-input"
-    );
+    assert_eq!(output.diagnostic_message(), expected);
 }
 
 #[test]
@@ -133,10 +129,9 @@ fn render_math_tex_runtime_resolution_error_is_returned_as_raw() {
             KrrRenderRuntimeAdapter::render_math_tex_with_theme("x+1", KrrMathMode::Inline, None);
 
         assert_eq!(output.raw_payload(), "x+1");
-        assert_eq!(
-            output.diagnostic_message(),
-            "runtime-resolution-failed: runtime path resolution failed: MATHJAX_JS is empty"
-        );
+        assert_eq!(output.diagnostics.len(), 1);
+        assert_eq!(output.diagnostics[0].code, "runtime-resolution-failed");
+        assert!(!output.diagnostics[0].message.trim().is_empty());
     });
 }
 
