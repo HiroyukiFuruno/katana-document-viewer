@@ -13,6 +13,7 @@ release-dod-check:
 
 # ビルド前に公開契約と回帰の対応漏れを検出し、CIだけで発覚する手戻りを防ぐ。
 release-contract-source-check:
+    python3 -m unittest discover -s scripts/release -p test_release_acceptance_evidence.py
     python3 -m unittest discover -s scripts/release -p test_focused_workflow.py
     python3 -m unittest discover -s scripts/release -p test_dod_cli_runner.py
     python3 -m unittest discover -s scripts/release -p test_dod_source_graph.py

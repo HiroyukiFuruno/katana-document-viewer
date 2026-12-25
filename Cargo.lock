@@ -2858,7 +2858,7 @@ dependencies = [
 
 [[package]]
 name = "katana-document-viewer"
-version = "0.5.17"
+version = "0.5.18"
 dependencies = [
  "cap-std",
  "cosmic-text",
@@ -3184,7 +3184,7 @@ dependencies = [
 
 [[package]]
 name = "kdv-linter"
-version = "0.5.17"
+version = "0.5.18"
 dependencies = [
  "ignore",
  "proc-macro2",
@@ -3195,7 +3195,7 @@ dependencies = [
 
 [[package]]
 name = "kdv-storybook"
-version = "0.5.17"
+version = "0.5.18"
 dependencies = [
  "image",
  "katana-document-viewer",

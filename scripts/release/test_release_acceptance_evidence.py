@@ -1,0 +1,67 @@
+"""Release が受入証跡を削除前に保持することを検証する。"""
+
+from pathlib import Path
+import re
+import unittest
+
+from dod_artifact_manifest import required_acceptance_file_paths
+
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def evidence_upload_errors(workflow: str) -> list[str]:
+    steps = re.split(r"(?m)^      - name: ", workflow)[1:]
+    names = [step.splitlines()[0].strip() for step in steps]
+    name = "Upload Storybook acceptance evidence"
+    errors = []
+    if names.count(name) != 1:
+        return ["acceptance evidence upload must exist exactly once"]
+    index = names.index(name)
+    before_cleanup = names.index("Free release verification build outputs")
+    if not names.index("Release verify") < index < before_cleanup:
+        errors.append("acceptance evidence must be uploaded after verification and before cleanup")
+    step = steps[index]
+    if re.search(r"(?m)^        if:\s*(?!success\(\))", step):
+        errors.append("acceptance evidence upload must run on success")
+    for required in (
+        "uses: actions/upload-artifact@v4",
+        "target/acceptance/",
+        "target/kdv-storybook-*.png",
+        "if-no-files-found: error",
+    ):
+        if required not in step:
+            errors.append(f"missing acceptance evidence upload setting: {required}")
+    return errors
+
+
+class ReleaseAcceptanceEvidenceTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.workflow = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+
+    def test_release_uploads_complete_evidence_before_cleanup(self):
+        self.assertEqual([], evidence_upload_errors(self.workflow))
+        acceptance = ROOT / "target/acceptance"
+        for path in required_acceptance_file_paths():
+            self.assertTrue(
+                path.is_relative_to(acceptance)
+                or (path.parent == ROOT / "target" and path.match("kdv-storybook-*.png")),
+                f"required acceptance artifact is outside the upload: {path}",
+            )
+
+    def test_missing_evidence_or_failure_only_upload_is_rejected(self):
+        without_acceptance = self.workflow.replace(
+            "target/acceptance/\n            target/kdv-storybook-*.png",
+            "target/kdv-storybook-*.png",
+        )
+        failure_only = self.workflow.replace(
+            "- name: Upload Storybook acceptance evidence\n",
+            "- name: Upload Storybook acceptance evidence\n        if: failure()\n",
+        )
+        self.assertTrue(evidence_upload_errors(without_acceptance))
+        self.assertTrue(evidence_upload_errors(failure_only))
+
+
+if __name__ == "__main__":
+    unittest.main()
