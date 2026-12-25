@@ -8,6 +8,9 @@ use crate::multi_format::{
 };
 use serde_json::json;
 
+#[path = "persistent_cache_worker_fixture.rs"]
+mod worker_fixture;
+
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 #[test]
@@ -19,7 +22,7 @@ fn large_pdf_conversion_round_trips_within_the_cache_capacity() -> TestResult {
         "conversion-binary-v1".into(),
     )?;
     let source = source();
-    let config = OfficeWorkerConfig::new(std::env::current_exe()?);
+    let config = OfficeWorkerConfig::new(worker_fixture::create(root.path())?);
     assert_eq!(MAX_PAYLOAD_BYTES as u64, config.max_output_bytes);
     let key = CacheKey::office(&cache, &source, &config)?;
     let output = OfficeWorkerOutput {
@@ -44,7 +47,7 @@ fn sixty_four_megabyte_pdf_conversion_still_round_trips() -> TestResult {
         "conversion-binary-v1".into(),
     )?;
     let source = source();
-    let mut config = OfficeWorkerConfig::new(std::env::current_exe()?);
+    let mut config = OfficeWorkerConfig::new(worker_fixture::create(root.path())?);
     config.max_output_bytes = 64 * 1024 * 1024;
     let key = CacheKey::office(&cache, &source, &config)?;
     let output = OfficeWorkerOutput {
@@ -65,7 +68,7 @@ fn malformed_conversion_binary_payloads_are_rejected() -> TestResult {
     let root = tempfile::tempdir()?;
     let cache = PersistentDocumentCache::new(root.path().join("cache"), 1024, "codec-v1".into())?;
     let source = source();
-    let config = OfficeWorkerConfig::new(std::env::current_exe()?);
+    let config = OfficeWorkerConfig::new(worker_fixture::create(root.path())?);
     let key = CacheKey::office(&cache, &source, &config)?;
     let output = OfficeWorkerOutput {
         pdf: vec![0x25; 16],
