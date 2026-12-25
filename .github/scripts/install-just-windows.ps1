@@ -1,9 +1,9 @@
 $ErrorActionPreference = 'Stop'
 
-$version = '1.59.0'
+$version = '1.60.0'
 $archive = Join-Path $env:RUNNER_TEMP "just-$version-x86_64-pc-windows-msvc.zip"
 $url = "https://github.com/casey/just/releases/download/$version/just-$version-x86_64-pc-windows-msvc.zip"
-$expectedSha256 = '9c5463e2d0974e31bee71346aa5cbf19167de1585a4abc1bae7b3b04604ea9c0'
+$expectedSha256 = 'a23fd42ff359286f4e5144c95d577c5dcda5f8ad4087c0c57ed03178c71adec0'
 Invoke-WebRequest -Uri $url -OutFile $archive
 $actualSha256 = (Get-FileHash -Algorithm SHA256 -Path $archive).Hash.ToLowerInvariant()
 if ($actualSha256 -ne $expectedSha256) {

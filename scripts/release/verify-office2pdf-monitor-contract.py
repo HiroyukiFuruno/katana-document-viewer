@@ -15,7 +15,7 @@ REQUIRED = (
     "contents: write",
     "pull-requests: write",
     "monitor-office2pdf-upstream.py --output monitor-result.json --github-output",
-    "actions/upload-artifact@v4",
+    "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
     "if: always()",
     "needs.discover.outputs.status == 'eligible'",
     "--prepare-candidate",

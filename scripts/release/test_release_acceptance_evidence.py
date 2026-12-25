@@ -39,7 +39,7 @@ def evidence_upload_errors(workflow: str) -> list[str]:
     if re.search(r"(?m)^        if:\s*(?!success\(\))", step):
         errors.append("acceptance evidence upload must run on success")
     for required in (
-        "uses: actions/upload-artifact@v4",
+        "uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
         "target/acceptance/",
         "target/kdv-storybook-*.png",
         "if-no-files-found: error",

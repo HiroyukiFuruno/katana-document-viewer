@@ -111,7 +111,7 @@ def inline_destinations(line):
 def markdown_lint(path, content):
     executable = shutil.which("markdownlint")
     if executable is None:
-        raise ValueError("markdownlint is required (npm install -g markdownlint-cli@0.48.0)")
+        raise ValueError("markdownlint is required (npm install -g markdownlint-cli@0.50.1)")
     rules = {"default": False, "MD042": True, "MD047": True, "MD052": True, "MD053": True}
     with tempfile.TemporaryDirectory() as directory:
         config = os.path.join(directory, "markdownlint.json")
