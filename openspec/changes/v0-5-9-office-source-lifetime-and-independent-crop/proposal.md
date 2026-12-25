@@ -24,5 +24,5 @@ Issue #59の実Office受入では資源counterが0でもRSS基準を超え、KDV
 ## Impact
 
 - 対象: Office static/DocumentSession/PDF cacheのprivate描画経路、既存worker dispatch/processのprivate PDF raster mode、回帰・診断、Storybook評価入口、release/OpenSpec。
-- Issue: https://github.com/HiroyukiFuruno/katana-document-viewer/issues/59 と https://github.com/HiroyukiFuruno/katana-document-viewer/issues/58。
+- Issue: https://github.com/yukiyukiyukihiro/katana-document-viewer/issues/59 と https://github.com/yukiyukiyukihiro/katana-document-viewer/issues/58。
 - sibling repo/registry sourceは編集しない。公開registry依存の調査・更新と再検証をリリース工程に含める。

@@ -81,7 +81,7 @@ this generic regression remains a complementary coverage guard.
 ## KatanA #49 XLSX cold/warm evidence
 
 KatanA's current release rebuild recorded the following 7.7 KiB XLSX result in
-[Issue #49](https://github.com/HiroyukiFuruno/katana-document-viewer/issues/49#issuecomment-5461739569):
+[Issue #49](https://github.com/yukiyukiyukihiro/katana-document-viewer/issues/49#issuecomment-5461739569):
 
 - First session open: 3,820 ms; first frame: 3,857 ms.
 - Subsequent session opens: 14–16 ms; subsequent frames: 42–45 ms.

@@ -151,7 +151,7 @@ acceptance still require their own later evidence.
   required.
 
 Checked on 2026-08-29 before the KDV patch release. The KRR update is tracked
-by <https://github.com/HiroyukiFuruno/katana-document-viewer/issues/44>.
+by <https://github.com/yukiyukiyukihiro/katana-document-viewer/issues/44>.
 
 Rechecked on 2026-08-30 with `rtk proxy cargo outdated --workspace`.
 It found no KDV-owned compatible direct dependency update. Its only reports

@@ -199,7 +199,7 @@
 - [x] 7.16 数式（math）のHTML出力UTを追加する
 - [x] 7.17 KatanA独自HTML / image / badge のHTML出力UTを追加する
 - [x] 7.18 KRR Mermaid / Draw.io SVG埋め込みのHTML出力UTを追加する
-- [x] 7.19 KMM公開データ型不足を `katana-markdown-model` issueへ切り出す（https://github.com/HiroyukiFuruno/katana-markdown-model/issues/1）
+- [x] 7.19 KMM公開データ型不足を `katana-markdown-model` issueへ切り出す（https://github.com/yukiyukiyukihiro/katana-markdown-model/issues/1）
 - [x] 7.20 HTML/PDF/PNG/JPGの実成果物を `ExportQualityGate` でscore化し、fatal failureをE2Eで失敗扱いにする
 
 ---

@@ -10,7 +10,7 @@
 
 同じ出力先を使う検査の実行中に `just clean` を実行しないでください。直接起動した Cargo を含め、他の実行が出力を使用していないことを自動判定できないためです。上限到達時は実行中のビルドを停止してから対象を整理してください。安全な自動整理は Issue #100 で追跡します。
 
-一時workspaceで、先行の `cargo build` の `build.rs` が `OUT_DIR/required` を作成した後、テスト用の閾値を1 byteにしたguardから `cargo build --release` を開始しました。後続のrelease buildは成功し、先行のdebug buildは `required output disappeared` で終了コード101を返しました。[Issue #75](https://github.com/HiroyukiFuruno/katana-document-viewer/issues/75#issuecomment-7469937848)
+一時workspaceで、先行の `cargo build` の `build.rs` が `OUT_DIR/required` を作成した後、テスト用の閾値を1 byteにしたguardから `cargo build --release` を開始しました。後続のrelease buildは成功し、先行のdebug buildは `required output disappeared` で終了コード101を返しました。[Issue #75](https://github.com/yukiyukiyukihiro/katana-document-viewer/issues/75#issuecomment-7469937848)
 
 ## 単発検査の専用出力
 

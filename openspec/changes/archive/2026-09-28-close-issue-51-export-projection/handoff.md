@@ -42,7 +42,7 @@
   regression and strict Clippy/AST lint pass. Fast five-fixture and diagram-heavy
   ten-fixture parity also pass on this updated candidate at the unchanged 95
   threshold. Issue progress is recorded at
-  <https://github.com/HiroyukiFuruno/katana-document-viewer/issues/51#issuecomment-5790303848>.
+  <https://github.com/yukiyukiyukihiro/katana-document-viewer/issues/51#issuecomment-5790303848>.
 - On 2026-09-23, a command quoting error unintentionally ran `cargo clean` in
   this worktree, removing 26.5 GiB of regenerable `target` outputs. Git source
   status was verified unchanged; binaries/artifacts must be rebuilt for any

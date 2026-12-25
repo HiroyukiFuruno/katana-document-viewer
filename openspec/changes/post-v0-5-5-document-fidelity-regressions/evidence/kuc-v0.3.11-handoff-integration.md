@@ -2,12 +2,12 @@
 
 ## Fixed upstream boundary
 
-- KUC PR: <https://github.com/HiroyukiFuruno/katana-ui-core/pull/58>
+- KUC PR: <https://github.com/yukiyukiyukihiro/katana-ui-core/pull/58>
 - Reviewed candidate: `ec0a4b04555ddd1baa45cb5dc919fa10394bae1b`
 - Normal merge commit: `742ebd6cb877667422c1723cb56b298c294272cf`
 - Candidate and merge tree: `0ba2dc54eeed9a9c78058530f6ec65f98f5633c6`
 - Merge time: `2026-09-13T18:42:20Z`
-- Release run: <https://github.com/HiroyukiFuruno/katana-ui-core/actions/runs/34775455520>
+- Release run: <https://github.com/yukiyukiyukihiro/katana-ui-core/actions/runs/34775455520>
 
 At this audit the Release run is still in progress and crates.io still reports
 `katana-ui-core 0.3.10`. Therefore the owner worktree remains on exact registry

@@ -1,6 +1,6 @@
 # Office 変換キャッシュの診断
 
-対象は [KDV #120](https://github.com/HiroyukiFuruno/katana-document-viewer/issues/120)。KDV 0.5.16 と同じ実装を持つ master 72128fbd から開始した。旧セッションの確認は subagent が担当。証跡: file: `openspec/issue-release-tasks.md`。公開 API の再現から修正・検証は同じ処理経路を追う。delegation-exception: `直列のクリティカルパス`
+対象は [KDV #120](https://github.com/yukiyukiyukihiro/katana-document-viewer/issues/120)。KDV 0.5.16 と同じ実装を持つ master 72128fbd から開始した。旧セッションの確認は subagent が担当。証跡: file: `openspec/issue-release-tasks.md`。公開 API の再現から修正・検証は同じ処理経路を追う。delegation-exception: `直列のクリティカルパス`
 
 元の CI で消えたファイルは不明。未取得の iCloud ファイルとホストの再試行は本変更の対象外。
 
@@ -18,7 +18,7 @@ KRR が推移依存に v8 を持つだけで KDV が拒否する検査を再現�
 
 再検査では AST、公開 API のブラウザ4件・取消と再表示1件・キャッシュ3件・数式描画1件が成功した。証跡は `tmp/issue120/check.log`。ワーカーの SHA-256 は `7831add5dc56bebcc5f2a7fa521e556b657716c26e2a3b560505f56c2b1f2826`、代表 PPTX は `bfd22adbd4909c3906bdd2bdbcd7dac613c819044afc3e4985752dcfd268b0b8`。実装と依存ファイルの一覧は `tmp/issue120/inputs.json`。変更前に両方で同じだった NotFound の種別を保ち、処理名から WorkerCheck と DirectoryCheck を区別できた。取消後の再表示では欠落を観測しなかった。
 
-旧セッションの 0.5.16 は公開済み。旧課題は [#65](https://github.com/HiroyukiFuruno/katana-document-viewer/issues/65) の DOCX 初回起動と [#73](https://github.com/HiroyukiFuruno/katana-document-viewer/issues/73) の Linux 画面保存時の断続的な失敗。詳細は `openspec/issue-release-tasks.md` を参照。
+旧セッションの 0.5.16 は公開済み。旧課題は [#65](https://github.com/yukiyukiyukihiro/katana-document-viewer/issues/65) の DOCX 初回起動と [#73](https://github.com/yukiyukiyukihiro/katana-document-viewer/issues/73) の Linux 画面保存時の断続的な失敗。詳細は `openspec/issue-release-tasks.md` を参照。
 
 ## 依存更新に伴うテストの境界
 

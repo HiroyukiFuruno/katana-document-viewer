@@ -27,13 +27,13 @@ KDVは、KMM公開データ型（public DTO）を入力にしたMarkdown viewer�
 
 ## Consumers
 
-- [KatanA](https://github.com/HiroyukiFuruno/KatanA) — crates.io公開版をregistry dependencyとして利用する（KDV v0.5.1はKatanA v0.22.38で取り込む）
+- [KatanA](https://github.com/yukiyukiyukihiro/KatanA) — crates.io公開版をregistry dependencyとして利用する（KDV v0.5.1はKatanA v0.22.38で取り込む）
 
 ---
 
 ## UI Framework境界（egui → KUC）
 
-このセクションはエコシステム全体で共通の方針。詳細は [KatanA openspec/project.md](https://github.com/HiroyukiFuruno/KatanA/blob/master/openspec/project.md) を正とする。
+このセクションはエコシステム全体で共通の方針。詳細は [KatanA openspec/project.md](https://github.com/yukiyukiyukihiro/KatanA/blob/master/openspec/project.md) を正とする。
 
 ### 技術選定（確定）
 

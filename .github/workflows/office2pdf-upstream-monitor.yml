@@ -87,7 +87,7 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add Cargo.toml Cargo.lock monitor-result.json
-          git commit -m "chore: office2pdf ${CANDIDATE} を品質ゲート済みに更新" -m "Refs https://github.com/HiroyukiFuruno/katana-document-viewer/issues/45"
+          git commit -m "chore: office2pdf ${CANDIDATE} を品質ゲート済みに更新" -m "Refs https://github.com/yukiyukiyukihiro/katana-document-viewer/issues/45"
           git push --set-upstream origin "automation/office2pdf-v${CANDIDATE}"
           gh pr create --draft --base master --head "automation/office2pdf-v${CANDIDATE}" --title "chore: office2pdf ${CANDIDATE} を品質ゲート済みに更新" --body "Refs #45\n\nUpstream registry: office2pdf ${CANDIDATE}\nMigration: exact official registry dependency update; no path/git override\nManifest: Cargo.toml exact version updated\nLockfile: Cargo.lock registry source and checksum updated\nVerification: complete candidate quality, Office, fidelity, resource, package, and release-contract gates passed\nUpstream evidence: ${UPSTREAM_EVIDENCE:-not supplied}\n\nKDV publication and KatanA adoption remain required post-merge release steps."
       - name: Mark failed candidate as rejected

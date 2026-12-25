@@ -5,7 +5,7 @@ Date: 2026-06-23
 ## Status
 
 Accepted for v0.2.0 recovery planning. KUC issue
-[#7](https://github.com/HiroyukiFuruno/katana-ui-core/issues/7) has a local
+[#7](https://github.com/yukiyukiyukihiro/katana-ui-core/issues/7) has a local
 typed-action implementation in this recovery worktree; release readiness still
 requires verification and user acceptance.
 

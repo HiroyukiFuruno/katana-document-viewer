@@ -5,7 +5,7 @@ Date: 2026-06-23
 ## Status
 
 Accepted for v0.2.0 recovery planning. Implementation is blocked on KUC issue
-[#8](https://github.com/HiroyukiFuruno/katana-ui-core/issues/8).
+[#8](https://github.com/yukiyukiyukihiro/katana-ui-core/issues/8).
 
 ## Context
 

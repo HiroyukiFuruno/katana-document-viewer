@@ -1,6 +1,6 @@
 ## Why
 
-[#120](https://github.com/HiroyukiFuruno/katana-document-viewer/issues/120) では、ワーカー不在と変換キャッシュの消失がともに `Io(NotFound)` になり、ホストが安全に再変換できるか判断できない。
+[#120](https://github.com/yukiyukiyukihiro/katana-document-viewer/issues/120) では、ワーカー不在と変換キャッシュの消失がともに `Io(NotFound)` になり、ホストが安全に再変換できるか判断できない。
 
 ## What Changes
 

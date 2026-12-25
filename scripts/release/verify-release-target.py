@@ -33,7 +33,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--latest-version", help="Override latest stable version for tests")
     parser.add_argument(
         "--repo",
-        default="HiroyukiFuruno/katana-document-viewer",
+        default="yukiyukiyukihiro/katana-document-viewer",
         help="GitHub repository used to resolve published stable releases",
     )
     parser.add_argument("--github-releases-json", help="Read a GitHub Releases API fixture")

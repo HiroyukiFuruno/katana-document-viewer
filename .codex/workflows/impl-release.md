@@ -82,7 +82,7 @@ merge はユーザー承認後だけ実行する。
 gh pr merge --merge --delete-branch <PR番号またはURL>
 git switch master
 git pull --ff-only origin master
-gh run list --repo HiroyukiFuruno/katana-document-viewer --workflow Release --limit 5
+gh run list --repo yukiyukiyukihiro/katana-document-viewer --workflow Release --limit 5
 ```
 
 Release workflow が成功したら、GitHub Release と crates.io 公開状態を確認する。
