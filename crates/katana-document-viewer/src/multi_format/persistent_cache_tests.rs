@@ -1,6 +1,13 @@
 use super::{PersistentCacheError, PersistentDocumentCache, key::CacheKey};
 use crate::multi_format::{BinaryDocumentSource, ViewerSourceIdentity};
 use std::fs;
+
+pub(super) fn worker_fixture(root: &std::path::Path) -> std::io::Result<std::path::PathBuf> {
+    let path = root.join("worker-identity");
+    fs::write(&path, b"isolated-cache-test-worker")?;
+    Ok(path)
+}
+
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 fn cache(
     max_bytes: u64,

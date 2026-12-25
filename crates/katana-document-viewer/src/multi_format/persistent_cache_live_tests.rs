@@ -1,13 +1,11 @@
 use super::{CachedPage, PersistentPdfViewerSession};
 use crate::multi_format::persistent_cache::key::CacheKey;
+use crate::multi_format::persistent_cache::tests::worker_fixture;
 use crate::multi_format::{
     BinaryDocumentSource, OfficeDocumentFormat, OfficeDocumentSource, OfficeStaticViewerSession,
     OfficeWorkerConfig, PdfPageRenderRequest, PdfViewerLimits, PersistentDocumentCache,
     ViewerSourceIdentity,
 };
-
-#[path = "persistent_cache_worker_fixture.rs"]
-mod worker_fixture;
 
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
@@ -89,7 +87,7 @@ fn office_disk_page_hit_survives_disk_clear_without_worker() -> TestResult {
     )?;
     let request = PdfPageRenderRequest::new(0, 1.0);
     let source = office_source();
-    let config = OfficeWorkerConfig::new(worker_fixture::create(root.path())?);
+    let config = OfficeWorkerConfig::new(worker_fixture(root.path())?);
     let mut session = office_session(&cache, &source, &config)?;
     let page = office_page(source, config.clone(), request)?;
     let key = CacheKey::page(

@@ -1,9 +1,7 @@
 use super::{CacheKey, Version, WorkerDigest, parse_generation};
+use crate::multi_format::persistent_cache::tests::worker_fixture;
 use std::fs::{self, File, FileTimes};
 use std::io::{Seek, Write};
-
-#[path = "persistent_cache_worker_fixture.rs"]
-mod worker_fixture;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -97,7 +95,7 @@ fn changed_worker_metadata_during_a_check_is_rejected() -> TestResult {
 fn isolated_worker_is_unaffected_by_an_unrelated_hard_link() -> TestResult {
     let executable = std::env::current_exe()?;
     let root = tempfile::tempdir()?;
-    let worker = worker_fixture::create(root.path())?;
+    let worker = worker_fixture(root.path())?;
     let file = File::open(&worker)?;
     let version = Version::read(&file)?;
     let executable_version = Version::read(&File::open(executable)?)?;
