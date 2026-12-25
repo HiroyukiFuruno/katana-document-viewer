@@ -159,6 +159,7 @@ jobs:
         run: |
           KDV_SIDEBAR_FILE_TRACE="$RUNNER_TEMP/storybook-sidebar-files.trace" \
           KDV_SIDEBAR_DIAGNOSTIC="$RUNNER_TEMP/storybook-sidebar-diagnostics.json" \
+          KDV_FOOTNOTE_FILE_TRACE="$RUNNER_TEMP/storybook-footnote-files.trace" \
             xvfb-run -a just storybook-release-acceptance-artifacts
           mkdir -p "$RUNNER_TEMP/storybook-preview-crop-diagnostics"
           cp -a target/acceptance/preview-crop-reference/. "$RUNNER_TEMP/storybook-preview-crop-diagnostics/"
@@ -178,6 +179,7 @@ jobs:
             ${{ runner.temp }}/storybook-preview-crop-diagnostics
             ${{ runner.temp }}/storybook-sidebar-files.trace
             ${{ runner.temp }}/storybook-sidebar-diagnostics.json
+            ${{ runner.temp }}/storybook-footnote-files.trace
           if-no-files-found: warn
 
   focused-test:

@@ -85,6 +85,14 @@ class ReleaseAcceptanceEvidenceTest(unittest.TestCase):
         )
         self.assertTrue(evidence_upload_errors(failure_only_verify))
 
+    def test_release_workflows_preserve_footnote_failure_trace(self):
+        for name in ("release.yml", "release-preflight.yml"):
+            with self.subTest(workflow=name):
+                workflow = (ROOT / ".github/workflows" / name).read_text(encoding="utf-8")
+                self.assertIn('KDV_FOOTNOTE_FILE_TRACE="$RUNNER_TEMP/storybook-footnote-files.trace"', workflow)
+                self.assertIn("${{ runner.temp }}/storybook-footnote-files.trace", workflow)
+                self.assertIn("sudo apt-get install -y strace", workflow)
+
 
 if __name__ == "__main__":
     unittest.main()

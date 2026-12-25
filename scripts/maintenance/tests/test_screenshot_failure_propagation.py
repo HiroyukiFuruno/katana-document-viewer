@@ -91,6 +91,40 @@ class ScreenshotFailurePropagationTest(unittest.TestCase):
                     self.assertNotEqual(0, result.returncode, recipe)
                     missing.write_bytes(b"existing")
 
+            recipe = "storybook-window-footnote-screenshot-smoke"
+            for name in RECIPES[recipe]:
+                with self.subTest(missing_footnote_image=name):
+                    missing = root / "target" / name
+                    missing.unlink()
+                    env = {**os.environ, "RTK": "", "CARGO": "true"}
+                    result = subprocess.run(
+                        ["just", "--justfile", str(root / "Justfile"), "--working-directory", str(root), recipe],
+                        env=env, capture_output=True, text=True, check=False,
+                    )
+                    self.assertNotEqual(0, result.returncode)
+                    self.assertIn(f"footnote image missing or empty: target/{name}", result.stderr)
+                    self.assertIn("footnote capture exit=0", result.stdout)
+                    missing.write_bytes(b"existing")
+
+            trace_bin = root / "bin"
+            trace_bin.mkdir()
+            tracer = trace_bin / "strace"
+            tracer.write_text(
+                '#!/bin/sh\nwhile [ "$1" != "-o" ]; do shift; done\n'
+                'shift; output="$1"; shift\nprintf "trace\\n" > "$output"\nexec "$@"\n',
+                encoding="utf-8",
+            )
+            tracer.chmod(0o755)
+            trace = root / "footnote.trace"
+            env = {**os.environ, "PATH": f"{trace_bin}{os.pathsep}{os.environ['PATH']}",
+                   "RTK": "", "CARGO": "true", "KDV_FOOTNOTE_FILE_TRACE": str(trace)}
+            result = subprocess.run(
+                ["just", "--justfile", str(root / "Justfile"), "--working-directory", str(root), recipe],
+                env=env, capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(0, result.returncode, result.stderr)
+            self.assertEqual("trace\n", trace.read_text(encoding="utf-8"))
+
 
 if __name__ == "__main__":
     unittest.main()
