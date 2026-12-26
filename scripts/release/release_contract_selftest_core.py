@@ -9,9 +9,10 @@ from justfile_source import effective_justfile_text
 from release_contract_config import *
 from release_contract_target import lockfile_errors, manifest_errors, release_contract, selected_engines
 from release_contract_dependencies import multi_format_lockfile_errors, multi_format_manifest_errors
-from release_contract_sources import office_baseline_contract_errors
+from release_contract_sources import office_baseline_contract_errors, office_baseline_source
 from release_contract_recipes import justfile_errors
 from release_contract_workflows import kuc_guard_consistency_errors
+
 
 def self_test_foundation() -> None:
     boundary = 'python3 "$script_dir/kuc_consumer_graph.py" "$kuc_version"'
@@ -26,14 +27,26 @@ def self_test_foundation() -> None:
     assert justfile_errors(justfile + '\n    cd "{{KUC_ROOT}}" && cargo test\n')
     assert justfile_errors(justfile + '\n    cargo test --locked -p katana-ui-core-storybook\n')
     assert justfile_errors(justfile.replace("_check: release-contract-source-check fmt-check", "_check: fmt-check"))
+    assert justfile_errors(justfile.replace("KDV_RELEASE_VERIFICATION=1 just check", "just check"))
+    assert justfile_errors(justfile.replace("KDV_RELEASE_VERIFICATION=1 just check", ""))
     assert justfile_errors(justfile.replace("{{CARGO}} clean --profile dev", "{{CARGO}} clean"))
-    baseline = (repository / "crates/katana-document-viewer/tests/office_wrapped_title_contract.rs").read_text(encoding="utf-8")
+    baseline = office_baseline_source(repository)
     assert not office_baseline_contract_errors(baseline)
     assert office_baseline_contract_errors(baseline.replace("(19.0..=24.0)", "(18.0..=24.0)"))
     assert office_baseline_contract_errors(baseline.replace("paragraph_spacing_gate_rejects_compressed_actual_worker_pdf", "removed_negative_regression"))
     assert office_baseline_contract_errors(re.sub(r"assert!\(\s*preserves_paragraph_spacing\(&baselines\)", "assert!(true", baseline))
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
+        tests = root / "crates/katana-document-viewer/tests"
+        (tests / "support").mkdir(parents=True)
+        (tests / "support/office_wrapped_title_probe.rs").write_text(baseline, encoding="utf-8")
+        (tests / "office_wrapped_title_contract.rs").write_text("", encoding="utf-8")
+        try:
+            office_baseline_source(root)
+        except ValueError as error:
+            assert "must declare probe" in str(error)
+        else:
+            raise AssertionError("an unreferenced probe must not satisfy the Office contract")
         (root / "openspec").mkdir()
         (root / "openspec/release-targets.json").write_text(
             json.dumps(
@@ -69,6 +82,7 @@ def self_test_foundation() -> None:
     assert manifest_errors(
         '[workspace.dependencies]\nkatana-render-runtime = { path = "../krr" }\n'
     )
+
 
 def self_test_multi_format() -> str:
     with tempfile.TemporaryDirectory() as directory:

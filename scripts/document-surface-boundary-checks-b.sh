@@ -62,6 +62,7 @@ fi
 
 if grep -R -n -E "$storybook_forbidden_state_action_pattern" \
   "$storybook_source"/window_command.rs \
+  "$storybook_source"/window_command \
   "$storybook_source"/mouse_task.rs; then
   echo "document-surface-boundary-check: Storybook task actions must go through KUC TaskControlAction" >&2
   exit 1

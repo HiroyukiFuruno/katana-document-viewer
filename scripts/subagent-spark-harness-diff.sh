@@ -38,17 +38,6 @@ git_worktree_available() {
     rev-parse --is-inside-work-tree >/dev/null 2>&1
 }
 
-status_path_from_line() {
-  local line="$1"
-  local path="${line:3}"
-
-  if [[ "$path" == *" -> "* ]]; then
-    path="${path##* -> }"
-  fi
-
-  printf '%s\n' "$path"
-}
-
 changed_status_is_deleted() {
   local status="$1"
 
@@ -68,7 +57,8 @@ collect_changed_harness_files() {
     [[ -n "$line" ]] || continue
 
     status="${line:0:2}"
-    path="$(status_path_from_line "$line")"
+    path="${line:3}"
+    path="${path##* -> }"
     is_harness_owned_path "$path" || continue
     changed_status_is_deleted "$status" && continue
 
@@ -90,8 +80,7 @@ normalize_evidence_file_ref() {
   printf '%s\n' "${file_ref#./}"
 }
 
-evidence_references_file() {
-  local expected="$1"
+list_evidence_file_refs() {
   local evidence_file
   local line
   local payload
@@ -99,6 +88,7 @@ evidence_references_file() {
 
   for evidence_file in "${CHANGE_FILES[@]}"; do
     while IFS= read -r line; do
+      [[ "$line" == *file:* ]] || continue
       if [[ "$line" == *"証跡:"* ]]; then
         payload="${line#*証跡:}"
       elif [[ "$line" == *"delegation-exception:"* ]]; then
@@ -108,25 +98,26 @@ evidence_references_file() {
       fi
 
       while IFS= read -r file_ref; do
-        if [[ "$(normalize_evidence_file_ref "$file_ref")" == "$expected" ]]; then
-          return 0
-        fi
+        normalize_evidence_file_ref "$file_ref"
       done < <(extract_backtick_field_values "file" "$payload")
     done <"$evidence_file"
   done
 
-  return 1
 }
 
 check_changed_harness_files_have_evidence() {
-  local changed_file
+  local changed_file changes refs
+  changes="$(collect_changed_harness_files)"
+  [[ -n "$changes" ]] || return 0
+  # macOS の Bash 3 でも、行境界込みの文字列ならパスを完全一致で比較できる。
+  refs=$'\n'"$(list_evidence_file_refs)"$'\n'
 
   while IFS= read -r changed_file; do
     [[ -n "$changed_file" ]] || continue
 
-    if ! evidence_references_file "$changed_file"; then
+    if [[ "$refs" != *$'\n'"$changed_file"$'\n'* ]]; then
       fail_fast "$changed_file" \
         "変更されたsubagent / Sparkハーネス関連ファイルはOpenSpec証跡の file: で参照してください。"
     fi
-  done < <(collect_changed_harness_files)
+  done <<<"$changes"
 }

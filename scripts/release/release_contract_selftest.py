@@ -3,10 +3,8 @@
 from __future__ import annotations
 
 from release_contract_selftest_core import self_test_foundation, self_test_multi_format
-from release_contract_selftest_workflows import (
-    self_test_publish_and_lock,
-    self_test_workflows,
-)
+from release_contract_selftest_publish import self_test_publish_and_lock
+from release_contract_selftest_workflows import self_test_workflows
 
 
 def self_test() -> None:

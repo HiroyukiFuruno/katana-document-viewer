@@ -3,6 +3,23 @@ from __future__ import annotations
 import hashlib
 from pathlib import Path
 from release_contract_config import *
+
+
+def office_test_source(root: Path, entry: str, module: str, relative: str) -> str:
+    tests = root / "crates/katana-document-viewer/tests"
+    source = (tests / entry).read_text(encoding="utf-8")
+    declaration = f'#[path = "{relative}"]\nmod {module};'
+    if declaration not in source:
+        raise ValueError(f"{entry} must declare {module} from {relative}")
+    return source + "\n" + (tests / relative).read_text(encoding="utf-8")
+
+
+def office_baseline_source(root: Path) -> str:
+    return office_test_source(
+        root, "office_wrapped_title_contract.rs", "probe", "support/office_wrapped_title_probe.rs"
+    )
+
+
 def multi_format_source_errors(root: Path) -> list[str]:
     errors: list[str] = []
     for relative in (*MULTI_FORMAT_SOURCES, *MULTI_FORMAT_TESTS):
@@ -73,9 +90,14 @@ def office_font_contract_errors(root: Path) -> list[str]:
             errors.append(
                 f"{workflow_name} must run when deterministic Office fonts change."
             )
-    contract = (
-        root / "crates/katana-document-viewer/tests/multi_format_office_worker_contract.rs"
-    ).read_text(encoding="utf-8")
+    try:
+        contract = office_test_source(
+            root, "multi_format_office_worker_contract.rs", "raster_checks",
+            "multi_format_office_worker/raster_checks.rs",
+        )
+        baseline = office_baseline_source(root)
+    except (OSError, ValueError) as error:
+        return [*errors, f"Office test source is incomplete: {error}"]
     for token in (
         "paragraph_row_bands",
         "PPTX text lines must not overlap",
@@ -84,8 +106,6 @@ def office_font_contract_errors(root: Path) -> list[str]:
     ):
         if token not in contract:
             errors.append(f"Office cross-platform pixel contract is missing: {token}.")
-    baseline_path = root / "crates/katana-document-viewer/tests/office_wrapped_title_contract.rs"
-    baseline = baseline_path.read_text(encoding="utf-8") if baseline_path.is_file() else ""
     errors.extend(office_baseline_contract_errors(baseline))
     return errors
 
