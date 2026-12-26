@@ -1,12 +1,12 @@
 ---
 name: openspec-tasks-template
-description: katana-document-preview の OpenSpec tasks.md を、実装者がそのまま進められる粒度へ整える。タスク分割、完了条件、品質ゲート、レビュー停止点を入れるときに使う。
+description: katana-document-viewer の OpenSpec tasks.md を、実装者がそのまま進められる粒度へ整える。タスク分割、完了条件、品質ゲート、レビュー停止点を入れるときに使う。
 ---
 
 # OpenSpec Tasks Template
 
 `tasks.md` は実装メモではなく、別の作業者が読んでも同じ順序で実装できる契約です。
-kdp では、公開 API、中立 interface、document preview、egui implementation、テスト、品質ゲートを分けて書きます。
+KDV では、公開 API、中立 interface、document preview、egui implementation、テスト、品質ゲートを分けて書きます。
 
 ## 1. Change Directory Naming
 
@@ -64,7 +64,7 @@ v0-2-0-multi-format-preview
 ## 4. User Review
 
 ユーザー確認が必要な場合は、final verification の前に独立したタスクグループとして置きます。
-画面確認ではなく、egui implementation 出力、生成 artifact、reference image、比較結果など、kdp の成果物で確認できる形にします。
+画面確認ではなく、egui implementation 出力、生成 artifact、reference image、比較結果など、KDV の成果物で確認できる形にします。
 
 ```markdown
 ---
@@ -88,8 +88,8 @@ v0-2-0-multi-format-preview
 
 - [ ] x.1 `/lint-and-ast-lint` を実行し、静的検査（lint）と抽象構文木検査（AST lint）の結果を記録する
 - [ ] x.2 `/self-review` を実行し、差分範囲の設計、テスト、検証の妥当性を確認する
-- [ ] x.3 `npx -y @fission-ai/openspec validate "<change-id>" --strict` を実行する
-- [ ] x.4 PR 作成が必要な場合は `/create_pull_request` を使う
+- [ ] x.3 `scripts/openspec validate "<change-id>" --strict` を実行する
+- [ ] x.4 PR 作成が必要な場合は `$kdv-create-pull-request` で Draft を作成する
 - [ ] x.5 統合後に `/openspec-archive-change` を実行する
 ```
 

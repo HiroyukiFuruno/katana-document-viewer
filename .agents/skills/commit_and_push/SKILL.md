@@ -1,6 +1,6 @@
 ---
-name: commit_and_push
-description: katana-document-preview の変更を、検証、関心分離、自己レビューを済ませてから commit と push する。ユーザーが明示した場合だけ使う。
+name: kdv-commit-and-push
+description: katana-document-viewer の変更を、検証、関心分離、自己レビューを済ませてから commit と push する。ユーザーが明示した場合だけ使う。
 ---
 
 # Commit and Push

@@ -1,5 +1,5 @@
 ---
-name: bulk-modification-protocol
+name: kdv-bulk-modification-protocol
 description: katana-document-preview で複数ファイルの一括置換、削除、移動、生成を行う前に使う安全手順。事前確認、分割実行、diff 精査、ユーザー承認を強制する。
 ---
 
