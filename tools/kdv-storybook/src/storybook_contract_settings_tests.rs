@@ -2,11 +2,7 @@ use super::{required_substring_index, required_substring_index_after};
 
 pub(super) fn assert_window_settings_action_uses_apply_result()
 -> Result<(), Box<dyn std::error::Error>> {
-    let source = std::fs::read_to_string(
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("src")
-            .join("window_keyboard.rs"),
-    )?;
+    let source = super::module_sources("window_keyboard.rs", &["window_keyboard/settings"])?;
     assert_window_settings_body(&source)?;
     Ok(())
 }
@@ -14,8 +10,8 @@ pub(super) fn assert_window_settings_action_uses_apply_result()
 fn assert_window_settings_body(source: &str) -> Result<(), Box<dyn std::error::Error>> {
     let start = required_substring_index(
         source,
-        "pub(super) fn apply_settings_action",
-        "window_keyboard.rs should keep apply_settings_action",
+        "pub(in crate::window) fn apply_settings_action",
+        "window_keyboard/settings.rs should keep apply_settings_action",
     )?;
     let end = required_substring_index_after(
         source,
@@ -99,7 +95,7 @@ pub(super) fn assert_sidebar_settings_content_height_uses_kuc_contract()
         "storybook regression gate: settings content height must come from KUC SettingsList, not sidebar_content_height.rs"
     );
 
-    let source = std::fs::read_to_string(source_root.join("sidebar.rs"))?;
+    let source = super::component_source("sidebar.rs")?;
     assert!(
         source.contains(".content_height()"),
         "storybook regression gate: sidebar settings height must call KUC SettingsList::content_height"

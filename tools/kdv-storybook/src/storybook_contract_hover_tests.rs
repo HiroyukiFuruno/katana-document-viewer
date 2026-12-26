@@ -3,7 +3,7 @@ use super::module_sources;
 pub(super) fn assert_document_hover_state_uses_single_resolution()
 -> Result<(), Box<dyn std::error::Error>> {
     let source_root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-    let window_source = std::fs::read_to_string(source_root.join("window_mouse.rs"))?;
+    let window_source = super::window_mouse_source()?;
     let forbidden_window_helpers = [
         "hovered_node_for_window",
         "hovered_action_node_for_window",
@@ -149,7 +149,10 @@ pub(super) fn assert_storybook_keeps_diagram_fullscreen_overlay_only()
         !native_file.exists(),
         "storybook regression gate: diagram fullscreen is a KatanA viewer overlay; Storybook must not add a native fullscreen bridge"
     );
-    let loop_source = std::fs::read_to_string(source_root.join("window_loop.rs"))?;
+    let loop_source = module_sources(
+        "window_loop.rs",
+        &["window_loop/lifecycle", "window_loop/diagram_actions"],
+    )?;
     assert!(
         loop_source.contains("drain_diagram_fullscreen_events"),
         "storybook regression gate: live loop must consume diagram fullscreen host events without OS window side effects"

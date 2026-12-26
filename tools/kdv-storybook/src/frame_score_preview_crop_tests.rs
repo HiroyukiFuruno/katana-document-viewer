@@ -90,3 +90,15 @@ mod score_metrics_gantt;
 
 #[path = "frame_score_preview_crop_final_regression_tests.rs"]
 mod final_regression_tests;
+
+#[test]
+#[ignore = "requires explicit immutable KatanA crop/full/geometry/manifest inputs"]
+fn storybook_current_katana_diagrams_crop_visual_score() -> Result<(), Box<dyn std::error::Error>> {
+    assert_current_preview_crop_score("katana/sample_diagrams.md", true)
+}
+
+#[test]
+#[ignore = "requires explicit immutable KatanA crop/full/geometry/manifest inputs"]
+fn storybook_current_katana_sample_crop_visual_score() -> Result<(), Box<dyn std::error::Error>> {
+    assert_current_preview_crop_score("katana/sample.md", false)
+}

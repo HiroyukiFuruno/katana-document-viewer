@@ -76,6 +76,36 @@ fn module_sources(entry: &str, children: &[&str]) -> std::io::Result<String> {
     Ok(combined)
 }
 
+fn component_source(entry: &str) -> std::io::Result<String> {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let source = std::fs::read_to_string(root.join(entry))?;
+    let prefix = format!("{}/", entry.trim_end_matches(".rs"));
+    let modules: Vec<_> = source
+        .lines()
+        .filter_map(|line| {
+            line.trim()
+                .strip_prefix("#[path = \"")?
+                .strip_suffix(".rs\"]")
+        })
+        .filter(|name| name.starts_with(&prefix))
+        .collect();
+    module_sources(entry, &modules)
+}
+
+fn window_mouse_source() -> std::io::Result<String> {
+    module_sources(
+        "window_mouse.rs",
+        &[
+            "window_mouse/pointer",
+            "window_mouse/click",
+            "window_mouse/document_hover",
+            "window_mouse/sidebar_hover",
+            "window_mouse/sidebar_surface",
+            "window_mouse/file_tree",
+        ],
+    )
+}
+
 fn required_substring_index(
     source: &str,
     needle: &str,
@@ -94,4 +124,40 @@ fn required_substring_index_after(
     message: &str,
 ) -> Result<usize, Box<dyn std::error::Error>> {
     required_substring_index(&source[start..], needle, message).map(|index| start + index)
+}
+
+/* WHY: --exact は対象がゼロでも成功するため、実際のテストバイナリに問い合わせる。 */
+#[test]
+fn exact_score_recipes_select_registered_ignored_tests() -> Result<(), Box<dyn std::error::Error>> {
+    let listing = std::process::Command::new(std::env::current_exe()?)
+        .args(["--list", "--ignored"])
+        .output()?;
+    assert!(listing.status.success(), "{:?}", listing.status);
+    let stdout = String::from_utf8(listing.stdout)?;
+    let registered: std::collections::BTreeSet<_> = stdout
+        .lines()
+        .filter_map(|line| line.strip_suffix(": test"))
+        .collect();
+    for source in [
+        include_str!("../../../just/quality.just"),
+        include_str!("../../../just/storybook-score.just"),
+    ] {
+        let recipes = source
+            .lines()
+            .filter(|line| line.contains("-p kdv-storybook ") && line.contains("--exact"));
+        let mut checked = false;
+        for recipe in recipes {
+            let selector = recipe
+                .split_whitespace()
+                .find(|part| part.contains("::"))
+                .ok_or_else(|| format!("missing test name in {recipe}"))?;
+            assert!(
+                registered.contains(selector),
+                "unknown score test: {selector}"
+            );
+            checked = true;
+        }
+        assert!(checked, "missing --exact score command");
+    }
+    Ok(())
 }

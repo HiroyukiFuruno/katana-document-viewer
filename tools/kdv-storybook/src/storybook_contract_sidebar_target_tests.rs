@@ -1,16 +1,8 @@
 pub(super) fn assert_sidebar_hit_preserves_file_tree_action()
 -> Result<(), Box<dyn std::error::Error>> {
-    let source = read_sidebar_target_source("sidebar_hit.rs")?;
+    let source = super::component_source("sidebar_hit.rs")?;
     assert_sidebar_hit_action_source(&source);
     Ok(())
-}
-
-fn read_sidebar_target_source(file_name: &str) -> Result<String, Box<dyn std::error::Error>> {
-    Ok(std::fs::read_to_string(
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("src")
-            .join(file_name),
-    )?)
 }
 
 fn assert_sidebar_hit_action_source(source: &str) {
@@ -51,7 +43,7 @@ fn assert_sidebar_hit_action_rects(source: &str) {
 
 pub(super) fn assert_interaction_matrix_sidebar_points_use_named_targets()
 -> Result<(), Box<dyn std::error::Error>> {
-    let source = read_sidebar_target_source("window/interaction_matrix_support.rs")?;
+    let source = super::component_source("window/interaction_matrix_support.rs")?;
     assert_interaction_matrix_source(&source);
     Ok(())
 }
@@ -93,10 +85,10 @@ fn assert_interaction_matrix_named_points(source: &str) {
 
 pub(super) fn assert_sidebar_tests_use_named_kuc_targets() -> Result<(), Box<dyn std::error::Error>>
 {
-    let sidebar_source = read_sidebar_target_source("sidebar.rs")?;
-    let sidebar_hit_source = read_sidebar_target_source("sidebar_hit.rs")?;
-    let window_tests_source = read_sidebar_target_source("window_tests.rs")?;
-    let sidebar_hit_tests_source = read_sidebar_target_source("sidebar_hit_tests.rs")?;
+    let sidebar_source = super::component_source("sidebar.rs")?;
+    let sidebar_hit_source = super::component_source("sidebar_hit.rs")?;
+    let window_tests_source = super::component_source("window_tests.rs")?;
+    let sidebar_hit_tests_source = super::component_source("sidebar_hit_tests.rs")?;
     assert_named_target_sources(
         &sidebar_source,
         &sidebar_hit_source,

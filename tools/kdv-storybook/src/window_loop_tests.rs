@@ -18,82 +18,11 @@ const TEST_WINDOW_WIDTH: usize = 1280;
 const TEST_WINDOW_HEIGHT: usize = 900;
 
 #[test]
-fn scaled_logical_frame_is_presented_at_window_buffer_size() {
-    let frame = StorybookFrameCache::new(Canvas::new_scaled(1440, 920, 2.0, 0x111111));
-
-    let presented = StorybookWindow::presented_frame(&frame, 1440, 920);
-
-    assert_eq!(1440, presented.width());
-    assert_eq!(920, presented.height());
-    assert_eq!(1440, presented.logical_width());
-    assert_eq!(920, presented.logical_height());
-}
-
-#[test]
-fn interactive_window_default_scale_keeps_sidebar_at_logical_size() {
-    let expected = if cfg!(target_os = "macos") { 2.0 } else { 1.0 };
-    assert_eq!(expected, default_storybook_scale_factor());
-}
-
-#[test]
-fn narrow_interactive_window_keeps_render_buffer_matched_to_window() {
-    let (width, height) = render_size_for_window(816, 518);
-
-    assert_eq!((816, 518), (width, height));
-    assert_eq!(
-        284,
-        preview_content_width(width),
-        "host buffer must not be silently upscaled and then stretched back into a smaller OS window"
-    );
-    assert_eq!(410, preview_viewport_height(height));
-}
-
-#[test]
-fn narrow_interactive_window_opens_at_readable_size() {
-    let (width, height) = interactive_window_size(816, 518);
-
-    assert_eq!((816, 518), (width, height));
-}
-
-#[test]
-fn resized_window_uses_fitted_presented_frame() {
-    let frame = StorybookFrameCache::new(Canvas::new_scaled(1440, 920, 2.0, 0x111111));
-
-    let presented = StorybookWindow::presented_frame(&frame, 1280, 900);
-
-    assert_eq!(1280, presented.width());
-    assert_eq!(900, presented.height());
-    assert_eq!(1280, presented.logical_width());
-    assert_eq!(900, presented.logical_height());
-}
-
-#[test]
-fn scaled_logical_frame_buffer_is_presented_through_kuc_at_window_buffer_size() {
-    let frame = StorybookFrameCache::new(Canvas::new_scaled(1440, 920, 2.0, 0x111111));
-
-    let presented = StorybookWindow::presented_frame_buffer(&frame, 1440, 920);
-
-    assert_ne!(frame.pixels().as_ptr(), presented.pixels().as_ptr());
-    assert_eq!(1440, presented.width());
-    assert_eq!(920, presented.height());
-    assert_eq!(1440, presented.logical_width());
-    assert_eq!(920, presented.logical_height());
-}
-
-#[test]
-fn resized_window_still_uses_owned_fitted_presented_frame() {
-    let frame = StorybookFrameCache::new(Canvas::new_scaled(1440, 920, 2.0, 0x111111));
-
-    let presented = StorybookWindow::presented_frame_buffer(&frame, 1280, 900);
-
-    assert_ne!(frame.pixels().as_ptr(), presented.pixels().as_ptr());
-    assert_eq!(1280, presented.width());
-    assert_eq!(900, presented.height());
-}
-
-#[test]
 fn window_loop_delegates_window_presentation_to_kuc() {
-    let source = include_str!("window_loop.rs");
+    let source = concat!(
+        include_str!("window_loop/presentation.rs"),
+        include_str!("window_loop/redraw_tests_support.rs")
+    );
 
     assert!(source.contains("present_frame_for_window"));
     assert!(!source.contains("fn should_present_physical_frame_directly"));
@@ -104,7 +33,7 @@ fn window_loop_delegates_window_presentation_to_kuc() {
 
 #[test]
 fn diagram_screenshot_current_alias_keeps_initial_frame_not_mutated_control_state() {
-    let source = include_str!("window_loop.rs").replace("\r\n", "\n");
+    let source = include_str!("window_loop/diagram_capture.rs").replace("\r\n", "\n");
 
     assert!(source.contains("let base = self.presented_frame_for_current_window(width, height)?;"));
     assert!(source.contains("let mut last = base.clone();"));
@@ -171,59 +100,6 @@ fn diagram_fullscreen_host_event_is_overlay_only_and_does_not_native_fullscreen(
     assert!(storybook.host_events.is_empty());
 }
 
-#[test]
-fn interaction_loop_delay_accounts_for_frame_elapsed_time() {
-    let delay =
-        FrameLoopChanges::scroll_changed().delay_after_frame(false, Duration::from_millis(5));
-
-    assert_eq!(Duration::from_millis(3), delay);
-}
-
-#[test]
-fn scene_loop_delay_accounts_for_frame_elapsed_time() {
-    let delay =
-        FrameLoopChanges::scene_changed().delay_after_frame(false, Duration::from_millis(11));
-
-    assert_eq!(Duration::from_millis(5), delay);
-}
-
-#[test]
-fn interaction_loop_does_not_sleep_after_over_budget_frame() {
-    let delay =
-        FrameLoopChanges::scroll_changed().delay_after_frame(false, Duration::from_millis(9));
-
-    assert_eq!(Duration::ZERO, delay);
-}
-
-#[test]
-fn scroll_loop_defers_asset_update() {
-    assert!(FrameLoopChanges::scroll_changed().should_defer_asset_update());
-    assert!(FrameLoopChanges::input_changed().should_defer_asset_update());
-    assert!(!FrameLoopChanges::hover_changed().should_defer_asset_update());
-    assert!(!FrameLoopChanges::scene_changed().should_defer_asset_update());
-}
-
-#[test]
-fn scroll_loop_pauses_loading_animation() {
-    assert!(FrameLoopChanges::scroll_changed().should_pause_loading_animation());
-    assert!(FrameLoopChanges::input_changed().should_pause_loading_animation());
-    assert!(!FrameLoopChanges::asset_changed().should_pause_loading_animation());
-    assert!(!FrameLoopChanges::idle().should_pause_loading_animation());
-}
-
-#[test]
-fn preview_scroll_with_pointer_motion_keeps_delta_redraw_path() {
-    assert!(
-        FrameLoopChanges::scroll_and_input_changed().can_redraw_preview_only(false),
-        "trackpad scroll normally arrives with pointer/input state and must not force full preview redraw"
-    );
-}
-
-#[test]
-fn pure_input_change_still_requires_full_redraw() {
-    assert!(!FrameLoopChanges::input_changed().can_redraw_preview_only(false));
-}
-
 fn storybook(label: &str) -> StorybookWindow {
     StorybookWindow::new(
         StorybookArgs::default(),
@@ -266,3 +142,8 @@ fn non_background_pixels(canvas: &Canvas) -> usize {
 fn fixture_path(path: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!("../../{path}"))
 }
+
+#[path = "window_loop_tests/scheduling.rs"]
+mod scheduling;
+#[path = "window_loop_tests/sizing.rs"]
+mod sizing;

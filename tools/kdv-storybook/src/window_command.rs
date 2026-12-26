@@ -7,10 +7,6 @@ use katana_document_viewer::{
     ImageControlCommand, SlideshowCommand, ViewerCommand, ViewerMode, ViewerScrollCommand,
     ViewerStateEngine, ViewerTarget, ViewerTaskControlTarget, ViewerTaskState,
 };
-#[cfg(all(not(test), any(target_os = "macos", target_os = "linux")))]
-use std::io::Write;
-#[cfg(all(not(test), any(target_os = "macos", target_os = "linux")))]
-use std::process::{Command, Stdio};
 
 impl StorybookWindow {
     pub(super) fn apply_viewer_command(&mut self, command: &ViewerCommand) -> bool {
@@ -106,37 +102,6 @@ impl StorybookWindow {
         true
     }
 
-    fn apply_task_state_command(
-        &mut self,
-        target: &ViewerTarget,
-        task_target: Option<&ViewerTaskControlTarget>,
-        state: ViewerTaskState,
-    ) -> bool {
-        let Some(scene) = self.scene.as_ref() else {
-            return false;
-        };
-        let document_id = scene.document_id.clone();
-        let state_id = task_target.map_or_else(
-            || target.artifact_id.0.clone(),
-            |target| target.state_id.clone(),
-        );
-        let previous_state = self
-            .task_state_overrides
-            .get(&state_id)
-            .copied()
-            .or_else(|| source_task_state(&target.source.raw.text));
-        let change = StorybookTaskStateChangeInput {
-            document_id: document_id.as_str(),
-            target,
-            previous_state,
-            next_state: state,
-        };
-        self.task_state_overrides.insert(state_id, state);
-        self.settings_state.record_task_change(change);
-        self.invalidate_lazy_scene(false);
-        true
-    }
-
     fn apply_diagram_command(&mut self, command: &DiagramControlCommand) -> bool {
         let Some(target) = diagram_target(command) else {
             return false;
@@ -161,47 +126,6 @@ impl StorybookWindow {
         } else {
             self.invalidate_lazy_scene_preserving_asset_job();
         }
-        true
-    }
-
-    fn apply_slideshow_command(&mut self, command: &SlideshowCommand) -> bool {
-        match command {
-            SlideshowCommand::PreviousPage => self.apply_slideshow_page_delta(-1),
-            SlideshowCommand::NextPage => self.apply_slideshow_page_delta(1),
-            SlideshowCommand::UpdateSettings(_) => false,
-            SlideshowCommand::Close => {
-                if self.mode != ViewerMode::Slideshow {
-                    return false;
-                }
-                self.mode = ViewerMode::Document;
-                self.scroll_y = 0.0;
-                self.last_command_label = "slideshow".to_string();
-                self.invalidate_lazy_scene(false);
-                true
-            }
-        }
-    }
-
-    fn apply_slideshow_page_delta(&mut self, delta: isize) -> bool {
-        if self.mode != ViewerMode::Slideshow {
-            return false;
-        }
-        let Some(scene) = self.scene.as_ref() else {
-            return false;
-        };
-        let window_height = self
-            .frame_size
-            .map_or(self.args.height, |(_, height)| height);
-        let viewport_height = preview_viewport_height(window_height) as f32;
-        let current = scene.slideshow_current_page as isize;
-        let max_page = scene.slideshow_max_page as isize;
-        let next_page = (current + delta).clamp(0, max_page) as usize;
-        if next_page == scene.slideshow_current_page {
-            return false;
-        }
-        self.scroll_y = next_page as f32 * viewport_height;
-        self.last_command_label = "slideshow".to_string();
-        self.apply_slideshow_page_scroll(viewport_height);
         true
     }
 }
@@ -239,85 +163,15 @@ fn image_action_label(action: ImageControlAction) -> &'static str {
     }
 }
 
-#[cfg(all(not(test), target_os = "macos"))]
-const CLIPBOARD_READ_ARGS: &[&str] = &[];
-#[cfg(all(not(test), target_os = "macos"))]
-const CLIPBOARD_READ_COMMAND: &str = "/usr/bin/pbpaste";
-#[cfg(all(not(test), target_os = "macos"))]
-const CLIPBOARD_WRITE_ARGS: &[&str] = &[];
-#[cfg(all(not(test), target_os = "macos"))]
-const CLIPBOARD_WRITE_COMMAND: &str = "/usr/bin/pbcopy";
-#[cfg(all(not(test), target_os = "linux"))]
-const CLIPBOARD_READ_ARGS: &[&str] = &["-selection", "clipboard", "-out"];
-#[cfg(all(not(test), target_os = "linux"))]
-const CLIPBOARD_READ_COMMAND: &str = "xclip";
-#[cfg(all(not(test), target_os = "linux"))]
-const CLIPBOARD_WRITE_ARGS: &[&str] = &["-selection", "clipboard"];
-#[cfg(all(not(test), target_os = "linux"))]
-const CLIPBOARD_WRITE_COMMAND: &str = "xclip";
-
-#[cfg(all(not(test), any(target_os = "macos", target_os = "linux")))]
-pub(super) fn write_clipboard_text(text: &str) -> Result<(), std::io::Error> {
-    let mut child = Command::new(CLIPBOARD_WRITE_COMMAND)
-        .args(CLIPBOARD_WRITE_ARGS)
-        .stdin(Stdio::piped())
-        .spawn()?;
-    let Some(stdin) = child.stdin.as_mut() else {
-        return Err(std::io::Error::other(format!(
-            "{CLIPBOARD_WRITE_COMMAND} stdin is unavailable"
-        )));
-    };
-    stdin.write_all(text.as_bytes())?;
-    let status = child.wait()?;
-    if status.success() {
-        return Ok(());
-    }
-    Err(std::io::Error::other(format!(
-        "{CLIPBOARD_WRITE_COMMAND} exited with status {status}"
-    )))
-}
-
-#[cfg(all(not(test), any(target_os = "macos", target_os = "linux")))]
-pub(super) fn read_clipboard_text() -> Result<String, std::io::Error> {
-    let output = Command::new(CLIPBOARD_READ_COMMAND)
-        .args(CLIPBOARD_READ_ARGS)
-        .output()?;
-    if output.status.success() {
-        return String::from_utf8(output.stdout)
-            .map_err(|error| std::io::Error::new(std::io::ErrorKind::InvalidData, error));
-    }
-    Err(std::io::Error::other(format!(
-        "{CLIPBOARD_READ_COMMAND} exited with status {}",
-        output.status,
-    )))
-}
-
-#[cfg(all(not(test), not(any(target_os = "macos", target_os = "linux"))))]
-pub(super) fn write_clipboard_text(_text: &str) -> Result<(), std::io::Error> {
-    Err(std::io::Error::new(
-        std::io::ErrorKind::Unsupported,
-        "storybook clipboard write is unsupported on this platform",
-    ))
-}
-
-#[cfg(all(not(test), not(any(target_os = "macos", target_os = "linux"))))]
-pub(super) fn read_clipboard_text() -> Result<String, std::io::Error> {
-    Err(std::io::Error::new(
-        std::io::ErrorKind::Unsupported,
-        "storybook clipboard read is unsupported on this platform",
-    ))
-}
-
-#[cfg(test)]
-pub(super) fn write_clipboard_text(_text: &str) -> Result<(), std::io::Error> {
-    Ok(())
-}
-
-#[cfg(test)]
-pub(super) fn read_clipboard_text() -> Result<String, std::io::Error> {
-    Ok(String::new())
-}
-
 #[cfg(test)]
 #[path = "window_command/tests.rs"]
 mod tests;
+
+pub(super) use clipboard::{read_clipboard_text, write_clipboard_text};
+
+#[path = "window_command/clipboard.rs"]
+mod clipboard;
+#[path = "window_command/slideshow.rs"]
+mod slideshow;
+#[path = "window_command/tasks.rs"]
+mod tasks;

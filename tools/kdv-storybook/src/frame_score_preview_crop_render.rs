@@ -91,7 +91,7 @@ pub(super) fn dump_pair(
     reference: &PreviewCrop,
     candidate: &PreviewCrop,
 ) -> std::io::Result<()> {
-    let Ok(directory) = std::env::var("KDV_STORYBOOK_PREVIEW_CROP_DUMP_DIR") else {
+    let Some(directory) = std::env::var_os("KDV_STORYBOOK_PREVIEW_CROP_DUMP_DIR") else {
         return Ok(());
     };
     SurfaceDump::write_pair(

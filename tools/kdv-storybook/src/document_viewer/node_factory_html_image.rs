@@ -81,7 +81,15 @@ impl HtmlImageRef {
         let image_tag = &tag[..image_end];
         Some(Self {
             src: quoted_attribute_value(image_tag, "src")?,
-            width: quoted_attribute_value(image_tag, "width").and_then(|value| value.parse().ok()),
+            width: quoted_attribute_value(image_tag, "width").and_then(|value| {
+                match value.parse() {
+                    Ok(width) => Some(width),
+                    Err(error) => {
+                        eprintln!("invalid HTML image width: {error}");
+                        None
+                    }
+                }
+            }),
         })
     }
 }

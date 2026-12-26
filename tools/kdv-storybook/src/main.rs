@@ -125,56 +125,59 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args = StorybookArgs::parse(raw_args)?;
     let catalog = FixtureCatalog::load(&args.fixture_root)?;
     let preview = PreviewBuilder::default();
-    let clipboard_smoke = args.clipboard_smoke;
-    let clipboard_keyboard_smoke = args.clipboard_keyboard_smoke;
-    let clipboard_drag_smoke = args.clipboard_drag_smoke;
-    let selection_screenshot_smoke = args.selection_screenshot_smoke;
-    let window_selection_screenshot_smoke = args.window_selection_screenshot_smoke;
-    let window_hover_screenshot_smoke = args.window_hover_screenshot_smoke;
-    let window_footnote_screenshot_smoke = args.window_footnote_screenshot_smoke;
-    let window_table_screenshot_smoke = args.window_table_screenshot_smoke;
-    let window_code_copy_screenshot_smoke = args.window_code_copy_screenshot_smoke;
-    let slideshow_screenshot_smoke = args.slideshow_screenshot_smoke;
-    let window_slideshow_screenshot_smoke = args.window_slideshow_screenshot_smoke;
-    let window_sidebar_screenshot_smoke = args.window_sidebar_screenshot_smoke;
-    let window_diagram_screenshot_smoke = args.window_diagram_screenshot_smoke;
-    let print_live_dark_toggle_point = args.print_live_dark_toggle_point;
-    let live_acceptance_artifact = args.live_acceptance_artifact;
-    let storybook = StorybookWindow::new(args, catalog, preview);
-    if clipboard_smoke {
-        storybook.run_clipboard_smoke()?;
-    } else if clipboard_keyboard_smoke {
-        storybook.run_clipboard_keyboard_smoke()?;
-    } else if clipboard_drag_smoke {
-        storybook.run_clipboard_drag_smoke()?;
-    } else if selection_screenshot_smoke {
-        storybook.run_selection_screenshot_smoke()?;
-    } else if window_selection_screenshot_smoke {
-        storybook.run_window_selection_screenshot_smoke()?;
-    } else if window_hover_screenshot_smoke {
-        storybook.run_window_hover_screenshot_smoke()?;
-    } else if window_footnote_screenshot_smoke {
-        storybook.run_window_footnote_screenshot_smoke()?;
-    } else if window_table_screenshot_smoke {
-        storybook.run_window_table_screenshot_smoke()?;
-    } else if window_code_copy_screenshot_smoke {
-        storybook.run_window_code_copy_screenshot_smoke()?;
-    } else if slideshow_screenshot_smoke {
-        storybook.run_slideshow_screenshot_smoke()?;
-    } else if window_slideshow_screenshot_smoke {
-        storybook.run_window_slideshow_screenshot_smoke()?;
-    } else if window_sidebar_screenshot_smoke {
-        storybook.run_window_sidebar_screenshot_smoke()?;
-    } else if window_diagram_screenshot_smoke {
-        storybook.run_window_diagram_screenshot_smoke()?;
-    } else if print_live_dark_toggle_point {
-        storybook.print_live_dark_toggle_point()?;
-    } else if live_acceptance_artifact {
-        storybook.run_live_acceptance_artifact()?;
-    } else {
-        storybook.run()?;
+    let run = window_action(&args);
+    run(StorybookWindow::new(args, catalog, preview))
+}
+
+type WindowAction = fn(StorybookWindow) -> Result<(), Box<dyn std::error::Error>>;
+
+fn window_action(args: &StorybookArgs) -> WindowAction {
+    match args {
+        args if args.clipboard_smoke => StorybookWindow::run_clipboard_smoke,
+        args if args.clipboard_keyboard_smoke => StorybookWindow::run_clipboard_keyboard_smoke,
+        args if args.clipboard_drag_smoke => StorybookWindow::run_clipboard_drag_smoke,
+        _ => screenshot_action(args),
     }
-    Ok(())
+}
+
+fn screenshot_action(args: &StorybookArgs) -> WindowAction {
+    match args {
+        args if args.selection_screenshot_smoke => StorybookWindow::run_selection_screenshot_smoke,
+        args if args.window_selection_screenshot_smoke => {
+            StorybookWindow::run_window_selection_screenshot_smoke
+        }
+        args if args.window_hover_screenshot_smoke => {
+            StorybookWindow::run_window_hover_screenshot_smoke
+        }
+        args if args.window_footnote_screenshot_smoke => {
+            StorybookWindow::run_window_footnote_screenshot_smoke
+        }
+        args if args.window_table_screenshot_smoke => {
+            StorybookWindow::run_window_table_screenshot_smoke
+        }
+        args if args.window_code_copy_screenshot_smoke => {
+            StorybookWindow::run_window_code_copy_screenshot_smoke
+        }
+        args if args.slideshow_screenshot_smoke => StorybookWindow::run_slideshow_screenshot_smoke,
+        args if args.window_slideshow_screenshot_smoke => {
+            StorybookWindow::run_window_slideshow_screenshot_smoke
+        }
+        args if args.window_sidebar_screenshot_smoke => {
+            StorybookWindow::run_window_sidebar_screenshot_smoke
+        }
+        args if args.window_diagram_screenshot_smoke => {
+            StorybookWindow::run_window_diagram_screenshot_smoke
+        }
+        _ => live_action(args),
+    }
+}
+
+fn live_action(args: &StorybookArgs) -> WindowAction {
+    match args {
+        args if args.print_live_dark_toggle_point => StorybookWindow::print_live_dark_toggle_point,
+        args if args.live_acceptance_artifact => StorybookWindow::run_live_acceptance_artifact,
+        _ => StorybookWindow::run,
+    }
 }
 
 #[cfg(test)]

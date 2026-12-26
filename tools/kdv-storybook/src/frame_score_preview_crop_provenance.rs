@@ -10,14 +10,15 @@ pub(super) fn stable_table_header_fill_starts(rows: impl Iterator<Item = bool>) 
     for (y, occupied) in rows.chain(std::iter::once(false)).enumerate() {
         if occupied {
             run_start.get_or_insert(y);
-        } else if let Some(start) = run_start.take()
-            && y - start >= 3
-        {
-            if last_end.is_none_or(|end| start - end > 4) {
-                starts.push(start);
-            }
-            last_end = Some(y - 1);
+            continue;
         }
+        let Some(start) = run_start.take().filter(|start| y - start >= 3) else {
+            continue;
+        };
+        if last_end.is_none_or(|end| start - end > 4) {
+            starts.push(start);
+        }
+        last_end = Some(y - 1);
     }
     starts
 }

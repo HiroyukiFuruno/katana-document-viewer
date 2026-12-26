@@ -81,11 +81,9 @@ fn source_files(source_root: &Path) -> Result<Vec<PathBuf>, Box<dyn std::error::
             let file_path = entry.path();
             if entry.file_type()?.is_dir() {
                 queue.push(file_path);
-            } else if file_path
-                .extension()
-                .and_then(|extension| extension.to_str())
-                .is_some_and(|extension| extension == "rs")
-            {
+                continue;
+            }
+            if file_path.extension().is_some_and(|ext| ext == "rs") {
                 files.push(file_path);
             }
         }

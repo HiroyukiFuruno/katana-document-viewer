@@ -8,6 +8,8 @@ use crate::sidebar::{StorybookSidebar, StorybookSidebarBoundsRequest, StorybookS
 use katana_document_viewer::ViewerVector;
 use minifb::{Key, Window};
 
+const DIAGRAM_WHEEL_STEP_PX: f32 = 48.0;
+
 impl StorybookWindow {
     pub(super) fn apply_scroll(&mut self, window: &Window) -> bool {
         let Some((delta_x, delta_y)) = window.get_scroll_wheel() else {
@@ -31,8 +33,8 @@ impl StorybookWindow {
             return true;
         }
         if self.apply_fullscreen_diagram_smooth_scroll(ViewerVector {
-            x: -delta_x * 48.0,
-            y: -delta_y * 48.0,
+            x: -delta_x * DIAGRAM_WHEEL_STEP_PX,
+            y: -delta_y * DIAGRAM_WHEEL_STEP_PX,
         }) {
             return true;
         }

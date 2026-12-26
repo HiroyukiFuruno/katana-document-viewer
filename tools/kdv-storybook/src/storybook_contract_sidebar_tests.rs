@@ -1,16 +1,8 @@
 pub(super) fn assert_sidebar_tree_hover_uses_file_tree_target()
 -> Result<(), Box<dyn std::error::Error>> {
-    let source = read_sidebar_source("window_mouse.rs")?;
+    let source = super::window_mouse_source()?;
     assert_sidebar_tree_hover_source(&source);
     Ok(())
-}
-
-fn read_sidebar_source(file_name: &str) -> Result<String, Box<dyn std::error::Error>> {
-    Ok(std::fs::read_to_string(
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("src")
-            .join(file_name),
-    )?)
 }
 
 fn assert_sidebar_tree_hover_source(source: &str) {
@@ -52,7 +44,7 @@ fn assert_sidebar_hover_resolver(source: &str) {
 
 pub(super) fn assert_sidebar_settings_hover_uses_settings_hit_target()
 -> Result<(), Box<dyn std::error::Error>> {
-    let source = read_sidebar_source("window_mouse.rs")?;
+    let source = super::window_mouse_source()?;
     let checks = [
         concat!("settings", "_hit", "_targets"),
         "StorybookSettingsHitRequest",
@@ -75,9 +67,9 @@ pub(super) fn assert_sidebar_settings_hover_uses_settings_hit_target()
 
 pub(super) fn assert_sidebar_settings_uses_kuc_interaction()
 -> Result<(), Box<dyn std::error::Error>> {
-    let sidebar_hit_source = read_sidebar_source("sidebar_hit.rs")?;
-    let sidebar_source = read_sidebar_source("sidebar.rs")?;
-    let sidebar_support_source = read_sidebar_source("sidebar_test_support.rs")?;
+    let sidebar_hit_source = super::component_source("sidebar_hit.rs")?;
+    let sidebar_source = super::component_source("sidebar.rs")?;
+    let sidebar_support_source = super::component_source("sidebar_test_support.rs")?;
     assert_sidebar_hit_interaction(&sidebar_hit_source);
     assert_sidebar_support_interaction(&sidebar_source, &sidebar_support_source);
     Ok(())
