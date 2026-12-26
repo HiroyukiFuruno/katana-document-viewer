@@ -42,13 +42,13 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.ref || github.ref }}
           fetch-depth: 0
 
       - name: Install Rust
-        uses: dtolnay/rust-toolchain@3c5f7ea28cd621ae0bf5283f0e981fb97b8a7af9 # master
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           toolchain: stable
           components: clippy, rustfmt
@@ -65,9 +65,9 @@ jobs:
         uses: taiki-e/install-action@just
 
       - name: Install cargo-llvm-cov
-        uses: taiki-e/install-action@ab49d3c64680143e184118bed66a46419fc15519 # v2.90.5
+        uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
         with:
-          tool: cargo-llvm-cov@0.9.2
+          tool: cargo-llvm-cov@0.9.4
 
       - name: Install coverage toolchain
         run: rustup toolchain install 1.97.1 --profile minimal --component llvm-tools-preview
@@ -110,6 +110,7 @@ jobs:
         run: |
           KDV_SIDEBAR_FILE_TRACE="$RUNNER_TEMP/storybook-sidebar-files.trace" \
           KDV_SIDEBAR_DIAGNOSTIC="$RUNNER_TEMP/storybook-sidebar-diagnostics.json" \
+          KDV_FOOTNOTE_FILE_TRACE="$RUNNER_TEMP/storybook-footnote-files.trace" \
             xvfb-run -a just storybook-release-acceptance-artifacts
           mkdir -p "$RUNNER_TEMP/storybook-preview-crop-diagnostics"
           cp -a target/acceptance/preview-crop-reference/. "$RUNNER_TEMP/storybook-preview-crop-diagnostics/"
@@ -122,7 +123,7 @@ jobs:
 
       - name: Upload Storybook preview-crop diagnostics on failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: storybook-preview-crop-diagnostics
           path: |
@@ -130,7 +131,20 @@ jobs:
             ${{ runner.temp }}/storybook-preview-crop-diagnostics
             ${{ runner.temp }}/storybook-sidebar-files.trace
             ${{ runner.temp }}/storybook-sidebar-diagnostics.json
+            ${{ runner.temp }}/storybook-footnote-files.trace
           if-no-files-found: warn
+
+      - name: Verify Storybook acceptance evidence before upload
+        run: python3 scripts/release/acceptance_provenance_contract.py verify --receipt target/acceptance/source-provenance.json
+
+      - name: Upload Storybook acceptance evidence
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: storybook-acceptance-${{ steps.version.outputs.version }}
+          path: |
+            target/acceptance/
+            target/kdv-storybook-*.png
+          if-no-files-found: error
 
       - name: Free release verification build outputs
         run: cargo clean

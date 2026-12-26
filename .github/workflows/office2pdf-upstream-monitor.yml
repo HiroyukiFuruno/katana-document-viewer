@@ -30,13 +30,13 @@ jobs:
       status: ${{ steps.monitor.outputs.status }}
       candidate_version: ${{ steps.monitor.outputs.candidate_version }}
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - id: monitor
         name: Compare official registry and upstream release
         run: python3 scripts/release/monitor-office2pdf-upstream.py --output monitor-result.json --github-output "$GITHUB_OUTPUT"
       - name: Upload monitor result
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: office2pdf-monitor-result
           path: monitor-result.json
@@ -48,10 +48,10 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - id: checkout
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: dtolnay/rust-toolchain@3c5f7ea28cd621ae0bf5283f0e981fb97b8a7af9 # master
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           toolchain: stable
           components: clippy, rustfmt, llvm-tools-preview
@@ -97,7 +97,7 @@ jobs:
         run: python3 scripts/release/monitor-office2pdf-upstream.py --reject-stage "$FAILED_STAGE" --output monitor-result.json
       - name: Upload candidate evidence on failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: office2pdf-candidate-diagnostics
           path: |

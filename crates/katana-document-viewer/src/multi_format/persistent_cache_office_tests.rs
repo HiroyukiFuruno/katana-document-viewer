@@ -1,6 +1,7 @@
 use super::{ConversionArtifact, PersistentOfficeViewerSession};
 use crate::multi_format::OfficeStaticViewerSession;
 use crate::multi_format::persistent_cache::key::CacheKey;
+use crate::multi_format::persistent_cache::tests::worker_fixture;
 use crate::multi_format::{
     OfficeDocumentFormat, OfficeDocumentSource, OfficeWorkerConfig, PersistentCacheError,
     PersistentDocumentCache, ViewerSourceIdentity,
@@ -43,8 +44,8 @@ fn cache() -> Result<(tempfile::TempDir, PersistentDocumentCache), Box<dyn std::
 
 #[test]
 fn open_rejects_xlsx_before_touching_the_worker() -> Result<(), Box<dyn std::error::Error>> {
-    let (_root, cache) = cache()?;
-    let config = OfficeWorkerConfig::new(std::env::current_exe()?);
+    let (root, cache) = cache()?;
+    let config = OfficeWorkerConfig::new(root.path().join("missing-worker"));
 
     assert!(matches!(
         PersistentOfficeViewerSession::open(source(OfficeDocumentFormat::Xlsx), config, cache),
@@ -58,9 +59,9 @@ fn open_rejects_xlsx_before_touching_the_worker() -> Result<(), Box<dyn std::err
 #[test]
 fn cached_conversion_exceeding_output_limit_is_rejected() -> Result<(), Box<dyn std::error::Error>>
 {
-    let (_root, cache) = cache()?;
+    let (root, cache) = cache()?;
     let source = source(OfficeDocumentFormat::Docx);
-    let mut config = OfficeWorkerConfig::new(std::env::current_exe()?);
+    let mut config = OfficeWorkerConfig::new(worker_fixture(root.path())?);
     config.max_output_bytes = 1;
     let key = CacheKey::office(&cache, &source, &config)?;
     let output = crate::multi_format::office_worker_parent::OfficeWorkerOutput {
@@ -80,9 +81,9 @@ fn cached_conversion_exceeding_output_limit_is_rejected() -> Result<(), Box<dyn 
 
 #[test]
 fn malformed_cached_conversion_is_reported_as_corrupt() -> Result<(), Box<dyn std::error::Error>> {
-    let (_root, cache) = cache()?;
+    let (root, cache) = cache()?;
     let source = source(OfficeDocumentFormat::Docx);
-    let config = OfficeWorkerConfig::new(std::env::current_exe()?);
+    let config = OfficeWorkerConfig::new(worker_fixture(root.path())?);
     let key = CacheKey::office(&cache, &source, &config)?;
     cache.save(&key, b"not-json")?;
 
@@ -145,8 +146,8 @@ fn failed_pdf_validation_does_not_persist_a_conversion() -> Result<(), Box<dyn s
 
 #[test]
 fn validated_conversion_is_persisted_and_cache_hits_do_not_write_again() -> TestResult {
-    let (_root, cache) = cache()?;
-    let config = OfficeWorkerConfig::new(std::env::current_exe()?);
+    let (root, cache) = cache()?;
+    let config = OfficeWorkerConfig::new(worker_fixture(root.path())?);
     let source = source(OfficeDocumentFormat::Docx);
     let key = CacheKey::office(&cache, &source, &config)?;
     let session = PersistentOfficeViewerSession::validated_session(

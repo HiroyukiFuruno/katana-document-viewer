@@ -1,4 +1,5 @@
 use super::{CacheKey, Version, WorkerDigest, parse_generation};
+use crate::multi_format::persistent_cache::tests::worker_fixture;
 use std::fs::{self, File, FileTimes};
 use std::io::{Seek, Write};
 
@@ -71,6 +72,44 @@ fn replacement_after_open_invalidates_both_a_hit_and_a_full_read() -> TestResult
         assert!(cache.read_version(&path, file, version).is_err());
         assert_eq!(cache.read(&path)?, CacheKey::digest(b"other"));
     }
+    Ok(())
+}
+
+#[test]
+fn changed_worker_metadata_during_a_check_is_rejected() -> TestResult {
+    let root = tempfile::tempdir()?;
+    let path = root.path().join("worker");
+    fs::write(&path, b"unchanged")?;
+    let file = File::open(&path)?;
+    let mut before = Version::read(&file)?;
+    before.changed.0 = before.changed.0.wrapping_sub(1);
+    assert!(
+        WorkerDigest::default()
+            .read_version(&path, file, before)
+            .is_err()
+    );
+    Ok(())
+}
+
+#[test]
+fn isolated_worker_is_unaffected_by_an_unrelated_hard_link() -> TestResult {
+    let executable = std::env::current_exe()?;
+    let root = tempfile::tempdir()?;
+    let worker = worker_fixture(root.path())?;
+    let file = File::open(&worker)?;
+    let version = Version::read(&file)?;
+    let executable_version = Version::read(&File::open(executable)?)?;
+    assert_ne!(
+        (version.device, version.inode),
+        (executable_version.device, executable_version.inode)
+    );
+    let other = root.path().join("other-worker");
+    fs::write(&other, b"other")?;
+    fs::hard_link(&other, root.path().join("other-link"))?;
+    assert_eq!(
+        WorkerDigest::default().read_version(&worker, file, version)?,
+        CacheKey::digest(b"isolated-cache-test-worker")
+    );
     Ok(())
 }
 

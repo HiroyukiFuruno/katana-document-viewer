@@ -14,6 +14,7 @@ def self_test_workflows() -> None:
         "sudo apt-get install -y strace",
         'KDV_SIDEBAR_FILE_TRACE="$RUNNER_TEMP/storybook-sidebar-files.trace" \\',
         'KDV_SIDEBAR_DIAGNOSTIC="$RUNNER_TEMP/storybook-sidebar-diagnostics.json" \\',
+        'KDV_FOOTNOTE_FILE_TRACE="$RUNNER_TEMP/storybook-footnote-files.trace" \\',
         "xvfb-run -a just storybook-release-acceptance-artifacts",
     )
     release_preflight = "\n".join(
@@ -26,11 +27,12 @@ def self_test_workflows() -> None:
             'xvfb-run -a just VERSION="${{ steps.version.outputs.version }}" release-check',
             "name: Upload Storybook preview-crop diagnostics on failure",
             "if: failure()",
-            "uses: actions/upload-artifact@v4",
+            "uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
             "path: target/acceptance/preview-crop-reference",
             "${{ runner.temp }}/storybook-preview-crop-diagnostics",
             "${{ runner.temp }}/storybook-sidebar-files.trace",
             "${{ runner.temp }}/storybook-sidebar-diagnostics.json",
+            "${{ runner.temp }}/storybook-footnote-files.trace",
             "if-no-files-found: warn",
         )
     )
@@ -46,11 +48,12 @@ def self_test_workflows() -> None:
             'xvfb-run -a just VERSION="${{ steps.version.outputs.version }}" release-verify',
             "name: Upload Storybook preview-crop diagnostics on failure",
             "if: failure()",
-            "uses: actions/upload-artifact@v4",
+            "uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
             "path: target/acceptance/preview-crop-reference",
             "${{ runner.temp }}/storybook-preview-crop-diagnostics",
             "${{ runner.temp }}/storybook-sidebar-files.trace",
             "${{ runner.temp }}/storybook-sidebar-diagnostics.json",
+            "${{ runner.temp }}/storybook-footnote-files.trace",
             "if-no-files-found: warn",
             "name: Create GitHub Release",
             "name: Publish crates.io",
@@ -106,6 +109,7 @@ def self_test_workflows() -> None:
         "\\",
         "${{ runner.temp }}/storybook-sidebar-files.trace",
         "${{ runner.temp }}/storybook-sidebar-diagnostics.json",
+        "${{ runner.temp }}/storybook-footnote-files.trace",
     ):
         assert release_workflow_errors(release_preflight, release_workflow.replace(marker, "", 1))
         assert release_workflow_errors(release_preflight.replace(marker, "", 1), release_workflow)
