@@ -7,7 +7,7 @@ members = [
 resolver = "2"
 
 [workspace.package]
-version = "0.5.19"
+version = "0.5.20"
 edition = "2024"
 license = "MIT"
 repository = "https://github.com/yukiyukiyukihiro/katana-document-viewer"
@@ -23,7 +23,7 @@ quick-xml = "0.43"
 rappct = "=0.13.3"
 rlimit = "0.12"
 zip = { version = "9.10", default-features = false, features = ["deflate"] }
-katana-markdown-model = "0.2.5"
+katana-markdown-model = "0.2.6"
 katana-render-runtime = "0.4.28"
 katana-ui-core = { version = "=0.9.0", features = ["raster-host"] }
 serde_json = "1"

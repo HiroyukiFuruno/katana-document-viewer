@@ -26,10 +26,7 @@ impl AttributeOps {
             return false;
         }
 
-        let Ok(syn::Meta::Path(path)) = attr.parse_args::<syn::Meta>() else {
-            return false;
-        };
-        path.is_ident("test")
+        matches!(&attr.meta, syn::Meta::List(list) if list.tokens.to_string() == "test")
     }
 }
 
