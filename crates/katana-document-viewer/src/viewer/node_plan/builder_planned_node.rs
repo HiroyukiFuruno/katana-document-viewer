@@ -53,8 +53,12 @@ impl PlannedNode {
             .chars()
             .take_while(|character| character.is_ascii_digit() || *character == '.')
             .collect::<String>();
-        let Ok(parsed) = number.parse::<f32>() else {
-            return 0;
+        let parsed = match number.parse::<f32>() {
+            Ok(parsed) => parsed,
+            Err(error) => {
+                tracing::debug!(%error,"invalid CSS margin");
+                return 0;
+            }
         };
         if value[number.len()..].trim_start().starts_with("rem") {
             return (parsed * 16.0).round().clamp(0.0, f32::from(u16::MAX)) as u16;

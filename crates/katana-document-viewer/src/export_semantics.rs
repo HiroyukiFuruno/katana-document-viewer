@@ -11,7 +11,10 @@ impl EvaluatedMarkdownFragment {
             KatanaMarkdownModel::parse(MarkdownInput::from_content(name, source.to_string()));
         let nodes = match parsed {
             Ok(document) => document.nodes,
-            Err(_) => Vec::new(),
+            Err(error) => {
+                tracing::debug!(?error, "export markdown parse failed");
+                Vec::new()
+            }
         };
         Self {
             nodes,

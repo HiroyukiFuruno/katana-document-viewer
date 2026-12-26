@@ -26,11 +26,14 @@ unsafe extern "C" {
 }
 
 fn record_release(pointer: *mut u8) {
-    if WATCHED
-        .compare_exchange(pointer as usize, 0, Ordering::SeqCst, Ordering::SeqCst)
-        .is_err()
-    {
-        return;
+    match WATCHED.compare_exchange(pointer as usize, 0, Ordering::SeqCst, Ordering::SeqCst) {
+        Ok(_) => {}
+        Err(observed_pointer) => {
+            if observed_pointer == pointer as usize {
+                return;
+            }
+            return;
+        }
     }
     const ROW: &[u8] = b"[KDV_LIFETIME_TEST] original_source_dealloc\n";
     // allocator内の再入を避け、固定byte列だけを有効なstderrへ書き込む。

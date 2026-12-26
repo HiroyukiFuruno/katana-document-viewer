@@ -160,9 +160,10 @@ mod tests {
     }
 
     fn poison_theme_lock(themes: &Arc<Mutex<Vec<RenderThemeSnapshot>>>) {
-        let _ = std::panic::catch_unwind(|| {
+        let poisoned = std::panic::catch_unwind(|| {
             let _guard = themes.lock();
             std::panic::resume_unwind(Box::new("poison theme lock".to_string()));
         });
+        assert!(poisoned.is_err());
     }
 }

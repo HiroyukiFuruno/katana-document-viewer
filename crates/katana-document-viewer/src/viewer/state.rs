@@ -188,14 +188,6 @@ impl ViewerStateEngine {
     }
 }
 
-pub struct ViewerModeSwitch;
-
-impl ViewerModeSwitch {
-    pub fn document() -> ViewerMode {
-        ViewerMode::Document
-    }
-
-    pub fn slideshow() -> ViewerMode {
-        ViewerMode::Slideshow
-    }
-}
+#[path = "state_mode.rs"]
+mod mode;
+pub use mode::ViewerModeSwitch;

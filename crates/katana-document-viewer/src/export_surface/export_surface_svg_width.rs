@@ -42,14 +42,19 @@ fn css_max_width(style: &str) -> Option<f32> {
             return None;
         }
         if name.trim().eq_ignore_ascii_case("max-width") {
-            let value = value
-                .trim()
-                .strip_suffix("px")?
-                .trim()
-                .parse::<f32>()
-                .ok()?;
+            let value = match value.trim().strip_suffix("px")?.trim().parse::<f32>() {
+                Ok(parsed) => Some(parsed),
+                Err(error) => {
+                    tracing::debug!(%error,"invalid SVG pixel width");
+                    None
+                }
+            }?;
             max_width = (value.is_finite() && value > 0.0).then_some(value);
         }
     }
     max_width
 }
+
+#[cfg(test)]
+#[path = "export_surface_svg_width_tests.rs"]
+mod tests;

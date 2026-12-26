@@ -1,6 +1,8 @@
 use super::support::xml_cursor;
+use crate::multi_format::spreadsheet_engine::SpreadsheetEngineError;
 use crate::multi_format::spreadsheet_streaming_cell_reader::StreamingCellReader;
 use crate::multi_format::spreadsheet_streaming_cell_types::{Capture, CellAccumulator};
+use crate::multi_format::spreadsheet_streaming_cells::StreamingCellMaterializer;
 use crate::multi_format::{SpreadsheetCellValue, SpreadsheetCoordinate};
 
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
@@ -26,6 +28,36 @@ fn cell_reader_covers_all_cell_types() -> TestResult {
     assert_eq!(cells[4].display_text, "not-number");
     assert_eq!(cells[5].display_text, "inline");
     Ok(())
+}
+
+#[test]
+fn cell_reader_maps_invalid_shared_string_index_to_empty() -> TestResult {
+    let cells = StreamingCellReader::read(
+        xml_cursor(br#"<worksheet><sheetData><row><c r="A1" t="s"><v>not-an-index</v></c></row></sheetData></worksheet>"#),
+        &[SpreadsheetCoordinate::new(0, 0)],
+        &["shared".to_owned()],
+    )?;
+    assert_eq!(cells[0].value, SpreadsheetCellValue::Empty);
+    Ok(())
+}
+
+#[test]
+fn malformed_package_and_unquoted_cell_reference_are_import_errors() {
+    let requested = [SpreadsheetCoordinate::new(0, 0)];
+    let package = StreamingCellMaterializer::materialize(
+        b"invalid workbook",
+        "xl/worksheets/sheet1.xml",
+        &requested,
+        &[],
+    );
+    let cell = StreamingCellReader::read(
+        xml_cursor(b"<row><c r=A1><v>1</v></c></row>"),
+        &requested,
+        &[],
+    );
+    for result in [package, cell] {
+        assert!(matches!(result, Err(SpreadsheetEngineError::Import(_))));
+    }
 }
 
 #[test]

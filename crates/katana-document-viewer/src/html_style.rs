@@ -16,6 +16,16 @@ pub(crate) struct HtmlStyleProperties {
 pub(crate) struct HtmlStyle;
 
 impl HtmlStyle {
+    pub(crate) fn image_width(value: String) -> Option<u32> {
+        match value.parse() {
+            Ok(width) => Some(width),
+            Err(error) => {
+                tracing::debug!(%error,"invalid HTML image width");
+                None
+            }
+        }
+    }
+
     pub(crate) fn is_block_element(name: &str) -> bool {
         tags::is_block_element(name)
     }
@@ -87,10 +97,7 @@ fn font_weight_is_bold(value: &str) -> bool {
     if value == "bold" {
         return true;
     }
-    match value.parse::<u16>() {
-        Ok(weight) => weight >= 600,
-        Err(_) => false,
-    }
+    value.parse::<u16>().is_ok_and(|weight| weight >= 600)
 }
 
 fn font_weight_is_valid(value: &str) -> bool {
@@ -136,10 +143,17 @@ fn parse_rgb_color(value: &str) -> Option<[u8; 4]> {
     let body = value
         .strip_prefix("rgb(")
         .and_then(|value| value.strip_suffix(')'))?;
-    let channels = body
+    let channels = match body
         .split(',')
-        .map(|part| part.trim().parse::<u8>().ok())
-        .collect::<Option<Vec<_>>>()?;
+        .map(|part| part.trim().parse::<u8>())
+        .collect::<Result<Vec<_>, _>>()
+    {
+        Ok(channels) => channels,
+        Err(error) => {
+            tracing::debug!(%error,"invalid RGB channel");
+            return None;
+        }
+    };
     let [red, green, blue] = channels.as_slice() else {
         return None;
     };

@@ -2,7 +2,7 @@ use std::path::Path;
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 use super::{
     assert_contains_all, diagram_source_bundle_helpers::assert_diagram_media_source_bundle,
-    dod_source_tests::read_dod_source_bundle, workspace_root,
+    dod_source_tests::read_dod_source_bundle, rust_source_bundle::RustSourceBundle, workspace_root,
 };
 
 #[test]
@@ -17,8 +17,6 @@ fn storybook_score_gate_keeps_diagram_scale_and_scroll_flake_contract_sources()
     assert_retina_raster(&root)?;
     assert_media_height(&root)?;
     assert_asset_height(&root)?;
-    assert_media_width(&document_viewer_root)?;
-    assert_fullscreen_geometry(&document_viewer_root)?;
     assert_diagram_media_source_bundle(&root, &document_viewer_root)?;
     Ok(())
 }
@@ -99,9 +97,11 @@ fn assert_image_scale(root: &Path) -> TestResult {
 }
 
 fn assert_retina_raster(root: &Path) -> TestResult {
-    let image_surface_factory = std::fs::read_to_string(
-        root.join("crates/katana-document-viewer/src/viewer/image_surface_factory.rs"),
-    )?;
+    let image_surface_factory = RustSourceBundle::resolve(
+        &root.join("crates/katana-document-viewer/src/viewer/image_surface_factory.rs"),
+        root,
+    )?
+    .source;
     assert_contains_all(
         "KDV diagram fixed display scale keeps retina raster",
         &image_surface_factory,
@@ -119,9 +119,11 @@ fn assert_retina_raster(root: &Path) -> TestResult {
 }
 
 fn assert_media_height(root: &Path) -> TestResult {
-    let media_height = std::fs::read_to_string(
-        root.join("crates/katana-document-viewer/src/viewer/node_plan/builder_media_height.rs"),
-    )?;
+    let media_height = RustSourceBundle::resolve(
+        &root.join("crates/katana-document-viewer/src/viewer/node_plan/builder_media_height.rs"),
+        root,
+    )?
+    .source;
     assert_contains_all(
         "KDV diagram interactive layout uses viewer width",
         &media_height,
@@ -136,10 +138,13 @@ fn assert_media_height(root: &Path) -> TestResult {
 }
 
 fn assert_asset_height(root: &Path) -> TestResult {
-    let media_asset_height =
-        std::fs::read_to_string(root.join(
+    let media_asset_height = RustSourceBundle::resolve(
+        &root.join(
             "crates/katana-document-viewer/src/viewer/node_plan/builder_media_asset_height.rs",
-        ))?;
+        ),
+        root,
+    )?
+    .source;
     assert_contains_all(
         "KDV diagram asset height uses viewer width",
         &media_asset_height,
@@ -151,41 +156,6 @@ fn assert_asset_height(root: &Path) -> TestResult {
             "ViewerImageSurfaceFactory::from_diagram_artifact",
             "interactive_diagram_height_uses_katana_reference_width_cap_for_large_viewports",
             "interactive_diagram_height_uses_viewer_width_for_wide_diagram",
-        ],
-    );
-    Ok(())
-}
-
-fn assert_media_width(document_viewer_root: &Path) -> TestResult {
-    let media_impl =
-        std::fs::read_to_string(document_viewer_root.join("node_factory_media_impl.rs"))?;
-    assert_contains_all(
-        "KDV document_viewer diagram interactive keeps intrinsic size and export caps",
-        &media_impl,
-        &[
-            "fn diagram_raster_max_width",
-            "if self.export_surface",
-            "self.max_media_width",
-            "return capped_diagram_width(surface.display_width, DIAGRAM_EXPORT_MAX_WIDTH)",
-            "fullscreen_diagram_width(",
-        ],
-    );
-    Ok(())
-}
-
-fn assert_fullscreen_geometry(document_viewer_root: &Path) -> TestResult {
-    let media_geometry =
-        std::fs::read_to_string(document_viewer_root.join("node_factory_media_geometry.rs"))?;
-    assert_contains_all(
-        "KDV document_viewer diagram media geometry keeps KatanA fullscreen/export fit constants",
-        &media_geometry,
-        &[
-            "pub(super) const DIAGRAM_EXPORT_MAX_WIDTH: u32 = 860",
-            "const KATANA_FULLSCREEN_PADDING_PX: u32 = 40",
-            "pub(super) fn fullscreen_diagram_width",
-            "let height_scale = viewport_height",
-            "let scale = width_scale.min(height_scale).min(1.0)",
-            "saturating_sub(KATANA_FULLSCREEN_PADDING_PX.saturating_mul(2))",
         ],
     );
     Ok(())

@@ -1,10 +1,11 @@
 use crate::preview_runtime::asset_loader_cache::PreviewDiagramAssetCache;
+use crate::preview_runtime::asset_loader_cache::test_files::CacheFiles;
 use crate::{DiagramRenderCacheOptions, KdvThemeSnapshot};
 use katana_markdown_model::DiagramKind;
 
 #[path = "asset_loader_cache_tests_disk_cache_helpers.rs"]
 mod helpers;
-use helpers::{clean_cache_root, count_svg_files, locate_svg_file, output_for, unique_cache_root};
+use helpers::{clean_cache_root, output_for, unique_cache_root};
 #[cfg(unix)]
 use helpers::{disk_cache_key_and_permissions, restore_permissions, set_readonly};
 
@@ -24,7 +25,7 @@ fn diagram_disk_cache_discard_non_svg_payload() -> Result<(), Box<dyn std::error
     );
 
     PreviewDiagramAssetCache::put_disk(&root, &key, b"not svg bytes");
-    assert_eq!(0, count_svg_files(&root));
+    assert_eq!(0, CacheFiles::svg_files(&root)?.len());
     let _ = std::fs::remove_dir_all(root);
     Ok(())
 }
@@ -46,7 +47,10 @@ fn diagram_disk_cache_removes_invalid_svg_file_content() -> Result<(), Box<dyn s
     );
 
     PreviewDiagramAssetCache::put_disk(&root, &key, b"<svg><text>before</text></svg>");
-    let path = locate_svg_file(&root).ok_or("missing svg file")?;
+    let path = CacheFiles::svg_files(&root)?
+        .into_iter()
+        .next()
+        .ok_or("missing svg file")?;
     std::fs::write(&path, [0xff, 0xfe, 0xfd])?;
 
     assert!(PreviewDiagramAssetCache::get_disk(&root, &key).is_none());
@@ -74,8 +78,10 @@ fn diagram_disk_cache_put_disk_ignores_uncreateable_cache_root()
 
     PreviewDiagramAssetCache::put_disk(&root, &key, b"<svg><text>blocked</text></svg>");
 
-    assert_eq!(0, count_svg_files(&root));
-    std::fs::remove_file(&root).ok();
+    assert!(PreviewDiagramAssetCache::get_disk(&root, &key).is_none());
+    assert_eq!(std::fs::read(&root)?, b"reserved");
+    assert_eq!(0, CacheFiles::svg_files(&root)?.len());
+    std::fs::remove_file(&root)?;
     Ok(())
 }
 
@@ -104,7 +110,7 @@ fn diagram_disk_cache_put_disk_ignores_root_file_write_failure()
     set_readonly(parent, &original_permissions)?;
     PreviewDiagramAssetCache::put_disk(&root, &key, b"<svg><text>readonly</text></svg>");
 
-    assert_eq!(0, count_svg_files(&root));
+    assert_eq!(0, CacheFiles::svg_files(&root)?.len());
     restore_permissions(parent, original_permissions)?;
     clean_cache_root(&root)?;
     Ok(())

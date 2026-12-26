@@ -1,9 +1,11 @@
+use std::path::Path;
+type TestResult = Result<(), Box<dyn std::error::Error>>;
 use super::{assert_contains_all, rust_source_bundle::RustSourceBundle};
 
 pub(super) fn assert_diagram_media_source_bundle(
-    root: &std::path::Path,
-    document_viewer_root: &std::path::Path,
-) -> Result<(), Box<dyn std::error::Error>> {
+    root: &Path,
+    document_viewer_root: &Path,
+) -> TestResult {
     let node_bundle =
         RustSourceBundle::resolve(&document_viewer_root.join("node_factory.rs"), root)?;
     assert_contains_all(
@@ -11,14 +13,65 @@ pub(super) fn assert_diagram_media_source_bundle(
         &node_bundle.source,
         MEDIA_ROW_REQUIREMENTS,
     );
+    assert_media_width(document_viewer_root)?;
+    assert_fullscreen_geometry(document_viewer_root)?;
     assert_scroll_tests(root)?;
     assert_window_tests(root)
 }
 
-fn assert_scroll_tests(root: &std::path::Path) -> Result<(), Box<dyn std::error::Error>> {
-    let scroll_tests = std::fs::read_to_string(
-        root.join("tools/kdv-storybook/src/window/scroll_lazy_scene_tests.rs"),
-    )?;
+#[test]
+fn missing_media_width_source_reports_the_requested_entry() -> TestResult {
+    let directory = tempfile::tempdir()?;
+    assert!(matches!(assert_media_width(directory.path()),
+        Err(error) if error.to_string().contains("node_factory_media_impl.rs")
+    ));
+    Ok(())
+}
+
+fn assert_media_width(document_viewer_root: &Path) -> TestResult {
+    let media_impl = RustSourceBundle::resolve(
+        &document_viewer_root.join("node_factory_media_impl.rs"),
+        document_viewer_root,
+    )?
+    .source;
+    assert_contains_all(
+        "KDV document_viewer diagram interactive keeps intrinsic size and export caps",
+        &media_impl,
+        &[
+            "fn diagram_raster_max_width",
+            "if self.export_surface",
+            "self.max_media_width",
+            "return capped_diagram_width(surface.display_width, DIAGRAM_EXPORT_MAX_WIDTH)",
+            "fullscreen_diagram_width(",
+        ],
+    );
+    Ok(())
+}
+
+fn assert_fullscreen_geometry(document_viewer_root: &Path) -> TestResult {
+    let media_geometry =
+        std::fs::read_to_string(document_viewer_root.join("node_factory_media_geometry.rs"))?;
+    assert_contains_all(
+        "KDV document_viewer diagram media geometry keeps KatanA fullscreen/export fit constants",
+        &media_geometry,
+        &[
+            "pub(super) const DIAGRAM_EXPORT_MAX_WIDTH: u32 = 860",
+            "const KATANA_FULLSCREEN_PADDING_PX: u32 = 40",
+            "pub(super) fn fullscreen_diagram_width",
+            "let height_scale = viewport_height",
+            "let scale = width_scale.min(height_scale).min(1.0)",
+            "saturating_sub(KATANA_FULLSCREEN_PADDING_PX.saturating_mul(2))",
+        ],
+    );
+    Ok(())
+}
+
+fn assert_scroll_tests(root: &Path) -> TestResult {
+    let scroll_tests = RustSourceBundle::resolve(
+        &root.join("tools/kdv-storybook/src/window/scroll_lazy_scene_tests.rs"),
+        root,
+    )?
+    .source;
     assert_contains_all(
         "KDV diagram scroll flake guard",
         &scroll_tests,
@@ -32,7 +85,7 @@ fn assert_scroll_tests(root: &std::path::Path) -> Result<(), Box<dyn std::error:
     Ok(())
 }
 
-fn assert_window_tests(root: &std::path::Path) -> Result<(), Box<dyn std::error::Error>> {
+fn assert_window_tests(root: &Path) -> TestResult {
     let diagram_window_tests = std::fs::read_to_string(
         root.join("tools/kdv-storybook/src/window_command/tests/diagram.rs"),
     )?;

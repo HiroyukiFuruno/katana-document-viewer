@@ -71,11 +71,17 @@ pub(super) fn list_marker_text(item: &ListItemNode, ordered: bool) -> String {
 }
 
 fn ordered_number_from_marker(marker: &str) -> Option<usize> {
-    marker
+    match marker
         .trim_end_matches('.')
         .trim_end_matches(')')
         .parse::<usize>()
-        .ok()
+    {
+        Ok(parsed) => Some(parsed),
+        Err(error) => {
+            tracing::debug!(%error,"invalid ordered list marker");
+            None
+        }
+    }
 }
 
 fn task_marker_text(marker: &str) -> &'static str {

@@ -3,6 +3,7 @@ use super::asset_loader_engine_cache_test_engines::{
     configured_engine, first_engine, second_engine,
 };
 use super::{MarkdownSource, PreviewAssetLoader, PreviewConfig, PreviewOutputFactory};
+use crate::preview_runtime::asset_loader_cache::test_files::CacheFiles;
 use crate::{DiagramRenderEngine, KdvThemeSnapshot, ViewerViewport};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -25,7 +26,7 @@ fn diagram_disk_cache_key_includes_dynamic_engine_namespace()
         .load_requested(&output, &KdvThemeSnapshot::katana_light())?;
 
     assert_both_engines_rendered_once(&first_count, &second_count);
-    assert_eq!(2, count_svg_files(&root));
+    assert_eq!(2, CacheFiles::svg_files(&root)?.len());
     cleanup_cache_root(root);
     Ok(())
 }
@@ -57,7 +58,7 @@ fn diagram_disk_cache_key_includes_renderer_options_and_dpi()
     )?;
 
     assert_both_engines_rendered_once(&first_count, &second_count);
-    assert_eq!(2, count_svg_files(&root));
+    assert_eq!(2, CacheFiles::svg_files(&root)?.len());
     cleanup_cache_root(root);
     Ok(())
 }
@@ -128,21 +129,4 @@ fn unique_cache_root(label: &str) -> PathBuf {
     let root = std::env::temp_dir().join(format!("kdv-diagram-cache-{label}-{nanos}"));
     let _ = std::fs::remove_dir_all(&root);
     root
-}
-
-fn count_svg_files(root: &Path) -> usize {
-    let Ok(entries) = std::fs::read_dir(root) else {
-        return 0;
-    };
-    entries
-        .flatten()
-        .map(|entry| count_svg_files_in_entry(&entry.path()))
-        .sum()
-}
-
-fn count_svg_files_in_entry(path: &Path) -> usize {
-    if path.is_dir() {
-        return count_svg_files(path);
-    }
-    usize::from(path.extension().and_then(|value| value.to_str()) == Some("svg"))
 }

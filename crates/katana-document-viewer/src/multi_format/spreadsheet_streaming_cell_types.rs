@@ -67,12 +67,15 @@ impl CellAccumulator {
         match self.cell_type.as_str() {
             "inlineStr" => SpreadsheetCellValue::Text(self.text.clone()),
             "str" => SpreadsheetCellValue::Text(self.value.clone()),
-            "s" => self
-                .value
-                .parse::<usize>()
-                .ok()
-                .and_then(|index| shared_strings.get(index).cloned())
-                .map_or(SpreadsheetCellValue::Empty, SpreadsheetCellValue::Text),
+            "s" => match self.value.parse::<usize>() {
+                Ok(parsed) => Some(parsed),
+                Err(error) => {
+                    tracing::debug!(%error,"invalid shared string index");
+                    None
+                }
+            }
+            .and_then(|index| shared_strings.get(index).cloned())
+            .map_or(SpreadsheetCellValue::Empty, SpreadsheetCellValue::Text),
             "b" => SpreadsheetCellValue::Boolean(self.value == "1" || self.value == "true"),
             _ => self.value.parse::<f64>().map_or_else(
                 |_| SpreadsheetCellValue::Text(self.value.clone()),

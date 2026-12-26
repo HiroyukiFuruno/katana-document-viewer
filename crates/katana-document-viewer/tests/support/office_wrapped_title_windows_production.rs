@@ -9,7 +9,8 @@ use std::sync::Barrier;
 use std::time::Duration;
 
 const CHILD_MARKER: &str = "KDV_WRAPPED_TITLE_NORMAL_PARENT_CHILD";
-const TEST_NAME: &str = "windows_production::normal_office_parent_launches_survive_concurrency";
+const TEST_NAME: &str =
+    "input::windows_production::normal_office_parent_launches_survive_concurrency";
 
 #[test]
 fn normal_office_parent_launches_survive_concurrency() -> TestResult {

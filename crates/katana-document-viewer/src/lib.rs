@@ -2,6 +2,7 @@
 pub mod artifact;
 pub mod backend;
 pub mod browser_session;
+mod cache_fingerprint;
 pub mod cli_api;
 pub mod document;
 mod document_surface;

@@ -60,35 +60,6 @@ impl PreviewDiagramAssetCache {
         }
     }
 
-    pub(crate) fn get_disk(
-        root: &Path,
-        key: &PreviewDiagramAssetCacheKey,
-    ) -> Option<PreviewDiagramAssetCacheValue> {
-        let path = key.cache_path(root);
-        let svg = std::fs::read(&path).ok()?;
-        if Self::is_svg(&svg) {
-            return Some(PreviewDiagramAssetCacheValue { svg });
-        }
-        let _ = std::fs::remove_file(path);
-        None
-    }
-
-    pub(crate) fn put_disk(root: &Path, key: &PreviewDiagramAssetCacheKey, svg: &[u8]) {
-        if !Self::is_svg(svg) {
-            return;
-        }
-        let path = key.cache_path(root);
-        let parent = path.parent().unwrap_or(root);
-        if std::fs::create_dir_all(parent).is_err() {
-            return;
-        }
-        let temp = Self::temp_path(&path);
-        if std::fs::write(&temp, svg).is_err() {
-            return;
-        }
-        let _ = std::fs::rename(temp, path);
-    }
-
     #[cfg(test)]
     pub(crate) fn clear_memory_for_tests() {
         if let Ok(mut cache) = cache().lock() {
@@ -150,30 +121,7 @@ impl PreviewDiagramAssetCache {
     }
 
     fn hash(data: &str) -> String {
-        let mut hash = 0xcbf29ce484222325_u64;
-        for byte in data.bytes() {
-            hash ^= u64::from(byte);
-            hash = hash.wrapping_mul(0x100000001b3);
-        }
-        format!("{hash:x}")
-    }
-
-    fn is_svg(svg: &[u8]) -> bool {
-        let Ok(text) = std::str::from_utf8(svg) else {
-            return false;
-        };
-        text.contains("<svg") && text.contains("</svg>")
-    }
-
-    fn temp_path(path: &Path) -> PathBuf {
-        let name = path
-            .file_name()
-            .and_then(|value| value.to_str())
-            .unwrap_or("diagram.svg");
-        let nanos = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |duration| duration.as_nanos());
-        path.with_file_name(format!("{name}.tmp.{}-{nanos}", std::process::id()))
+        crate::cache_fingerprint::CacheFingerprint::for_bytes(data.as_bytes())
     }
 }
 
@@ -198,3 +146,9 @@ fn cache() -> &'static Mutex<DiagramCacheMap> {
 #[cfg(test)]
 #[path = "asset_loader_cache_unit_tests.rs"]
 mod unit_tests;
+
+#[path = "asset_loader_cache_disk.rs"]
+mod disk;
+#[cfg(test)]
+#[path = "asset_loader_cache_test_files.rs"]
+pub(super) mod test_files;

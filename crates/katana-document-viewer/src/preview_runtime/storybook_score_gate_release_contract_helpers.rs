@@ -20,9 +20,11 @@ pub(super) fn score_surface_sources(
         preview_build_methods: std::fs::read_to_string(
             root.join("tools/kdv-storybook/src/preview_build_methods.rs"),
         )?,
-        surface_parity_tests: std::fs::read_to_string(
-            root.join("tools/kdv-storybook/src/frame_surface_parity_tests.rs"),
-        )?,
+        surface_parity_tests: super::rust_source_bundle::RustSourceBundle::resolve(
+            &root.join("tools/kdv-storybook/src/frame_surface_parity_tests.rs"),
+            root,
+        )?
+        .source,
     })
 }
 pub(super) fn assert_score_controls_disabled(sources: &ScoreSurfaceSources) {
@@ -147,13 +149,13 @@ pub(super) fn quoted_python_path(line: &str) -> Option<&str> {
 pub(super) fn assert_hover_screenshot_artifact_contract(
     root: &std::path::Path,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    let window_loop = normalize_newlines(&std::fs::read_to_string(
-        root.join("tools/kdv-storybook/src/window_loop.rs"),
-    )?);
+    let window_loop =
+        std::fs::read_to_string(root.join("tools/kdv-storybook/src/window_loop/text_capture.rs"))?;
+    let compact: String = window_loop.split_whitespace().collect();
     assert!(
-        window_loop.contains(
-            "write_stage_canvas_png(\n            &self.args.screenshot_output,\n            \"hover\",\n            &hovered,"
-        ) && window_loop.contains("write_canvas_png(&self.args.screenshot_output, &base)"),
+        compact
+            .contains("write_stage_canvas_png(&self.args.screenshot_output,\"hover\",&hovered,)")
+            && compact.contains("write_canvas_png(&self.args.screenshot_output,&base,)"),
         "hover screenshot smoke must write base to the primary artifact and hover to the stage artifact"
     );
     Ok(())
