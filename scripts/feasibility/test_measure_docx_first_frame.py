@@ -16,6 +16,19 @@ spec.loader.exec_module(measure)
 
 
 class MeasureTest(unittest.TestCase):
+    def test_source_identity_tracks_the_worker_link_settings(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            package = root / "crates/katana-document-viewer"
+            package.mkdir(parents=True)
+            for path in (root / "Cargo.toml", root / "Cargo.lock", package / "Cargo.toml"):
+                path.touch()
+            link = package / "build.rs"
+            link.write_text("fn main() {}")
+            before = evidence.source_digest(root)
+            link.write_text("fn main() { println!(\"cargo:rerun-if-changed=build.rs\"); }")
+            self.assertNotEqual(before, evidence.source_digest(root))
+
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
