@@ -130,11 +130,11 @@ fn table_factory_long_cell_raster_probe_distinguishes_wrapped_second_line()
             if dark_pixels_in_row(y) > 0 {
                 first_band_end = y;
                 gap = 0;
-            } else {
-                gap = gap.saturating_add(1);
-                if gap > 2 {
-                    break;
-                }
+                continue;
+            }
+            gap = gap.saturating_add(1);
+            if gap > 2 {
+                break;
             }
         }
     }

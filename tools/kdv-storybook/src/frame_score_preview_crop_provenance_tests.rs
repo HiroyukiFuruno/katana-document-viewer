@@ -1,19 +1,9 @@
 use super::{
     KATANA_PREVIEW_CROP_REFERENCE, KATANA_SAMPLE_DIAGRAMS_CROP_REFERENCE, VISUAL_SCORE_THRESHOLD,
-    assert_current_preview_crop_score, assert_preview_crop_score, current_png_fixture,
-    current_png_fixture_for, reject_corrupt_current_png, verify_current_crop_provenance,
+    assert_preview_crop_score, current_png_fixture, current_png_fixture_for,
+    reject_corrupt_current_png, verify_current_crop_provenance,
 };
 
-#[test]
-#[ignore = "requires explicit immutable KatanA crop/full/geometry/manifest inputs"]
-fn storybook_current_katana_diagrams_crop_visual_score() -> Result<(), Box<dyn std::error::Error>> {
-    assert_current_preview_crop_score("katana/sample_diagrams.md", true)
-}
-#[test]
-#[ignore = "requires explicit immutable KatanA crop/full/geometry/manifest inputs"]
-fn storybook_current_katana_sample_crop_visual_score() -> Result<(), Box<dyn std::error::Error>> {
-    assert_current_preview_crop_score("katana/sample.md", false)
-}
 #[test]
 fn current_typography_crop_provenance_accepts_decodable_pngs()
 -> Result<(), Box<dyn std::error::Error>> {

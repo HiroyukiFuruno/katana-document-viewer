@@ -75,6 +75,8 @@ def output_record(path: Path) -> dict[str, Any]:
             "exists": True,
             "directory": parent.is_dir(),
             "mode": oct(parent_stat.st_mode & 0o777),
+            "inode": parent_stat.st_ino,
+            "device": parent_stat.st_dev,
         }
     except OSError as error:
         parent_record = {
@@ -84,6 +86,7 @@ def output_record(path: Path) -> dict[str, Any]:
             "error": str(error),
         }
     record = file_record(resolved)
+    record["requested_path"] = str(path.expanduser().absolute())
     record["parent"] = parent_record
     return record
 
@@ -109,6 +112,18 @@ def collect(args: argparse.Namespace) -> dict[str, Any]:
         ),
         "outputs": [output_record(path) for path in args.output_path],
     }
+
+
+def stale_output_paths(before: list[dict], after: list[dict]) -> list[str]:
+    previous = {item["path"]: item for item in before}
+    stale = []
+    for item in after:
+        old = previous.pop(item["path"], None)
+        if (old is None or not item.get("sha256") or not item.get("size")
+                or all(item.get(key) == old.get(key)
+                       for key in ("inode", "mtime_ns", "ctime_ns", "sha256"))):
+            stale.append(item["path"])
+    return stale + list(previous)
 
 
 def append_record(path: Path, record: dict[str, Any]) -> None:
@@ -137,22 +152,17 @@ def append_record(path: Path, record: dict[str, Any]) -> None:
                                   and trace.get("path") == old.get("path") and trace.get("size")
                                   and trace.get("sha256") and trace["sha256"] != old.get("sha256"))
             trace_stale = not trace["fresh"]
-    if record["phase"] == "exit" and record["exit_status"] == 0:
-        if len(events) != 1 or events[0].get("phase") != "preflight":
+    if record["phase"] == "exit":
+        if len(events) == 1 and events[0].get("phase") == "preflight":
+            stale = stale_output_paths(events[0]["outputs"], record["outputs"])
+            record["missing_or_stale_outputs"] = stale
+        elif record["exit_status"] == 0:
             raise ValueError("missing sidebar preflight record")
-        previous = {item["path"]: item for item in events[0]["outputs"]}
-        for item in record["outputs"]:
-            old = previous.get(item["path"])
-            if (old is None or not item.get("sha256") or not item.get("size")
-                    or all(item.get(key) == old.get(key)
-                           for key in ("inode", "mtime_ns", "ctime_ns", "sha256"))):
-                stale.append(item["path"])
-        record["missing_or_stale_outputs"] = stale
     events.append(record)
     path.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     if changed and record["exit_status"] == 0:
         raise ValueError(f"sidebar input was missing or changed: {changed}")
-    if stale:
+    if stale and record["exit_status"] == 0:
         raise ValueError(f"sidebar output was not refreshed: {stale}")
     if trace_stale and record["exit_status"] == 0:
         raise ValueError("sidebar strace was not refreshed")

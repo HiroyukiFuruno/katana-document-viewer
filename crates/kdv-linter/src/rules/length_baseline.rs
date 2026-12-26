@@ -2,27 +2,6 @@ use crate::diagnostics::Violation;
 use crate::workspace::PortablePath;
 use std::path::Path;
 
-const FILE_LENGTH_BASELINE: &[&str] = &[
-    "crates/katana-document-viewer/src/export_surface/export_surface_blocks_table.rs",
-    "crates/katana-document-viewer/src/preview_runtime/types_tests.rs",
-    "crates/katana-document-viewer/src/theme.rs",
-    "crates/katana-document-viewer/src/forge_diagram_render.rs",
-    "crates/katana-document-viewer/src/preview_runtime/katana_reference_artifact_tests.rs",
-    "crates/katana-document-viewer/src/preview_runtime/storybook_score_gate_tests.rs",
-    "crates/katana-document-viewer/src/viewer/commands_factory_tests.rs",
-    "crates/katana-document-viewer/src/viewer/image_surface_factory.rs",
-    "crates/katana-document-viewer/src/viewer/image_surface_tests.rs",
-    "crates/katana-document-viewer/src/viewer/media_control_spec.rs",
-    "crates/katana-document-viewer/src/viewer/node_plan/builder_media_asset_height.rs",
-    "crates/katana-document-viewer/src/viewer/node_plan/builder_media_height.rs",
-    "crates/katana-document-viewer/src/viewer/node_plan/builder_node_push.rs",
-    "crates/katana-document-viewer/src/viewer/node_plan/builder_spacing_tests.rs",
-    "crates/katana-document-viewer/src/viewer/node_plan/builder_tests.rs",
-    "crates/katana-document-viewer/src/viewer/node_plan/metrics.rs",
-    "crates/katana-document-viewer/src/viewer/node_plan/metrics_table.rs",
-    "crates/katana-document-viewer/src/viewer/state.rs",
-];
-
 const FUNCTION_LENGTH_BASELINE: &[(&str, &str)] = &[
     (
         "crates/katana-document-viewer/src/forge_diagram_render_runtime_tests.rs",
@@ -138,7 +117,6 @@ impl LengthBaseline {
             return false;
         };
         match violation.rule {
-            "file-length" => FILE_LENGTH_BASELINE.contains(&relative.as_str()),
             "function-length" => function_is_baselined(&relative, &violation.message),
             _ => false,
         }

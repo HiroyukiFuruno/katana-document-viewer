@@ -2,6 +2,8 @@
 from __future__ import annotations
 import re
 from release_contract_config import *
+
+
 def release_workflow_errors(preflight: str, release: str) -> list[str]:
     workflows = {
         "release preflight": (preflight, "release-check"),
@@ -17,8 +19,11 @@ def release_workflow_errors(preflight: str, release: str) -> list[str]:
         if recipe_command not in workflow:
             errors.append(f"{label} must run the KDV {required_recipe} recipe.")
         if label == "release workflow":
-            semver_install = "uses: taiki-e/install-action@cargo-semver-checks"
-            semver_position = workflow.find(semver_install)
+            semver_install = re.search(
+                r"uses: taiki-e/install-action@[a-f0-9]{40}[^\n]*\n\s*with:\s*\n\s*tool: cargo-semver-checks@\d+\.\d+\.\d+\s*$",
+                workflow, re.MULTILINE,
+            )
+            semver_position = semver_install.start() if semver_install else -1
             recipe_position = workflow.find(recipe_command)
             if semver_position < 0 or semver_position > recipe_position:
                 errors.append(
@@ -121,7 +126,8 @@ def release_workflow_errors(preflight: str, release: str) -> list[str]:
 def v8_cache_refresh_errors(workflows: dict[str, str]) -> list[str]:
     errors: list[str] = []
     for label, workflow in workflows.items():
-        cache_position = workflow.find("uses: Swatinem/rust-cache@v2")
+        cache = re.search(r"uses: Swatinem/rust-cache@[a-f0-9]{40}\s+# v2\.\d+\.\d+\s*$", workflow, re.MULTILINE)
+        cache_position = cache.start() if cache else -1
         refresh_position = workflow.find(
             "name: Refresh V8 link artifact after cache restore"
         )

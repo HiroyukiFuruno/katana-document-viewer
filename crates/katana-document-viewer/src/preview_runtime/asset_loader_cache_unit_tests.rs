@@ -36,6 +36,20 @@ fn is_svg_distinguishes_svg_payload() {
 }
 
 #[test]
+fn cache_cleanup_only_removes_files_and_tolerates_a_second_reader() -> std::io::Result<()> {
+    let root = tempfile::tempdir()?;
+    let file = root.path().join("broken.svg");
+    std::fs::write(&file, b"not an svg")?;
+    PreviewDiagramAssetCache::remove_cache_file(root.path());
+    assert_eq!(std::fs::read(&file)?, b"not an svg");
+    PreviewDiagramAssetCache::remove_cache_file(&file);
+    PreviewDiagramAssetCache::remove_cache_file(&file);
+    assert!(!file.try_exists()?);
+    assert!(root.path().is_dir());
+    Ok(())
+}
+
+#[test]
 fn temp_path_includes_original_file_name_suffix() {
     let path = Path::new("/tmp/kdv/diagram.svg");
     let temp = PreviewDiagramAssetCache::temp_path(path);

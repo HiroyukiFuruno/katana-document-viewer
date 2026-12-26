@@ -1,6 +1,6 @@
 ---
-name: create_pull_request
-description: katana-document-preview の Pull Request を、自己レビューと品質ゲート後に GitHub egui implementation で作る。base branch を文脈から確認し、PR 本文に検証結果を含める。
+name: kdv-create-pull-request
+description: katana-document-viewer の Draft PR を作成し、統合先と検証結果を確認して指摘に対応する。
 ---
 
 # Create Pull Request
@@ -58,16 +58,19 @@ template があれば優先します。
 ## 4. PR を作る
 
 ```bash
-gh pr create --base "<base-branch>" --head "<current-branch>" --title "<title>" --body-file "<body-file>"
+rtk proxy gh pr create --draft --base "$base" --head "$head" --title "$title" --body-file "$body_file"
 ```
 
 `--base` は必須です。
 
 ## 5. PR 後確認
 
+Draft のまま `@codex review` と自己レビューを行い、全コメント、レビュー、スレッドを取得します。指摘の修正・検証・push 後、各スレッドへ返信して解決します。リリース時は [リリース手順](../../../.codex/workflows/impl-release.md) の再レビュー条件も満たします。
+
+最新 HEAD で未対応指摘と P0/P1 がゼロであることを再確認してから Ready にし、その HEAD の必須チェックを確認します。
+
 ```bash
-gh pr view --web
-gh pr checks
+rtk proxy gh pr checks "$pr" --watch
 ```
 
 CI が失敗した場合は、`gh-fix-ci` 相当の調査に進みます。

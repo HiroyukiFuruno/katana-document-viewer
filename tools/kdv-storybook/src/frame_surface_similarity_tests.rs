@@ -101,19 +101,17 @@ fn content_score_rejects_large_surface_row_shift_inside_same_bounds() {
 }
 
 #[test]
-fn dominant_background_uses_most_common_surface_color_not_first_pixel() {
+fn dominant_background_uses_most_common_surface_color_not_first_pixel() -> Result<(), &'static str>
+{
     let mut surface = [30, 30, 30, 255].repeat(16);
     surface[0] = 37;
     surface[1] = 37;
     surface[2] = 38;
 
-    let rgb_pair = super::SurfacePixels::rgba_pair_to_rgb(&surface, &surface);
-    assert!(rgb_pair.is_ok(), "same-sized rgba surface must convert");
-    let Ok((rgb, _)) = rgb_pair else {
-        return;
-    };
-
+    let (rgb, _) = super::SurfacePixels::rgba_pair_to_rgb(&surface, &surface)
+        .map_err(|()| "same-sized rgba surface must convert")?;
     assert_eq!([30, 30, 30], SurfaceParityScorer::dominant_background(&rgb));
+    Ok(())
 }
 
 #[test]
@@ -160,53 +158,9 @@ fn surface_parity_keeps_candidate_extra_content_visible_on_transparent_reference
     );
 }
 
-fn edge_points(width: usize, height: usize) -> Vec<(usize, usize)> {
-    vec![
-        (1, 1),
-        (width - 2, 1),
-        (1, height - 2),
-        (width - 2, height - 2),
-    ]
-}
+#[path = "frame_surface_similarity_tests/surface_fixtures_tests.rs"]
+mod surface_fixtures;
 
-fn block_points(x: usize, y: usize, width: usize, height: usize) -> Vec<(usize, usize)> {
-    let mut points = Vec::new();
-    for yy in y..y + height {
-        for xx in x..x + width {
-            points.push((xx, yy));
-        }
-    }
-    points
-}
-
-fn surface_with_points(points: &[(usize, usize)], width: usize, height: usize) -> Vec<u8> {
-    let mut rgba = white_surface(width, height);
-    for (x, y) in points {
-        let offset = (y * width + x) * 4;
-        rgba[offset] = 0;
-        rgba[offset + 1] = 0;
-        rgba[offset + 2] = 0;
-        rgba[offset + 3] = 255;
-    }
-    rgba
-}
-
-fn transparent_surface_with_points(
-    points: &[(usize, usize)],
-    width: usize,
-    height: usize,
-) -> Vec<u8> {
-    let mut rgba = vec![0; width * height * 4];
-    for (x, y) in points {
-        let offset = (y * width + x) * 4;
-        rgba[offset] = 0;
-        rgba[offset + 1] = 0;
-        rgba[offset + 2] = 0;
-        rgba[offset + 3] = 255;
-    }
-    rgba
-}
-
-fn white_surface(width: usize, height: usize) -> Vec<u8> {
-    vec![255; width * height * 4]
-}
+use surface_fixtures::{
+    block_points, edge_points, surface_with_points, transparent_surface_with_points, white_surface,
+};

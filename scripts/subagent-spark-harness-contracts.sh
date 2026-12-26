@@ -60,6 +60,14 @@ check_policy_contracts() {
   check_forbidden_regex_terms_absent "$TASK_DELEGATION_SKILL_FILE"
 }
 
+check_verification_stage() {
+  local directory="$1"
+  grep -Fq 'from verification_state_cli import main' "$directory/verification_state.py" &&
+    grep -Fq 'from verification_state_execution import run_stage' "$directory/verification_state_cli.py" &&
+    grep -Eq '^from verification_state_common import .*STAGE_COMMANDS' "$directory/verification_state_execution.py" &&
+    grep -Fq '"check": ("just", "_check")' "$directory/verification_state_common.py"
+}
+
 # 終了時の回収処理と一時ファイルの変数を同じサブシェルに閉じる。
 check_justfile_contract() (
   effective_justfile="$(mktemp)" || exit 1
@@ -68,7 +76,7 @@ check_justfile_contract() (
   if ! grep -Eq '^check:.*(^|[[:space:]])check-subagent-harness([[:space:]]|$)' "$effective_justfile" && \
      ! { grep -Eq '^_check:.*(^|[[:space:]])check-subagent-harness([[:space:]]|$)' "$effective_justfile" && \
          recipe_contains_command "$effective_justfile" "check" '{{VERIFICATION_STATE}} run --stage check' && \
-         grep -Fq '"check": ("just", "_check")' "$(dirname "$JUSTFILE")/scripts/coverage/verification_state.py"; }; then
+         check_verification_stage "$(dirname "$JUSTFILE")/scripts/coverage"; }; then
     fail_fast "$JUSTFILE" "just check must include check-subagent-harness."
   fi
 

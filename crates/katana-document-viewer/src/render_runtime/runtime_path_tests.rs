@@ -24,7 +24,9 @@ fn poisoned_initialization_lock_is_reported() {
     let lock = Arc::new(Mutex::new(()));
     let other = Arc::clone(&lock);
     let thread = std::thread::spawn(move || {
-        let Ok(_guard) = other.lock() else { return };
+        let _guard = other
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         std::panic::resume_unwind(Box::new("intentional lock poisoning"));
     });
     assert!(thread.join().is_err());

@@ -365,7 +365,7 @@ dependencies = [
  "regex",
  "rustc-hash",
  "shlex",
- "syn 3.0.10",
+ "syn 2.0.119",
 ]
 
 [[package]]
@@ -1078,7 +1078,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d045de693cb712d0b22c6a64be5b953f67b3ce00ab5ad3dd5d8b441886ab8e1a"
 dependencies = [
  "quote",
- "syn 3.0.10",
+ "syn 2.0.119",
 ]
 
 [[package]]
@@ -2840,6 +2840,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "katana-ast-lint"
+version = "0.7.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "acc6f255c2b05f43d1c425f515e026dc11486b2713f56bb8c17b7eaf634395ba"
+dependencies = [
+ "ignore",
+ "proc-macro2",
+ "regex",
+ "serde",
+ "serde_json",
+ "syn 3.0.10",
+]
+
+[[package]]
 name = "katana-diagram-bridge"
 version = "0.1.25"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2858,7 +2872,7 @@ dependencies = [
 
 [[package]]
 name = "katana-document-viewer"
-version = "0.5.19"
+version = "0.5.20"
 dependencies = [
  "cap-std",
  "cosmic-text",
@@ -2914,9 +2928,9 @@ dependencies = [
 
 [[package]]
 name = "katana-markdown-model"
-version = "0.2.5"
+version = "0.2.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "813d3f2cbac2ab2876678b66151cbb45f925252a8629c2c91a45b0b34a0215d0"
+checksum = "cdd6d77499c86f0b355f57ca37a70f8179e6af62a908c6e6471987ac422198b8"
 dependencies = [
  "serde",
  "serde_json",
@@ -3184,18 +3198,20 @@ dependencies = [
 
 [[package]]
 name = "kdv-linter"
-version = "0.5.19"
+version = "0.5.20"
 dependencies = [
  "ignore",
+ "katana-ast-lint",
  "proc-macro2",
  "syn 3.0.10",
+ "tempfile",
  "thiserror 2.0.24",
  "toml 1.2.3+spec-1.1.0",
 ]
 
 [[package]]
 name = "kdv-storybook"
-version = "0.5.19"
+version = "0.5.20"
 dependencies = [
  "image",
  "katana-document-viewer",

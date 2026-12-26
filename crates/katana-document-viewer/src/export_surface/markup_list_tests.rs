@@ -24,3 +24,11 @@ fn list_marker_text_uses_expected_branches() {
 fn task_marker_text_falls_back_to_checkbox_for_unknown_marker() {
     assert_eq!(list_marker_text(&list_item("[@]", false), false), "☐ ");
 }
+
+#[test]
+fn invalid_ordered_marker_falls_back_to_one() {
+    let mut item = list_item("", true);
+    item.ordered_number = None;
+    item.marker = "not-a-number.".to_string();
+    assert_eq!(list_marker_text(&item, true), "1. ");
+}

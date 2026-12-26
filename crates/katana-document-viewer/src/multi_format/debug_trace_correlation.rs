@@ -43,7 +43,13 @@ impl TraceCorrelation {
     }
 
     fn from_values(session: &str, source: &str) -> Option<Self> {
-        let session_id = session.parse().ok()?;
+        let session_id = match session.parse() {
+            Ok(id) => id,
+            Err(error) => {
+                tracing::debug!(%error,"invalid trace session");
+                return None;
+            }
+        };
         if source.len() != SOURCE_FINGERPRINT_WIDTH
             || !source.bytes().all(|byte| byte.is_ascii_hexdigit())
         {

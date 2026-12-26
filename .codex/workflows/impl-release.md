@@ -13,6 +13,7 @@ description: 指定バージョンの OpenSpec 実装、品質確認、リリー
 - release branch は `release/vX.Y.Z`
 - release は `master` へ merge された `release/vX.Y.Z` Pull Request を起点に GitHub Actions が実行する
 - 公開に必要な秘匿値（secret）は `CARGO_REGISTRY_TOKEN`
+- 秘匿値は本人が取得・登録する。値を表示しない。
 - 手動の `cargo publish` や tag 作成で自動リリースを迂回しない
 
 ## Phase 0: 状態確認
@@ -34,7 +35,7 @@ git pull --ff-only origin master
 git switch -c release/vX.Y.Z
 ```
 
-対象 OpenSpec change がある場合は、`proposal.md`、`design.md`、`tasks.md`、`specs/**/spec.md` を読んでから実装する。
+対象 OpenSpec change がある場合は、`proposal.md`、`design.md`、`tasks.md`、`specs/**/spec.md` を読んでから実装する。見つからない場合は差分と `docs/release.md` を確認する。
 完了した task だけ `tasks.md` の checkbox を更新する。
 
 ## Phase 2: 品質確認
@@ -47,21 +48,27 @@ git diff --check
 
 失敗した場合は、allow や除外設定で逃げず、設計またはテストを直して同じ入口を再実行する。
 
+PDF・PNG・JPG・HTML などの出力を変更、最適化、圧縮した場合や出力経路を追加した場合は、同じ fixture から実ファイルを生成し、絶対パスを `tasks.md` と報告に残す。表示劣化があれば commit・PR・公開前に修正するか採用を見送り、可能な範囲で `just check` に回帰検査を追加する。本人にしか確認できない事項は担当者と時期を明記して別途追跡する。
+
 ## Phase 3: PR 作成
+
+通常の commit と push で lefthook を通す。失敗を迂回しない。
 
 ```bash
 git status --short --branch
 git add <release に必要な files>
 git commit -m "release: vX.Y.Z リリース準備"
 git push -u origin release/vX.Y.Z
-gh pr create --base master --head release/vX.Y.Z --title "Prepare vX.Y.Z release" --body-file <pr-body-file>
+rtk proxy gh pr create --draft --base master --head release/vX.Y.Z --title "Prepare vX.Y.Z release" --body-file "$body_file"
 ```
 
 Pull Request 本文には、少なくとも `just VERSION=vX.Y.Z release-check` の結果を書く。
 
 ## Phase 4: PR gate
 
-必須検査（required check）は次を確認する。
+Draft のまま `@codex review` と自己レビューを実行する。初回と最終の最低2回、修正 push 後には必ず再レビューを依頼する。コメント、レビュー、全スレッドを取得し、修正・検証・push 後に各スレッドへ返信して解決する。最新 HEAD の未対応指摘と P0/P1 がゼロになったことを再確認してから Ready にする。
+
+lint、AST lint、テスト、coverage、release-preflight の結果を確認する。Ready 後は同じ HEAD で次の必須検査の成功を確認する。
 
 - `Test and Build (macos-latest)`
 - `Test and Build (ubuntu-latest)`
@@ -79,7 +86,7 @@ gh pr checks <PR番号またはURL> --watch
 merge はユーザー承認後だけ実行する。
 
 ```bash
-gh pr merge --merge --delete-branch <PR番号またはURL>
+rtk proxy gh pr merge --merge <PR番号またはURL>
 git switch master
 git pull --ff-only origin master
 gh run list --repo yukiyukiyukihiro/katana-document-viewer --workflow Release --limit 5

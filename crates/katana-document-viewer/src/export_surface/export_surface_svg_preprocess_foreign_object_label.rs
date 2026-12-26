@@ -165,25 +165,9 @@ fn resolve_text_anchor(element: &xmltree::Element) -> &'static str {
         .unwrap_or("middle")
 }
 
-fn parse_leading_number(value: &str) -> Option<f32> {
-    let number_end = value
-        .char_indices()
-        .find_map(|(index, character)| {
-            (!matches!(character, '0'..='9' | '.' | '-' | '+')).then_some(index)
-        })
-        .unwrap_or(value.len());
-    value[..number_end].trim().parse::<f32>().ok()
-}
-
-fn format_svg_number(value: f32) -> String {
-    if value.fract().abs() < f32::EPSILON {
-        return format!("{value:.0}");
-    }
-    format!("{value:.3}")
-        .trim_end_matches('0')
-        .trim_end_matches('.')
-        .to_string()
-}
+#[path = "export_surface_svg_numbers.rs"]
+mod numbers;
+use numbers::{format_svg_number, parse_leading_number};
 
 fn escape_xml_text(text: &str) -> String {
     text.replace('&', "&amp;")

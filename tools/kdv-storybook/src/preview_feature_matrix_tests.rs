@@ -81,90 +81,6 @@ struct FeatureCase {
     minimum_image_surfaces: usize,
 }
 
-fn feature_cases() -> Vec<FeatureCase> {
-    vec![
-        FeatureCase {
-            fixture: "katana/sample_basic.md",
-            roles: &[
-                "heading",
-                "code",
-                "table",
-                "alert",
-                "blockquote",
-                "footnote",
-                "list-marker",
-                "list-item",
-            ],
-            styles: &[],
-            kinds: &[],
-            host_actions: &[],
-            internal_diagram_actions: &[],
-            minimum_indented_list_nodes: 1,
-            minimum_loaded_assets: 0,
-            minimum_image_surfaces: 0,
-        },
-        FeatureCase {
-            fixture: "katana/sample_diagrams.md",
-            roles: &[],
-            styles: &[],
-            kinds: &[UiNodeKind::ImageSurface],
-            host_actions: &["fullscreen"],
-            internal_diagram_actions: &["pan-up", "reset-view"],
-            minimum_indented_list_nodes: 0,
-            minimum_loaded_assets: 3,
-            minimum_image_surfaces: 3,
-        },
-        FeatureCase {
-            fixture: "direct/html-alignment.html",
-            roles: &[
-                "html-centered-preview",
-                "html-right-preview",
-                "html-left-preview",
-                "table",
-            ],
-            styles: &[],
-            kinds: &[UiNodeKind::Accordion],
-            host_actions: &[],
-            internal_diagram_actions: &[],
-            minimum_indented_list_nodes: 0,
-            minimum_loaded_assets: 0,
-            minimum_image_surfaces: 0,
-        },
-        FeatureCase {
-            fixture: "direct/sample.md",
-            roles: &["heading", "list-marker", "list-item"],
-            styles: &[],
-            kinds: &[UiNodeKind::ImageSurface],
-            host_actions: &["fullscreen"],
-            internal_diagram_actions: &["pan-up", "reset-view"],
-            minimum_indented_list_nodes: 0,
-            minimum_loaded_assets: 1,
-            minimum_image_surfaces: 1,
-        },
-        direct_image_case("direct/kdv-icon.bmp"),
-        direct_image_case("direct/kdv-icon.gif"),
-        direct_image_case("direct/kdv-icon.jpeg"),
-        direct_image_case("direct/kdv-icon.jpg"),
-        direct_image_case("direct/kdv-icon.png"),
-        direct_image_case("direct/kdv-icon.svg"),
-        direct_image_case("direct/kdv-icon.webp"),
-    ]
-}
-
-fn direct_image_case(fixture: &'static str) -> FeatureCase {
-    FeatureCase {
-        fixture,
-        roles: &[],
-        styles: &[],
-        kinds: &[UiNodeKind::ImageSurface],
-        host_actions: &[],
-        internal_diagram_actions: &[],
-        minimum_indented_list_nodes: 0,
-        minimum_loaded_assets: 1,
-        minimum_image_surfaces: 1,
-    }
-}
-
 fn build_scene(path: &str) -> Result<super::PreviewScene, Box<dyn std::error::Error>> {
     PreviewBuilder::default().build_without_preview_surface(
         &StorybookFixture {
@@ -184,80 +100,15 @@ fn fixture_path(path: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!("../../{path}"))
 }
 
-fn count_role(node: &UiNode, role: &str) -> usize {
-    usize::from(node.props().text.role == role)
-        + node
-            .children()
-            .iter()
-            .map(|child| count_role(child, role))
-            .sum::<usize>()
-}
+#[path = "preview_feature_matrix_tests/feature_cases_tests.rs"]
+mod feature_cases;
 
-fn count_style(node: &UiNode, style: &str) -> usize {
-    usize::from(
-        node.props()
-            .style_classes
-            .iter()
-            .any(|value| value == style),
-    ) + node
-        .children()
-        .iter()
-        .map(|child| count_style(child, style))
-        .sum::<usize>()
-}
+use feature_cases::feature_cases;
 
-fn count_kind(node: &UiNode, expected: UiNodeKind) -> usize {
-    usize::from(node.kind() == expected)
-        + node
-            .children()
-            .iter()
-            .map(|child| count_kind(child, expected))
-            .sum::<usize>()
-}
+#[path = "preview_feature_matrix_tests/tree_queries_tests.rs"]
+mod tree_queries;
 
-fn count_action(node: &UiNode, action: &str) -> usize {
-    usize::from(node.props().interaction.value == action)
-        + node
-            .children()
-            .iter()
-            .map(|child| count_action(child, action))
-            .sum::<usize>()
-}
-
-fn count_internal_diagram_action(scene: &super::PreviewScene, action: &str) -> usize {
-    UiTreeSurfaceHost::new(scene.theme.clone())
-        .document_node_hits(
-            scene.tree.root(),
-            UiTreeRenderArea {
-                x: 0,
-                y: 0,
-                width: surface_width(scene),
-                height: scene.content_height.ceil().max(1.0) as usize,
-                scroll_y: 0.0,
-            },
-        )
-        .iter()
-        .filter_map(|hit| {
-            KucDiagramControlResolver::internal_action_for_node(scene.tree.root(), &hit.node_id)
-        })
-        .filter(|resolved| resolved.command == action)
-        .count()
-}
-
-fn surface_width(scene: &super::PreviewScene) -> usize {
-    scene
-        .surface
-        .as_ref()
-        .map_or(800, |surface| surface.width.max(1) as usize)
-}
-
-fn count_indented_list_nodes(node: &UiNode) -> usize {
-    usize::from(matches!(
-        node.props().common.margin.left,
-        UiDimension::Px(value) if value > 0
-    )) + node
-        .children()
-        .iter()
-        .map(count_indented_list_nodes)
-        .sum::<usize>()
-}
+use tree_queries::{
+    count_action, count_indented_list_nodes, count_internal_diagram_action, count_kind, count_role,
+    count_style,
+};

@@ -28,7 +28,13 @@ impl SurfaceImageBlock {
         requested_width: Option<u32>,
         alt: String,
     ) -> Option<Self> {
-        let svg = std::fs::read_to_string(path).ok()?;
+        let svg = match std::fs::read_to_string(path) {
+            Ok(svg) => svg,
+            Err(error) => {
+                tracing::debug!(%error,path=%path.display(),"export SVG read failed");
+                return None;
+            }
+        };
         let max_width = requested_width.unwrap_or(SURFACE_CONTENT_WIDTH);
         let rendered = SurfaceSvgRasterizer::rasterize_for_export_surface(&svg, max_width)?;
         Some(Self::new_svg(rendered, alt))
@@ -85,3 +91,7 @@ fn scaled_image(image: RgbaImage, requested_width: Option<u32>) -> RgbaImage {
         image::imageops::FilterType::Lanczos3,
     )
 }
+
+#[cfg(test)]
+#[path = "export_surface_blocks_image_tests.rs"]
+mod tests;

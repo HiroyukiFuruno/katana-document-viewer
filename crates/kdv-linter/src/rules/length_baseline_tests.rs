@@ -2,7 +2,7 @@ use super::*;
 use std::path::PathBuf;
 
 #[test]
-fn contains_known_file_length_debt() {
+fn rejects_former_file_length_debt() {
     let root = Path::new("/repo");
     let violation = Violation::new(
         PathBuf::from("/repo/crates/katana-document-viewer/src/viewer/state.rs"),
@@ -12,7 +12,7 @@ fn contains_known_file_length_debt() {
         "file has 201 lines",
     );
 
-    assert!(LengthBaseline::contains(root, &violation));
+    assert!(!LengthBaseline::contains(root, &violation));
 }
 
 #[test]
@@ -44,7 +44,7 @@ fn contains_known_function_length_debt() {
 }
 
 #[test]
-fn contains_windows_mixed_separator_file_length_debt() {
+fn rejects_windows_mixed_separator_file_length_debt() {
     let root = Path::new(r"D:\a\kdv\kdv");
     let violation = Violation::new(
         PathBuf::from(r"D:\a\kdv\kdv\crates/katana-document-viewer/src\viewer\state.rs"),
@@ -54,7 +54,7 @@ fn contains_windows_mixed_separator_file_length_debt() {
         "file has 201 lines",
     );
 
-    assert!(LengthBaseline::contains(root, &violation));
+    assert!(!LengthBaseline::contains(root, &violation));
 }
 
 #[test]

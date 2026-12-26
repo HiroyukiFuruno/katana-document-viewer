@@ -58,7 +58,8 @@ impl SurfaceHtmlMarkup {
                 images.push(SurfaceHtmlImageRef {
                     src,
                     alt,
-                    width: attribute_value(tag, "width").and_then(|value| value.parse().ok()),
+                    width: attribute_value(tag, "width")
+                        .and_then(crate::html_style::HtmlStyle::image_width),
                     link_target,
                 });
             }

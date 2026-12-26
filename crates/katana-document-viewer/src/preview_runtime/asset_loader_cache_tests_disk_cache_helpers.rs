@@ -32,42 +32,6 @@ pub(super) fn unique_cache_root(label: &str) -> PathBuf {
     root
 }
 
-pub(super) fn count_svg_files(root: &Path) -> usize {
-    let Ok(entries) = std::fs::read_dir(root) else {
-        return 0;
-    };
-    entries
-        .flatten()
-        .map(|entry| count_svg_files_in_entry(&entry.path()))
-        .sum()
-}
-
-pub(super) fn locate_svg_file(root: &Path) -> Option<PathBuf> {
-    let Ok(entries) = std::fs::read_dir(root) else {
-        return None;
-    };
-    for entry in entries.flatten() {
-        let path = entry.path();
-        if path.is_dir() {
-            if let Some(found) = locate_svg_file(&path) {
-                return Some(found);
-            }
-            continue;
-        }
-        if path.extension().and_then(|value| value.to_str()) == Some("svg") {
-            return Some(path);
-        }
-    }
-    None
-}
-
-pub(super) fn count_svg_files_in_entry(path: &Path) -> usize {
-    if path.is_dir() {
-        return count_svg_files(path);
-    }
-    usize::from(path.extension().and_then(|value| value.to_str()) == Some("svg"))
-}
-
 pub(super) fn disk_cache_key_and_permissions(
     root: &Path,
 ) -> Result<(PathBuf, std::fs::Permissions), Box<dyn std::error::Error>> {

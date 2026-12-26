@@ -52,7 +52,7 @@ impl HtmlDataImageHeight {
         let src = Self::quoted_attribute_value(image_tag, "src")?;
         let svg = Self::svg_payload(&src)?;
         let requested_width = Self::quoted_attribute_value(image_tag, "width")
-            .and_then(|value| value.parse::<u32>().ok());
+            .and_then(crate::html_style::HtmlStyle::image_width);
         let max_width = requested_width.unwrap_or(content_width);
         let surface =
             ViewerImageSurfaceFactory::from_svg_str("html-data-image", &svg, max_width).ok()?;

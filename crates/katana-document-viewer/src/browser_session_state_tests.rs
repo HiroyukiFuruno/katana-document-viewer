@@ -77,13 +77,14 @@ fn wait_returns_queued_update_without_blocking() -> TestResult {
 fn poisoned_state_keeps_existing_update_available() -> TestResult {
     let state = Arc::new(BrowserSessionState::default());
     let poisoned = Arc::clone(&state);
-    let _ = panic::catch_unwind(move || {
+    let poisoned_lock = panic::catch_unwind(move || {
         let _guard = match poisoned.updates.lock() {
             Ok(guard) => guard,
             Err(error) => error.into_inner(),
         };
         panic::resume_unwind(Box::new("poison lock"));
     });
+    assert!(poisoned_lock.is_err());
     state.publish(BrowserSessionUpdate::Frame(frame(3)?));
 
     assert!(matches!(
@@ -97,13 +98,14 @@ fn poisoned_state_keeps_existing_update_available() -> TestResult {
 fn poisoned_state_times_out_without_an_update() -> TestResult {
     let state = Arc::new(BrowserSessionState::default());
     let poisoned = Arc::clone(&state);
-    let _ = panic::catch_unwind(move || {
+    let poisoned_lock = panic::catch_unwind(move || {
         let _guard = match poisoned.updates.lock() {
             Ok(guard) => guard,
             Err(error) => error.into_inner(),
         };
         panic::resume_unwind(Box::new("poison lock"));
     });
+    assert!(poisoned_lock.is_err());
 
     assert!(state.wait_for_update(Duration::from_millis(1)).is_none());
     Ok(())

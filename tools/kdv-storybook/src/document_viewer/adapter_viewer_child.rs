@@ -1,8 +1,11 @@
+#[path = "adapter_heading_spacing.rs"]
+mod heading_spacing;
 use super::{
     BTreeMap, Column, EMPTY_VIEWER_TEXT, KucThemeBridge, KucViewerAdapter, KucViewerConfig,
     KucViewerError, PreviewOutput, Text, UiDimension, UiNode, UiNodeKind, UiTreeRenderArea,
     ViewerNodeKind, ViewerNodePlan, ViewerTableRowMetrics,
 };
+use heading_spacing::heading_run_offset;
 
 impl KucViewerAdapter {
     pub(super) fn viewer_child(
@@ -78,27 +81,13 @@ impl KucViewerAdapter {
             if linux_text_layout {
                 // Linux の表見出しは後ろの行間から半角分を前に移す。
                 // 見出しが連続する場合はまとめて動かし、表の位置と全体の高さを保つ。
-                let offset = if index < heading_run_end {
-                    heading_offset
-                } else if matches!(node.kind, ViewerNodeKind::Heading { .. }) {
-                    let nodes = &node_plan.nodes;
-                    heading_run_end = index
-                        + nodes[index..]
-                            .iter()
-                            .take_while(|n| matches!(n.kind, ViewerNodeKind::Heading { .. }))
-                            .count();
-                    if let Some(table) = nodes.get(heading_run_end)
-                        && matches!(table.kind, ViewerNodeKind::Table)
-                    {
-                        let last = &nodes[heading_run_end - 1].rect;
-                        let available = (table.rect.y - last.y - last.height).max(0.0);
-                        available.min(f32::from(output.input.typography.preview_font_size) * 0.5)
-                    } else {
-                        0.0
-                    }
-                } else {
-                    0.0
-                };
+                let offset = heading_run_offset(
+                    node_plan,
+                    index,
+                    &mut heading_run_end,
+                    heading_offset,
+                    f32::from(output.input.typography.preview_font_size),
+                );
                 gap += offset - heading_offset;
                 heading_offset = offset;
             }
@@ -111,66 +100,62 @@ impl KucViewerAdapter {
             if let Some(error) = node_factory.take_measurement_error() {
                 return Err(KucViewerError::ViewerMetrics(error));
             }
-            let node_ui =
-                if !config.export_surface && matches!(node.kind, ViewerNodeKind::Heading { .. }) {
-                    if node.text.trim().is_empty() {
-                        node_ui
-                    } else {
-                        // 折り返しで自然高が計画高を超える場合も、後続ブロックとの重なりを防ぐ。
-                        let area = UiTreeRenderArea {
-                            x: 0,
-                            y: 0,
-                            width: Self::content_width(config.viewport.width, config) as usize,
-                            height: u16::MAX as usize,
-                            scroll_y: 0.0,
-                        };
-                        // node_factory は通常、計画高でTextを固定する。自然高の測定時だけ
-                        // その制約を外し、実際の折返し行数をhostへ計算させる。
-                        let natural_node = node_ui.clone().height(UiDimension::Auto);
-                        let natural_height = document_host
-                            .as_ref()
-                            .ok_or_else(|| {
-                                KucViewerError::ViewerMetrics(
-                                    "interactive document host was not initialized".to_string(),
-                                )
-                            })?
-                            .document_node_hits(&natural_node, area)
-                            .iter()
-                            .filter(|hit| hit.node_id.as_str() == node.node_id.0)
-                            .map(|hit| hit.rect.height)
-                            .max()
-                            .ok_or_else(|| {
-                                KucViewerError::ViewerMetrics(format!(
-                                    "missing KUC document hit for heading node {}",
-                                    node.node_id.0
-                                ))
-                            })?;
-                        let natural_height = natural_height as f32;
-                        let heading_row_height = measured_metrics
-                            .ok_or_else(|| {
-                                KucViewerError::ViewerMetrics(
-                                "heading metrics were not provided for natural-height measurement"
-                                    .to_string(),
-                            )
-                            })?
-                            .heading_row_height(match &node.kind {
-                                ViewerNodeKind::Heading { level } => *level,
-                                _ => unreachable!("natural-height measurement is heading-only"),
-                            });
-                        if natural_height > heading_row_height * 1.5 {
-                            let height = natural_height.max(node.rect.height);
-                            added_height += height - node.rect.height;
-                            let node_ui = node_ui.height(Self::logical_height(height));
-                            UiNode::new(UiNodeKind::Stack, "")
-                                .height(Self::logical_height(height))
-                                .child(node_ui)
-                        } else {
-                            node_ui
-                        }
-                    }
+
+            let node_ui = if !config.export_surface
+                && let ViewerNodeKind::Heading { level } = &node.kind
+                && !node.text.trim().is_empty()
+            {
+                // 折り返しで自然高が計画高を超える場合も、後続ブロックとの重なりを防ぐ。
+                let area = UiTreeRenderArea {
+                    x: 0,
+                    y: 0,
+                    width: Self::content_width(config.viewport.width, config) as usize,
+                    height: u16::MAX as usize,
+                    scroll_y: 0.0,
+                };
+                // node_factory は通常、計画高でTextを固定する。自然高の測定時だけ
+                // その制約を外し、実際の折返し行数をhostへ計算させる。
+                let natural_node = node_ui.clone().height(UiDimension::Auto);
+                let natural_height = document_host
+                    .as_ref()
+                    .ok_or_else(|| {
+                        KucViewerError::ViewerMetrics(
+                            "interactive document host was not initialized".to_string(),
+                        )
+                    })?
+                    .document_node_hits(&natural_node, area)
+                    .iter()
+                    .filter(|hit| hit.node_id.as_str() == node.node_id.0)
+                    .map(|hit| hit.rect.height)
+                    .max()
+                    .ok_or_else(|| {
+                        KucViewerError::ViewerMetrics(format!(
+                            "missing KUC document hit for heading node {}",
+                            node.node_id.0
+                        ))
+                    })?;
+                let natural_height = natural_height as f32;
+                let heading_row_height = measured_metrics
+                    .ok_or_else(|| {
+                        KucViewerError::ViewerMetrics(
+                            "heading metrics were not provided for natural-height measurement"
+                                .to_string(),
+                        )
+                    })?
+                    .heading_row_height(*level);
+                if natural_height > heading_row_height * 1.5 {
+                    let height = natural_height.max(node.rect.height);
+                    added_height += height - node.rect.height;
+                    let node_ui = node_ui.height(Self::logical_height(height));
+                    UiNode::new(UiNodeKind::Stack, "")
+                        .height(Self::logical_height(height))
+                        .child(node_ui)
                 } else {
                     node_ui
-                };
+                }
+            } else {
+                node_ui
+            };
             let node_ui = if linux_text_layout
                 && (matches!(node.kind, ViewerNodeKind::Rule)
                     || (matches!(node.kind, ViewerNodeKind::Paragraph)
