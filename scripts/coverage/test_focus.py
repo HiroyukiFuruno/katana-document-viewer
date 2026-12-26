@@ -39,7 +39,7 @@ class FocusCoverageTests(unittest.TestCase):
 
     def write_lcov_document(self, document: str) -> None:
         lcov = self.root / "target/coverage-focus/focus.lcov"
-        lcov.parent.mkdir(parents=True)
+        lcov.parent.mkdir(parents=True, exist_ok=True)
         lcov.write_text(document)
 
     def completed_with_lcov(self, lines: str, stdout: str = "running 1 test\n") -> subprocess.CompletedProcess[str]:
@@ -120,6 +120,40 @@ class FocusCoverageTests(unittest.TestCase):
             return subprocess.CompletedProcess([], 0, "running 1 test\n", "")
         run.side_effect = write
         self.assertEqual(focus.run(self.args()), 0)
+
+    @patch.object(focus.subprocess, "run")
+    def test_group_measures_each_file_in_one_execution(self, run: unittest.mock.Mock) -> None:
+        other = self.source.with_name("other.rs")
+        other.write_text("fn other() {}\n")
+        args = [*self.args(), str(other)]
+        args.insert(args.index("--source"), "second")
+
+        def execute(command, **kwargs):
+            self.assertEqual(command[-3:], ["--", "example", "second"])
+            self.write_lcov_document(
+                f"SF:{self.source}\nDA:1,1\nend_of_record\n"
+                f"SF:{other}\nDA:1,1\nFN:1,other\nFNDA:{count},other\nend_of_record\n"
+            )
+            return subprocess.CompletedProcess(command, 0, output, "")
+
+        run.side_effect = execute
+        output = "running 2 tests\ntest example ... ok\ntest module::second ... ok\n"
+        count = 1
+        self.assertEqual(focus.run(args), 0)
+        run.assert_called_once()
+        count = 0
+        self.assertEqual(focus.run(args), 1)
+        output = "running 2 tests\ntest example ... ok\ntest second ... ignored\n"
+        with self.assertRaisesRegex(ValueError, "no passed test for: second"):
+            focus.run(args)
+
+    @patch.object(focus.subprocess, "run")
+    def test_group_rejects_missing_source_record(self, run: unittest.mock.Mock) -> None:
+        other = self.source.with_name("other.rs")
+        other.write_text("fn other() {}\n")
+        run.side_effect = self.completed_with_lcov("DA:1,1\n", "running 1 test\ntest example ... ok\n")
+        with self.assertRaisesRegex(ValueError, "other.rs: LCOV contains no executable lines"):
+            focus.run([*self.args(), str(other)])
 
 
 if __name__ == "__main__":

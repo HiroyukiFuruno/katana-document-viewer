@@ -119,7 +119,8 @@ class BuildCachePathTests(BuildCacheTestBase):
             (source / "Cargo.toml").write_text('[package]\nname = "guard_limit_fixture"\nversion = "0.1.0"\nedition = "2021"\n', encoding="utf-8")
             (source / "src/main.rs").write_text('fn main() {}\n', encoding="utf-8")
             marker = source / "intermediate/active"; marker.write_bytes(b"occupied")
-            guard = root / "guard.py"; guard.write_text(SCRIPT.read_text(encoding="utf-8").replace("MAX_BYTES = 40 * 1024**3", "MAX_BYTES = 1"), encoding="utf-8")
+            guard = root / "guard.py"
+            self.write_guard(guard, 1)
             env = dict(os.environ); env.pop("CARGO_TARGET_DIR", None); env.pop("CARGO_BUILD_BUILD_DIR", None)
             config = "build.build-dir=" + json.dumps("{workspace-root}/intermediate")
             result = subprocess.run([sys.executable, str(guard), "--", "cargo", "--config", config, "install", "--offline", "--path", str(source), "--target-dir", str(root / "target"), "--root", str(root / "installed")], cwd=outside, env=env, capture_output=True, text=True)

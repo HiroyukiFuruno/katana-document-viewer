@@ -4,6 +4,45 @@
 
 `just coverage-focus` は局所計測用です。全体のcoverage検査は別途実行します。
 
+同じライブラリの複数ファイルを確認する場合は、`coverage-focus-group` にソースとテスト名の一部を指定します。対象を追加する場合も `--source` と `--test-filter` は各 1 回だけ書きます。
+
+```sh
+rtk proxy just coverage-focus-group --source \
+  crates/katana-document-viewer/src/export_surface/export_surface_svg_numbers.rs \
+  crates/katana-document-viewer/src/export_surface/markup.rs \
+  --test-filter export_surface_svg:: export_surface::markup::
+```
+
+同じ計測バイナリで対象のテストを実行し、1 回分の LCOV から各ファイルの全行と全関数を検査します。テスト名は Rust のモジュール名で照合します。指定した名前のどれかが成功したテストに含まれない場合、計測がないファイルがある場合、または未到達が 1 件でもある場合は、その組の合格を記録しません。全体の `just coverage` では専用の出力を刷新します。
+
+## 続けて行う開発検査
+
+macOS と Linux では、まとめて実行する検査を一度に指定します。
+
+```sh
+rtk proxy just JOBS=2 verify-local "lint ast-lint test v8-runtime-check"
+```
+
+全体検査には `rtk proxy just check` を使います。どちらの入口でも最初に一つの一時出力先を確保し、最後の検査が終わるまで Cargo の target と build-dir を共有します。再利用は Cargo の判定に従います。異なる feature やコンパイル条件に必要な出力は別に生成されます。
+
+単独の `just test` でも workspace、Storybook、単独実行が必要なマウスの検査が同じ出力先を使います。検査終了後に次の `just` を別途起動すると、その一時出力は再利用できません。検査を続けるときは `verify-local` にまとめます。並行する別の検査の一時出力は自動的に借りません。
+
+- 実際に使った出力先、各検査と親プロセス、回収結果は `tmp/verification/outputs-*.json` に残ります。POSIX では `lsof` が必要です。利用状況が不明な出力を消しません。中断で残った一時出力は、次の検査で管理記録、ロック、プロセス、開いたファイルを確認してから回収します。
+- 外側で target や build-dir を明示した場合、Cargo 設定で指定した場合、CI と Windows では、その出力先の所有者が管理します。外部指定時に記録を残すには、出力先の外にある新しいファイルを `KDV_RUST_VERIFY_TRACE` に指定します。使用中の一時ディレクトリのパスを別の検査へ手動で転用しません。
+- coverage、公開用のビルド、受入用のバイナリや画像は専用の手順で管理します。公開検証は契約検査から `check` まで同じ出力を使い、coverage 前に既存の手順で回収します。
+
+### 容量と時間の比較
+
+空の出力先から同じ V8 リンク検査を 2 経路で 2 周します。専用の一時出力は自動回収し、ログと照合結果だけを残します。過去の測定に上書きしないよう、実行ごとに新しい記録先を指定します。
+
+```sh
+rtk proxy python3 -B scripts/maintenance/benchmark_verification.py separate tmp/measure/separate
+rtk proxy python3 -B scripts/maintenance/benchmark_verification.py shared tmp/measure/shared
+rtk proxy python3 -B scripts/maintenance/compare_verification.py tmp/measure/separate tmp/measure/shared
+```
+
+ピークは 10 秒ごとのディレクトリ使用量と各段階終了時のファイル専有量の最大観測値です。重複は両側で 64 KiB 以上を占める別 inode の同じ長さのファイルを SHA-256 で照合し、一対一で小さい側を加算します。ファイルシステムの共有ブロックまでは判別できません。
+
 `cargo-guard install --git` で build-dir に `{workspace-root}` や `{workspace-path-hash}` を使うと、実行前に出力先を確定できないため停止します。Git install の通常設定と固定の build-dir は利用できます。必要な場合は、固定の build-dir を指定してください。
 
 ## 並行実行時の扱い

@@ -38,19 +38,8 @@ def validation_errors(*, include_link: bool = True) -> list[str]:
         return errors
 
     if include_link:
-        run(
-            [
-                "cargo",
-                "test",
-                "-p",
-                "katana-document-viewer",
-                "--test",
-                "v8_runtime_link_contract",
-                "--locked",
-                "--",
-                "--test-threads=1",
-            ]
-        )
+        runner = ROOT / "scripts/maintenance/verification_recipes.py"
+        run([sys.executable, str(runner), "v8_runtime_link_contract"])
     return []
 
 

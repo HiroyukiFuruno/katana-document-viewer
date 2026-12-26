@@ -38,7 +38,9 @@ semver-check:
 # Verify package metadata and dry-run the crates.io publish target.
 # `check`と`coverage`は各々V8 link済みworkspaceをbuildするため、release runnerで
 # 両targetを同時にlinkしないよう、実行時点を分離する。
-release-verify: release-contract-check semver-check check
+release-verify: release-contract-check semver-check
+    # 直前の契約検査と同じ出力を使い、後続の profile 単位の回収に委ねる。
+    KDV_RELEASE_VERIFICATION=1 just check
     {{CARGO}} clean --profile dev
     {{CARGO}} clean --profile release
     {{RTK_CMD}}just coverage
@@ -96,8 +98,8 @@ outdated:
 [private]
 ensure-kal:
     @if [[ "{{KAL}}" == */* ]]; then \
-        test -x "{{KAL}}" && "{{KAL}}" version | grep -q "kal {{KAL_VERSION}}" && exit 0; \
-      elif command -v "{{KAL}}" >/dev/null 2>&1 && "{{KAL}}" version | grep -q "kal {{KAL_VERSION}}"; then \
+        test -x "{{KAL}}" && [[ "$("{{KAL}}" version)" == "kal {{KAL_VERSION}}" ]] && exit 0; \
+      elif command -v "{{KAL}}" >/dev/null 2>&1 && [[ "$("{{KAL}}" version)" == "kal {{KAL_VERSION}}" ]]; then \
         exit 0; \
       fi; \
-      {{CARGO}} install katana-ast-lint --version "{{KAL_VERSION}}" --locked --force --root "{{KAL_ROOT}}"
+      {{CARGO}} install katana-ast-lint --version "={{KAL_VERSION}}" --locked --force --root "{{KAL_ROOT}}"

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run one named test under coverage and report one production Rust file.
+"""Run the selected tests once and report coverage per production Rust file.
 
 This is a diagnosis tool.  It deliberately uses an isolated target directory
 and never claims to replace the clean, whole-workspace coverage gate.
@@ -17,16 +17,26 @@ import sys
 from typing import Sequence
 
 
+class FocusParser(argparse.ArgumentParser):
+    def error(self, message: str) -> None:
+        raise ValueError(message)
+
+
 def parse_args(argv: Sequence[str]) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = FocusParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--package", required=True)
     target = parser.add_mutually_exclusive_group(required=True)
     target.add_argument("--lib", action="store_true")
     target.add_argument("--test-target")
-    parser.add_argument("--test-filter", required=True)
-    parser.add_argument("--source", required=True, help="production Rust file relative to repository root")
+    parser.add_argument("--test-filter", nargs="+", required=True)
+    parser.add_argument("--source", nargs="+", required=True, help="production Rust paths relative to repository root")
     parser.add_argument("--root", type=Path, default=Path.cwd())
-    return parser.parse_args(argv)
+    args = parser.parse_args(argv)
+    if any(not name.strip() or name.startswith("-") for name in args.test_filter):
+        raise ValueError("--test-filter must name a test")
+    if len(set(args.test_filter)) != len(args.test_filter):
+        raise ValueError("duplicate test filter")
+    return args
 
 
 def production_source(root: Path, value: str) -> Path:
@@ -47,6 +57,13 @@ def production_source(root: Path, value: str) -> Path:
     return source
 
 
+def production_sources(root: Path, values: list[str]) -> list[Path]:
+    sources = [production_source(root, value) for value in values]
+    if len(set(sources)) != len(sources):
+        raise ValueError("duplicate production source")
+    return sources
+
+
 def command_for(args: argparse.Namespace, root: Path, lcov: Path) -> list[str]:
     cargo = os.environ.get("CARGO", "scripts/maintenance/cargo-guard")
     command = [
@@ -59,33 +76,41 @@ def command_for(args: argparse.Namespace, root: Path, lcov: Path) -> list[str]:
         command.extend(["--test", args.test_target])
     # Cargo test's normal substring filter permits one focused run to cover a
     # related group of tests.  An empty or zero-result filter remains refused.
-    command.extend(["--", args.test_filter])
+    command.extend(["--", *args.test_filter])
     return command
 
 
-def coverage_for(lcov: Path, source: Path, root: Path) -> tuple[list[int], list[int], list[str]]:
+def records_by_source(lcov: Path, sources: list[Path], root: Path) -> dict[Path, list[str]]:
     if not lcov.is_file():
         raise ValueError("cargo llvm-cov did not produce LCOV output")
-    active: Path | None = None
+    records: dict[Path, list[str]] = {source: [] for source in sources}
+    active = None
+    for raw in lcov.read_text().splitlines():
+        if raw.startswith("SF:"):
+            candidate = Path(raw[3:])
+            active = records.get((root / candidate).resolve())
+        elif raw == "end_of_record":
+            active = None
+        elif active is not None:
+            active.append(raw)
+    return records
+
+
+def coverage_for(records: list[str]) -> tuple[list[int], list[int], list[str]]:
     lines: dict[int, int] = {}
     functions: dict[str, int] = {}
     defined_functions: set[str] = set()
     measured_functions: set[str] = set()
-    for raw in lcov.read_text().splitlines():
-        if raw.startswith("SF:"):
-            candidate = Path(raw[3:])
-            active = (candidate if candidate.is_absolute() else root / candidate).resolve()
-        elif raw == "end_of_record":
-            active = None
-        elif active == source and raw.startswith("DA:"):
+    for raw in records:
+        if raw.startswith("DA:"):
             line, count = raw[3:].split(",", 1)
             line_number = int(line)
             lines[line_number] = lines.get(line_number, 0) + int(count)
-        elif active == source and raw.startswith("FN:"):
+        elif raw.startswith("FN:"):
             _, name = raw[3:].split(",", 1)
             defined_functions.add(name)
             functions.setdefault(name, 0)
-        elif active == source and raw.startswith("FNDA:"):
+        elif raw.startswith("FNDA:"):
             count, name = raw[5:].split(",", 1)
             measured_functions.add(name)
             functions[name] = functions.get(name, 0) + int(count)
@@ -102,9 +127,7 @@ def coverage_for(lcov: Path, source: Path, root: Path) -> tuple[list[int], list[
 def run(argv: Sequence[str]) -> int:
     args = parse_args(argv)
     root = args.root.resolve()
-    source = production_source(root, args.source)
-    if not args.test_filter.strip():
-        raise ValueError("--test-filter must not be empty")
+    sources = production_sources(root, args.source)
     lcov = root / "target" / "coverage-focus" / "focus.lcov"
     # A command that fails before producing LCOV must never inherit a prior run.
     lcov.unlink(missing_ok=True)
@@ -121,18 +144,34 @@ def run(argv: Sequence[str]) -> int:
     test_counts = [int(count) for count in re.findall(r"running (\d+) tests?", completed.stdout + completed.stderr)]
     if not test_counts or not any(test_counts):
         raise ValueError("named test filter executed zero tests")
-    executable, uncovered, uncovered_functions = coverage_for(lcov, source, root)
+    if len(args.test_filter) > 1 or len(sources) > 1:
+        executed = re.findall(r"^test (.+?) \.\.\. ok\s*$", completed.stdout, re.MULTILINE)
+        missing = [name for name in args.test_filter if not any(name in test for test in executed)]
+        if missing:
+            raise ValueError("no passed test for: " + ", ".join(missing))
+    # 同じ実行から全ファイルを評価し、一部だけ成功した計測を登録しない。
+    results = []
+    for source, records in records_by_source(lcov, sources, root).items():
+        results.append(report(source.relative_to(root), records, args.test_filter))
+    return 0 if all(results) else 1
+
+
+def report(source: Path, records: list[str], filters: list[str]) -> bool:
+    try:
+        executable, uncovered, uncovered_functions = coverage_for(records)
+    except ValueError as error:
+        raise ValueError(f"{source}: {error}") from error
     print(json.dumps({
         "kind": "focused-coverage-diagnostic",
-        "source": str(source.relative_to(root)),
-        "test_filter": args.test_filter,
+        "source": str(source),
+        "test_filter": filters[0] if len(filters) == 1 else filters,
         "executable_lines": len(executable),
         "uncovered_lines": uncovered,
         "uncovered_functions": uncovered_functions,
         "complete_for_source": not uncovered and not uncovered_functions,
         "full_gate_replaced": False,
     }, sort_keys=True))
-    return 0 if not uncovered and not uncovered_functions else 1
+    return not uncovered and not uncovered_functions
 
 
 def main() -> int:

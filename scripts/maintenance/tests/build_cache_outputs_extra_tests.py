@@ -46,7 +46,7 @@ class BuildCacheOutputExtraTests(BuildCacheTestBase):
     def test_concurrent_real_cargo_preserves_other_target(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory); fixture_script = root / "scripts/maintenance/guard-build-cache.py"; fixture_script.parent.mkdir(parents=True)
-            fixture_script.write_text(SCRIPT.read_text(encoding="utf-8").replace("MAX_BYTES = 40 * 1024**3", "MAX_BYTES = 1024**2"), encoding="utf-8")
+            self.write_guard(fixture_script, 1024**2)
             (root / "src").mkdir(); (root / "Cargo.toml").write_text('[package]\nname = "guard_fixture"\nversion = "0.1.0"\nedition = "2021"\n'); (root / "src/lib.rs").write_text('pub fn fixture() -> u8 { 1 }\n')
             target = root / "target"; target.mkdir(); (target / "active-artifact").write_bytes(b"x" * (2 * 1024**2)); env = dict(os.environ, CARGO_TARGET_DIR=str(root / "alternate"))
             command = [sys.executable, str(fixture_script), "--", "cargo", "check", "--offline"]
@@ -59,7 +59,8 @@ class BuildCacheOutputExtraTests(BuildCacheTestBase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory); (root / "src").mkdir(); (root / "Cargo.toml").write_text('[package]\nname = "guard_limit_fixture"\nversion = "0.1.0"\nedition = "2021"\n'); (root / "src/lib.rs").write_text('pub fn fixture() {}\n')
             target = root / "output"; target.mkdir(); marker = target / "active-artifact"; marker.write_bytes(b"active build")
-            fixture_script = root / "guard.py"; fixture_script.write_text(SCRIPT.read_text(encoding="utf-8").replace("MAX_BYTES = 40 * 1024**3", "MAX_BYTES = 1"), encoding="utf-8")
+            fixture_script = root / "guard.py"
+            self.write_guard(fixture_script, 1)
             result = subprocess.run([sys.executable, str(fixture_script), "--", "cargo", "--offline", "check", "--target-dir", str(target)], cwd=root, capture_output=True, text=True, encoding="utf-8")
             self.assertNotEqual(result.returncode, 0); self.assertIn("exceeds 40 GiB", result.stderr); self.assertEqual(marker.read_bytes(), b"active build")
 
@@ -78,7 +79,8 @@ class BuildCacheOutputExtraTests(BuildCacheTestBase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory); (root / "src").mkdir(); (root / "Cargo.toml").write_text('[package]\nname = "guard_links_fixture"\nversion = "0.1.0"\nedition = "2021"\n'); (root / "src/lib.rs").write_text('pub fn fixture() {}\n')
             target = root / "output"; target.mkdir(); artifact = target / "artifact"; artifact.write_bytes(b"x" * (700 * 1024)); os.link(artifact, target / "linked-artifact")
-            fixture_script = root / "guard.py"; fixture_script.write_text(SCRIPT.read_text(encoding="utf-8").replace("MAX_BYTES = 40 * 1024**3", "MAX_BYTES = 1024**2"), encoding="utf-8")
+            fixture_script = root / "guard.py"
+            self.write_guard(fixture_script, 1024**2)
             result = subprocess.run([sys.executable, str(fixture_script), "--", "cargo", "check", "--offline", "--target-dir", str(target)], cwd=root, capture_output=True, text=True, encoding="utf-8")
             self.assertEqual(result.returncode, 0, result.stderr); self.assertTrue(artifact.exists())
 
