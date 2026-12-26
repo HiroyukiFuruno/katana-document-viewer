@@ -1,11 +1,5 @@
 #!/usr/bin/env python3
-"""Record source-bound diagnostics for the Linux sidebar acceptance smoke.
-
-This records the paths and bytes visible to the caller; it does not prove build
-causality or that an operating-system trace captured every child process.
-Missing files are recorded as facts so a pre-build failure is not mistaken for
-an existing binary or trace.
-"""
+"""Record Linux sidebar inputs, outputs and trace for each capture attempt."""
 
 from __future__ import annotations
 
@@ -13,10 +7,14 @@ import argparse
 import hashlib
 import json
 import os
-import subprocess
 import time
 from pathlib import Path
 from typing import Any
+
+if __package__:
+    from .sidebar_source import source_identifier, changed_inputs
+else:
+    from sidebar_source import source_identifier, changed_inputs
 
 
 SCHEMA_VERSION = 1
@@ -90,28 +88,6 @@ def output_record(path: Path) -> dict[str, Any]:
     return record
 
 
-def source_identifier() -> str:
-    explicit = os.environ.get("GITHUB_SHA")
-    if explicit:
-        return explicit
-    try:
-        revision = subprocess.run(
-            ["git", "rev-parse", "HEAD"],
-            check=True,
-            capture_output=True,
-            text=True,
-        ).stdout.strip()
-        dirty = subprocess.run(
-            ["git", "status", "--porcelain", "--untracked-files=normal"],
-            check=True,
-            capture_output=True,
-            text=True,
-        ).stdout.strip()
-    except (OSError, subprocess.SubprocessError):
-        return "unavailable"
-    return f"git:{revision}:{'dirty' if dirty else 'clean'}"
-
-
 def collect(args: argparse.Namespace) -> dict[str, Any]:
     receipt = file_record(args.receipt) if args.receipt else None
     return {
@@ -122,6 +98,8 @@ def collect(args: argparse.Namespace) -> dict[str, Any]:
         "cwd": absolute(Path.cwd()),
         "source_identifier": args.source_id or source_identifier(),
         "binary": file_record(args.binary),
+        "inputs": [file_record(Path("assets/fixtures/katana") / name)
+                   for name in ("sample.md", "sample_basic.md")],
         "cargo_lock": file_record(args.cargo_lock),
         "receipt": receipt,
         "strace": (
@@ -147,8 +125,11 @@ def append_record(path: Path, record: dict[str, Any]) -> None:
         payload = {"schema_version": SCHEMA_VERSION, "events": []}
         events = payload["events"]
     stale = []
+    changed = []
     trace_stale = False
     if record["phase"] == "exit" and events:
+        changed = changed_inputs(events[0], record)
+        record["missing_or_changed_inputs"] = changed
         old, trace = events[0].get("strace", {}), record.get("strace", {})
         if old.get("enabled") or trace.get("enabled"):
             # -ttt の絶対時刻を含むため、時刻属性の変更だけでは新しい記録と認めない。
@@ -169,6 +150,8 @@ def append_record(path: Path, record: dict[str, Any]) -> None:
         record["missing_or_stale_outputs"] = stale
     events.append(record)
     path.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    if changed and record["exit_status"] == 0:
+        raise ValueError(f"sidebar input was missing or changed: {changed}")
     if stale:
         raise ValueError(f"sidebar output was not refreshed: {stale}")
     if trace_stale and record["exit_status"] == 0:

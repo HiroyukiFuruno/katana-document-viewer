@@ -5,6 +5,7 @@ import subprocess
 import os
 from unittest.mock import patch
 from scripts.release import sidebar_enoent_regression as regression
+from scripts.release.sidebar_input_regression import verify_missing_input
 import unittest
 
 from scripts.release.collect_sidebar_diagnostics import append_record, file_record, output_record
@@ -106,3 +107,52 @@ class SidebarOutputFreshness(unittest.TestCase):
         with patch.dict(os.environ, {"DISPLAY": ":0"}, clear=True):
             with self.assertRaisesRegex(RuntimeError, "hosted Linux"):
                 regression.main(Path("no-binary"))
+
+    def test_input_loss_requires_a_matching_lookup_before_and_after(self):
+        path = Path("/tmp/fixtures/katana/sample_basic.md")
+        message = f'FixtureIoError {{ operation: "metadata", path: "{path}", source: NotFound }}'
+        failure = subprocess.CompletedProcess([], 1, "", message)
+        lookup = f'statx(AT_FDCWD, "{path}", AT_STATX_SYNC_AS_STAT, STATX_ALL, 0xffff) = '
+        found, missing = lookup + "0", lookup + "-1 ENOENT"
+        trace = found + "\n" + missing
+        self.assertEqual(verify_missing_input(path, failure, trace), "statx")
+        for wrong in (missing, found, missing + "\n" + found, trace.replace("ENOENT", "EACCES"),
+                      found + "\n" + missing.replace("sample_basic.md", "other.md")):
+            with self.assertRaisesRegex(ValueError, "successful lookup"):
+                verify_missing_input(path, failure, wrong)
+        for other in (subprocess.CompletedProcess([], 0, "", message),
+                      subprocess.CompletedProcess([], 1, "", message.replace("metadata", "read"))):
+            with self.assertRaisesRegex(ValueError, "unexpected sidebar"):
+                verify_missing_input(path, other, trace)
+
+    def test_capture_cannot_claim_success_with_changed_or_missing_input(self):
+        with tempfile.TemporaryDirectory() as root:
+            receipt = Path(root) / "diagnostic.json"
+            path = Path(root) / "sample_basic.md"
+
+            def event(phase, status=0):
+                return {"phase": phase, "exit_status": status, "outputs": [], "inputs": [file_record(path)]}
+
+            path.write_bytes(b"original")
+            start = event("preflight")
+            append_record(receipt, start)
+            append_record(receipt, event("exit"))
+            path.write_bytes(b"replaced")
+            for remove in (False, True):
+                if remove:
+                    path.unlink()
+                append_record(receipt, start)
+                with self.assertRaisesRegex(ValueError, "missing or changed"):
+                    append_record(receipt, event("exit"))
+                append_record(receipt, start)
+                append_record(receipt, event("exit", 23))
+                result = json.loads(receipt.read_text())["events"][-1]
+                self.assertEqual(result["missing_or_changed_inputs"], [str(path.resolve())])
+                self.assertEqual(result["exit_status"], 23)
+
+    def test_large_capture_rejects_truncation_after_valid_dimensions(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "sidebar.png"
+            path.write_bytes(bytes.fromhex("89504e470d0a1a0a0000000d4948445200000800000005d8"))
+            with self.assertRaisesRegex(ValueError, "incomplete large sidebar frame"):
+                regression.verify_frame(path)
