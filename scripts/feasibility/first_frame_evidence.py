@@ -29,7 +29,7 @@ def identity(path: Path) -> dict[str, object]:
 
 def source_digest(root: Path) -> str:
     package = root / "crates/katana-document-viewer"
-    sources = [root / "Cargo.toml", root / "Cargo.lock", package / "Cargo.toml"]
+    sources = [root / "Cargo.toml", root / "Cargo.lock", package / "Cargo.toml", package / "build.rs"]
     for folder in ("src", "tests", "assets"):
         sources.extend(path for path in (package / folder).rglob("*") if path.is_file())
     state = hashlib.sha256()
